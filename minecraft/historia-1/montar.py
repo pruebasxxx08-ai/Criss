@@ -203,7 +203,7 @@ if __name__ == "__main__":
     if os.path.exists(video):
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", a, "-vf", f"ass={s}",
                         "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-                        "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)
+                        "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", "44100", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out], check=True)
         print("listo:", out)
     else:
         print("audio y subtítulos listos (falta el video):", a, s)
