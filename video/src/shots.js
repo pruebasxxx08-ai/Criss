@@ -159,11 +159,14 @@ shot(11.2, 15, (s) => {
   const a = makeChar('vecino'), b = makeChar('oso', { ears: true, scale: 1.35 }); s.add(a.root, b.root);
   return { a, b };
 }, (o, lt) => {
-  hugPair(o.a, o.b, 0, 0.3, lt, 0.2, 1.2, 1.6);
-  o.b.root.position.x += 0.12;
+  const k = ease(seg(lt, 0.2, 1.2)), hug = ease(seg(lt, 0.8, 1.4));
+  o.a.root.position.set(0, 0, lerp(1.8, 0.45, k)); o.a.root.rotation.y = Math.PI;
+  o.b.root.position.set(0, 0, 0); o.b.root.rotation.y = 0;
+  o.a.pose({ walk: k < 1 ? lt * 10 : 0, walkAmt: 1 - k, hug });
+  o.b.pose({ hug: hug * 0.8, nod: -0.1 });
   if (lt > 2.2) { o.b.tilt.position.x = Math.sin(lt * 70) * 0.03; o.b.head.rotation.y = Math.sin(lt * 50) * 0.1; }
-  if (lt < 2.2) camLerp(o.camera, [0, 1.8, 5.2], [0, 1.8, 4.6], [0, 1.4, 0], [0, 1.4, 0], seg(lt, 0, 2.2));
-  else camLerp(o.camera, [1.6, 2.4, 2.4], [1.4, 2.4, 2.0], [0.5, 2.3, 0.3], [0.5, 2.3, 0.3], seg(lt, 2.2, 3.8));
+  if (lt < 2.2) camLerp(o.camera, [0.9, 2.0, 5.6], [0.7, 2.0, 4.8], [0, 1.6, 0], [0, 1.7, 0], seg(lt, 0, 2.2));
+  else camLerp(o.camera, [0.9, 2.6, 2.6], [0.8, 2.65, 2.2], [0, 2.4, 0], [0, 2.45, 0], seg(lt, 2.2, 3.8));
 });
 
 // 0:15–0:22 El bosque de los que nadie abrazó
