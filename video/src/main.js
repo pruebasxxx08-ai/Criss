@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { W, H, FPS, makeTextures, loadSkins, newCamera } from './engine.js';
 import { SHOTS } from './shots.js';
 import { SUBS } from './subs.js';
+import { TIMEMAP } from './timemap.js';
+
+// tiempo del video final (ajustado a la voz) -> tiempo original del guion
+function warp(tau) {
+  const m = TIMEMAP.find(([A, B]) => tau < B) || TIMEMAP[TIMEMAP.length - 1];
+  const [A, B, a, b] = m;
+  return Math.min(b - 1e-4, a + Math.max(0, tau - A) / (B - A) * (b - a));
+}
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H, false); renderer.setPixelRatio(1);
@@ -54,10 +62,10 @@ function getShot(t) {
   return [s, built.get(s)];
 }
 
-window.DURATION = SHOTS[SHOTS.length - 1].t1;
+window.DURATION = TIMEMAP[TIMEMAP.length - 1][1];
 window.FPS = FPS;
 window.renderFrame = (frame, quality = 0.9) => {
-  const t = frame / FPS;
+  const t = warp(frame / FPS);
   const [s, o] = getShot(t);
   s.update(o, t - s.t0, s.t1 - s.t0);
   renderer.render(o.scene, o.camera);
