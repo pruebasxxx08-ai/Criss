@@ -332,13 +332,27 @@ def s_end(lt, t):
 
 SCENES = [(4.5, s_hook), (5.0, s_villages), (4.5, s_cheese), (5.0, s_goat), (5.0, s_claim),
           (6.6, s_war), (5.2, s_river), (5.2, s_treaty), (5.5, s_end)]
-STARTS = np.cumsum([0] + [s[0] for s in SCENES])
+VOZ_DIR = os.path.join(HERE, "voz")
+VOZ_START = 0.25  # segundos tras el inicio de cada escena
+
+def load_voice(i):
+    f = os.path.join(VOZ_DIR, f"{i + 1}.mp3")
+    if not os.path.exists(f): return None
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", "44100", "-"],
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(np.float64)
+
+VOICES = [load_voice(i) for i in range(len(SCENES))]
+# cada escena dura lo que su frase (+ respiro); K estira la animación al mismo ritmo
+DURS = [max(b, VOZ_START + len(v) / 44100 + 0.45) if v is not None else b for (b, _), v in zip(SCENES, VOICES)]
+K = [d / b for d, (b, _) in zip(DURS, SCENES)]
+STARTS = np.cumsum([0] + DURS)
 TOTAL = float(STARTS[-1])
 
 def frame(t):
     for i, (dur, fn) in enumerate(SCENES):
         if t < STARTS[i + 1] or i == len(SCENES) - 1:
-            lt = t - STARTS[i]
+            lt = (t - STARTS[i]) / K[i]
             img = fn(lt, t)
             if i == 3 and 2.7 < lt < 3.1 or i == 5 and lt < .25:  # sacudida
                 a = np.array(img)
@@ -370,6 +384,7 @@ def build_audio(path):
     def hat(s): noise(s, .05, .06, 80)
     note = lambda m: 440 * 2 ** ((m - 69) / 12)
     beat = 60 / 150
+    T = lambda i, x: STARTS[i] + x * K[i]
     war0, war1 = STARTS[5], STARTS[6]
     prog_major = [(48, [60, 64, 67]), (43, [59, 62, 67]), (45, [60, 64, 69]), (41, [60, 65, 69])]
     prog_minor = [(45, [60, 64, 69]), (41, [60, 65, 69]), (43, [59, 62, 67]), (40, [59, 64, 68])]
@@ -403,27 +418,35 @@ def build_audio(path):
             5: [0, 1.4, 3.3], 6: [0, 1.6, 3.0], 7: [0, .9, 2.0], 8: [0, 1.1, 2.3, 3.3]}
     for i, ts in pops.items():
         if i: whoosh(STARTS[i] - .1)
-        for x in ts: pop(STARTS[i] + x)
-    for k in range(5): boing(.1 + k * .74, 200, .12)
+        for x in ts: pop(T(i, x))
+    for k in range(int(DURS[0] / .74)): boing(.1 + k * .74 * K[0], 200, .12)
     g = STARTS[3]
-    kick(g + 2.7); kick(g + 2.72); boing(g + 2.7, 160, .45)
-    x = tt(4.0); add(g + 3.4, np.random.uniform(-1, 1, len(x)) * .05 * np.convolve(np.ones(len(x)), [1], "same") * np.sin(np.pi * x / 4))
+    kick(T(3, 2.7)); kick(T(3, 2.7) + .02); boing(T(3, 2.7), 160, .45)
+    x = tt(4.0); add(T(3, 3.4), np.random.uniform(-1, 1, len(x)) * .05 * np.convolve(np.ones(len(x)), [1], "same") * np.sin(np.pi * x / 4))
     c = STARTS[4]
-    for k in range(6): tone(c + 2.5 + k * .1, .1, note(84 - k), .06, "sq", 20)
+    for k in range(6): tone(T(4, 2.5) + k * .1, .1, note(84 - k), .06, "sq", 20)
     w = STARTS[5]
     k = 0
     while k * 1.05 < 6.4:
-        boing(w + .5 + k * 1.05, 260 + 40 * (k % 2), .22); k += 1
+        boing(T(5, .5 + k * 1.05), 260 + 40 * (k % 2), .22); k += 1
     r = STARTS[6]
-    noise(r + .55, 1.0, .5, 4)
-    for k in range(3): tone(r + 3.0 + k * .35, .4, note(67 - k * 2), .12, "saw", 3)
+    noise(T(6, .55), 1.0, .5, 4)
+    for k in range(3): tone(T(6, 3.0) + k * .35, .4, note(67 - k * 2), .12, "saw", 3)
     tr = STARTS[7]
     for k, m in enumerate([60, 64, 67, 72]): tone(tr + .05 + k * .15, .5 if k < 3 else 1.2, note(m), .15, "saw", 3)
-    kick(tr + 3.4); noise(tr + 3.4, .2, .3, 20)
+    kick(T(7, 3.4)); noise(T(7, 3.4), .2, .3, 20)
     e = STARTS[8]
-    for k, m in enumerate([72, 76, 79, 84]): tone(e + 3.3 + k * .12, .3, note(m), .1, "sq", 6)
+    for k, m in enumerate([72, 76, 79, 84]): tone(T(8, 3.3) + k * .12, .3, note(m), .1, "sq", 6)
     fade = np.ones(n); fl = int(1.0 * SR); end = int(TOTAL * SR)
     fade[end - fl:end] = np.linspace(1, 0, fl); fade[end:] = 0
+    voice = np.zeros(n)
+    for i, v in enumerate(VOICES):
+        if v is None: continue
+        j = int((STARTS[i] + VOZ_START) * SR); v = v[: n - j]; voice[j:j + len(v)] += v
+    # la música baja cuando habla el narrador
+    env = np.convolve(np.abs(voice), np.ones(SR // 5) / (SR // 5), "same")
+    duck = 1 - 0.6 * np.clip(env * 12, 0, 1)
+    buf = buf * duck * 0.75 + voice * 1.1
     buf *= fade
     buf = np.tanh(buf * 1.2) * .85
     pcm = (buf * 32767).astype(np.int16)
