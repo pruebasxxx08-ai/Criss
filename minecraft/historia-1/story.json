@@ -1,0 +1,1118 @@
+{
+ "personajes": {
+  "bis": {
+   "nombre": "BISABUELO",
+   "skin": "bisabuelo",
+   "slim": false
+  },
+  "rosa": {
+   "nombre": "ROSA",
+   "skin": "rosa",
+   "slim": true
+  },
+  "fed": {
+   "nombre": "DON FEDERICO",
+   "skin": "federico",
+   "slim": false,
+   "tophat": true
+  },
+  "leo": {
+   "nombre": "LEO",
+   "skin": "leo",
+   "slim": true
+  },
+  "max": {
+   "nombre": "MAX",
+   "skin": "max",
+   "slim": true
+  },
+  "blanca": {
+   "nombre": "BLANCA",
+   "skin": "blanca",
+   "slim": true
+  },
+  "sombra": {
+   "nombre": "???",
+   "skin": "sombra",
+   "slim": true
+  },
+  "ramon": {
+   "nombre": "DON RAMÓN",
+   "skin": "ramon",
+   "slim": false
+  },
+  "abog": {
+   "nombre": "EL ABOGADO",
+   "skin": "abogado",
+   "slim": false
+  },
+  "nar": {
+   "nombre": "",
+   "skin": null
+  },
+  "fx": {
+   "nombre": "",
+   "skin": null
+  }
+ },
+ "escenas": {
+  "granja1": [
+   "granja",
+   "dia",
+   {
+    "rosa": [
+     4,
+     9
+    ],
+    "bis": [
+     -2,
+     5
+    ],
+    "fed": [
+     2.5,
+     16
+    ]
+   }
+  ],
+  "escuela": [
+   "escuela",
+   "dia",
+   {
+    "rosa": [
+     40,
+     5
+    ],
+    "blanca": [
+     41.6,
+     5.4
+    ],
+    "leo": [
+     37.5,
+     10
+    ],
+    "max": [
+     39.2,
+     10.6
+    ]
+   }
+  ],
+  "noche": [
+   "granja",
+   "noche",
+   {
+    "rosa": [
+     -2.5,
+     5.5
+    ],
+    "sombra": [
+     6,
+     -4
+    ]
+   }
+  ],
+  "cuarto": [
+   "cuarto",
+   "interior",
+   {
+    "rosa": [
+     0.6,
+     101.6
+    ],
+    "bis": [
+     -1.2,
+     101.2
+    ]
+   }
+  ],
+  "sotano": [
+   "sotano",
+   "cueva",
+   {
+    "rosa": [
+     40.2,
+     101.4
+    ],
+    "bis": [
+     41.8,
+     100.8
+    ]
+   }
+  ],
+  "mansion": [
+   "mansion",
+   "dia",
+   {
+    "fed": [
+     -50,
+     6
+    ],
+    "max": [
+     -48.4,
+     7.6
+    ],
+    "leo": [
+     -51.6,
+     7.6
+    ]
+   }
+  ],
+  "granja2": [
+   "granja",
+   "dia",
+   {
+    "bis": [
+     -2,
+     5
+    ],
+    "rosa": [
+     0,
+     5.6
+    ],
+    "ramon": [
+     2.5,
+     17
+    ],
+    "blanca": [
+     2.4,
+     19
+    ],
+    "max": [
+     1,
+     20
+    ],
+    "leo": [
+     2.8,
+     20.5
+    ],
+    "fed": [
+     2,
+     20
+    ],
+    "abog": [
+     3.6,
+     20.5
+    ]
+   }
+  ],
+  "final": [
+   "granja",
+   "atardecer",
+   {
+    "bis": [
+     -1,
+     6
+    ],
+    "rosa": [
+     0.4,
+     6.4
+    ],
+    "fed": [
+     -2.6,
+     6.8
+    ],
+    "max": [
+     1.8,
+     7.4
+    ],
+    "leo": [
+     3,
+     6.9
+    ],
+    "blanca": [
+     -0.2,
+     8
+    ],
+    "ramon": [
+     -3.8,
+     8.2
+    ]
+   }
+  ],
+  "mina": [
+   "mina",
+   "oscuro",
+   {}
+  ]
+ },
+ "lineas": [
+  {
+   "id": 1,
+   "escena": "granja1",
+   "quien": "rosa",
+   "texto": "¡Bisabuelo! ¡Hay un señor muy raro afuera!",
+   "emoji": "😨",
+   "cam": "set:llegada",
+   "act": [
+    "run:rosa:0,6.2"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 2,
+   "escena": "granja1",
+   "quien": "fed",
+   "texto": "Buenos días, anciano. Vengo a comprar su granja.",
+   "emoji": "🎩",
+   "cam": "set:llegada",
+   "act": [
+    "walk:fed:1.4,9.6"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 3,
+   "escena": "granja1",
+   "quien": "bis",
+   "texto": "¿Mi granja? Aquí solo crecen papas, señor.",
+   "emoji": "",
+   "cam": "close:bis",
+   "act": [],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 4,
+   "escena": "granja1",
+   "quien": "fed",
+   "texto": "Le doy mil esmeraldas. Ahora mismo.",
+   "emoji": "💎",
+   "cam": "close:fed",
+   "act": [
+    "hold:fed:esmeralda"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 5,
+   "escena": "granja1",
+   "quien": "rosa",
+   "texto": "¡¿MIL ESMERALDAS?!",
+   "emoji": "😱",
+   "cam": "close:rosa",
+   "act": [
+    "jump:rosa"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 6,
+   "escena": "granja1",
+   "quien": "bis",
+   "texto": "No. Esta tierra no se vende.",
+   "emoji": "😤",
+   "cam": "low:bis",
+   "act": [],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 7,
+   "escena": "granja1",
+   "quien": "fed",
+   "texto": "Todo se vende, viejo. Y si no me la vende... la va a perder.",
+   "emoji": "😠",
+   "cam": "close:fed",
+   "act": [],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 8,
+   "escena": "granja1",
+   "quien": "rosa",
+   "texto": "Bisabuelo... ¿por qué no aceptaste? Somos pobres.",
+   "emoji": "🥺",
+   "cam": "two:rosa:bis",
+   "act": [
+    "walk:fed:3,28"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 9,
+   "escena": "granja1",
+   "quien": "bis",
+   "texto": "Porque hay cosas que valen más que todo el dinero del mundo, Rosa.",
+   "emoji": "",
+   "cam": "close:bis",
+   "act": [],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 10,
+   "escena": "escuela",
+   "quien": "leo",
+   "texto": "Miren, es la bisnieta del viejo pobre.",
+   "emoji": "😂",
+   "cam": "close:leo",
+   "act": [
+    "walk:leo:39,7.4",
+    "walk:max:40.4,8"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 11,
+   "escena": "escuela",
+   "quien": "max",
+   "texto": "Mi papá dice que pronto se van a quedar en la calle.",
+   "emoji": "",
+   "cam": "close:max",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 12,
+   "escena": "escuela",
+   "quien": "blanca",
+   "texto": "¡Déjenla en paz!",
+   "emoji": "😡",
+   "cam": "close:blanca",
+   "act": [
+    "walk:blanca:40.9,6.4"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 13,
+   "escena": "escuela",
+   "quien": "leo",
+   "texto": "Tranquila. Esta noche todo va a cambiar.",
+   "emoji": "😏",
+   "cam": "low:leo",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 14,
+   "escena": "noche",
+   "quien": "rosa",
+   "texto": "¿Quién está en el campo de papas a esta hora?",
+   "emoji": "👀",
+   "cam": "close:rosa",
+   "act": [],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 15,
+   "escena": "noche",
+   "quien": "sombra",
+   "texto": "Tiene que estar aquí... la entrada tiene que estar aquí.",
+   "emoji": "",
+   "cam": "set:sombra",
+   "act": [
+    "dig:sombra"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 16,
+   "escena": "noche",
+   "quien": "rosa",
+   "texto": "¡OYE! ¿¡QUIÉN ERES!?",
+   "emoji": "😠",
+   "cam": "two:rosa:sombra",
+   "act": [
+    "walk:rosa:-1,2"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 17,
+   "escena": "noche",
+   "quien": "rosa",
+   "texto": "¡Espera! Se le cayó algo... ¿un reloj de oro?",
+   "emoji": "⌚",
+   "cam": "set:huida",
+   "act": [
+    "run:sombra:18,-6",
+    "walk:rosa:5,-3",
+    "hold:rosa:reloj"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 18,
+   "escena": "cuarto",
+   "quien": "rosa",
+   "texto": "Bisabuelo, había alguien escarbando en el campo.",
+   "emoji": "😰",
+   "cam": "close:rosa",
+   "act": [
+    "hold:rosa:reloj"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 19,
+   "escena": "cuarto",
+   "quien": "bis",
+   "texto": "Ese reloj... Entonces ya lo sabe.",
+   "emoji": "😨",
+   "cam": "close:bis",
+   "act": [
+    "hold:bis:reloj"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 20,
+   "escena": "cuarto",
+   "quien": "rosa",
+   "texto": "¿Quién? ¿Saber qué?",
+   "emoji": "",
+   "cam": "close:rosa",
+   "act": [],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 21,
+   "escena": "cuarto",
+   "quien": "bis",
+   "texto": "Ayúdame a mover la cama, Rosa. Es hora de que veas lo que escondo.",
+   "emoji": "",
+   "cam": "set:cuarto",
+   "act": [
+    "walk:bis:1.3,100.3",
+    "walk:rosa:3.4,100.6",
+    "bed_move"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 22,
+   "escena": "cuarto",
+   "quien": "rosa",
+   "texto": "¿Una trampilla... debajo de tu cama?",
+   "emoji": "😳",
+   "cam": "set:trampilla",
+   "act": [
+    "trapdoor_open"
+   ],
+   "short": true,
+   "largo": true
+  },
+  {
+   "id": 23,
+   "escena": "cuarto",
+   "quien": "nar",
+   "texto": "¿Qué había ahí abajo? Mira la historia completa en el canal.",
+   "emoji": "👇",
+   "cam": "set:trampilla",
+   "act": [],
+   "short": true,
+   "largo": false
+  },
+  {
+   "id": 24,
+   "escena": "sotano",
+   "quien": "rosa",
+   "texto": "Wow... ¿qué es este lugar?",
+   "emoji": "🤩",
+   "cam": "set:sotano",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 25,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Hace sesenta años, este sótano era nuestro escondite. Mío... y de Federico.",
+   "emoji": "",
+   "cam": "close:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 26,
+   "escena": "sotano",
+   "quien": "rosa",
+   "texto": "¿¡Federico!? ¿El millonario?",
+   "emoji": "😱",
+   "cam": "close:rosa",
+   "act": [
+    "jump:rosa"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 27,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Éramos mejores amigos. Mineros. Pobres como ratones.",
+   "emoji": "",
+   "cam": "set:cuadro",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 28,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Un día encontramos, debajo de esta granja, la mina de diamantes más grande del mundo.",
+   "emoji": "💎",
+   "cam": "set:mina_diamantes",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 29,
+   "escena": "sotano",
+   "quien": "rosa",
+   "texto": "¿Entonces somos ricos?",
+   "emoji": "🤩",
+   "cam": "close:rosa",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 30,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Escucha bien. La mina está justo debajo del río que le da agua a todo el pueblo.",
+   "emoji": "",
+   "cam": "set:rio",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 31,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Si alguien la excava, el río se seca... y el pueblo se queda sin agua.",
+   "emoji": "",
+   "cam": "close:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 32,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Yo quise cerrarla. Federico quería los diamantes. Peleamos... y se fue para siempre.",
+   "emoji": "💔",
+   "cam": "low:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 33,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Él se hizo millonario. Yo sellé la entrada y me quedé aquí, cuidándola.",
+   "emoji": "",
+   "cam": "set:puerta",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 34,
+   "escena": "sotano",
+   "quien": "rosa",
+   "texto": "Por eso nunca quisiste vender la granja...",
+   "emoji": "🥺",
+   "cam": "two:rosa:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 35,
+   "escena": "sotano",
+   "quien": "bis",
+   "texto": "Y este reloj de oro... yo se lo regalé a Federico el día que encontramos la mina.",
+   "emoji": "⌚",
+   "cam": "close:bis",
+   "act": [
+    "hold:bis:reloj"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 36,
+   "escena": "sotano",
+   "quien": "rosa",
+   "texto": "Entonces la sombra de anoche era...",
+   "emoji": "😨",
+   "cam": "close:rosa",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 37,
+   "escena": "mansion",
+   "quien": "fed",
+   "texto": "¿Y bien, Max? ¿Encontraste la entrada?",
+   "emoji": "🎩",
+   "cam": "set:mansion",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 38,
+   "escena": "mansion",
+   "quien": "max",
+   "texto": "Sí, papá... está debajo de la cama del viejo.",
+   "emoji": "😔",
+   "cam": "close:max",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 39,
+   "escena": "mansion",
+   "quien": "fed",
+   "texto": "¡Perfecto! Mañana llevamos la dinamita.",
+   "emoji": "🧨",
+   "cam": "low:fed",
+   "act": [
+    "hold:fed:tnt"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 40,
+   "escena": "mansion",
+   "quien": "leo",
+   "texto": "Papá... ¿y el río del pueblo?",
+   "emoji": "😟",
+   "cam": "close:leo",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 41,
+   "escena": "mansion",
+   "quien": "fed",
+   "texto": "¡No me importa el río! ¡Me importan los diamantes!",
+   "emoji": "😡",
+   "cam": "low:fed",
+   "act": [
+    "shake"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 42,
+   "escena": "mansion",
+   "quien": "max",
+   "texto": "Leo... esto está mal. Tenemos que avisarle a Rosa.",
+   "emoji": "",
+   "cam": "two:max:leo",
+   "act": [
+    "walk:fed:-50,-1"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 43,
+   "escena": "granja2",
+   "quien": "ramon",
+   "texto": "¡Tomás, viejo amigo! Vine en cuanto recibí tu carta.",
+   "emoji": "😄",
+   "cam": "set:llegada",
+   "act": [
+    "walk:ramon:1,9"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 44,
+   "escena": "granja2",
+   "quien": "bis",
+   "texto": "Ramón... gracias por venir. ¿Lo trajiste?",
+   "emoji": "",
+   "cam": "close:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 45,
+   "escena": "granja2",
+   "quien": "ramon",
+   "texto": "Aquí está. El papel original. Esta tierra es tuya... y la mina también.",
+   "emoji": "📜",
+   "cam": "close:ramon",
+   "act": [
+    "hold:ramon:papel"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 46,
+   "escena": "granja2",
+   "quien": "blanca",
+   "texto": "¡Rosa! ¡Los gemelos vienen corriendo!",
+   "emoji": "😨",
+   "cam": "set:llegada",
+   "act": [
+    "run:blanca:2.6,8",
+    "run:max:0.4,10",
+    "run:leo:2.2,10.8"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 47,
+   "escena": "granja2",
+   "quien": "max",
+   "texto": "Rosa... perdón. Yo era la sombra. Mi papá me obligó.",
+   "emoji": "😭",
+   "cam": "close:max",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 48,
+   "escena": "granja2",
+   "quien": "leo",
+   "texto": "Viene para acá con dinamita. ¡Tienen que irse!",
+   "emoji": "😨",
+   "cam": "close:leo",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 49,
+   "escena": "granja2",
+   "quien": "rosa",
+   "texto": "¿Y por qué nos ayudan?",
+   "emoji": "",
+   "cam": "close:rosa",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 50,
+   "escena": "granja2",
+   "quien": "max",
+   "texto": "Porque nuestro papá antes era bueno... y queremos que vuelva a serlo.",
+   "emoji": "",
+   "cam": "close:max",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 51,
+   "escena": "granja2",
+   "quien": "fed",
+   "texto": "¡Apártense! Esta granja ahora es mía. Mi abogado tiene los papeles.",
+   "emoji": "🎩",
+   "cam": "set:llegada",
+   "act": [
+    "walk:fed:1.2,13",
+    "walk:abog:3.4,13.4"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 52,
+   "escena": "granja2",
+   "quien": "abog",
+   "texto": "Según este documento, el señor Federico es el dueño del terreno.",
+   "emoji": "",
+   "cam": "close:abog",
+   "act": [
+    "hold:abog:papel"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 53,
+   "escena": "granja2",
+   "quien": "ramon",
+   "texto": "Ese papel es falso. Fui el notario de este pueblo cuarenta años. Este es el verdadero.",
+   "emoji": "📜",
+   "cam": "close:ramon",
+   "act": [
+    "walk:ramon:2.4,11.6",
+    "hold:ramon:papel"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 54,
+   "escena": "granja2",
+   "quien": "abog",
+   "texto": "Señor Federico... el viejo tiene razón. Este es el bueno.",
+   "emoji": "😬",
+   "cam": "close:abog",
+   "act": [
+    "hold:abog:papel"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 55,
+   "escena": "granja2",
+   "quien": "abog",
+   "texto": "Y además dice... que la mitad de su fortuna le pertenece a Tomás.",
+   "emoji": "😳",
+   "cam": "close:abog",
+   "act": [
+    "hold:abog:papel"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 56,
+   "escena": "granja2",
+   "quien": "fed",
+   "texto": "¡¿QUÉ?! ¡NO! ¡Si no es mía... no es de nadie!",
+   "emoji": "😡",
+   "cam": "low:fed",
+   "act": [
+    "walk:fed:-5,4.2",
+    "tnt:-6,3.6"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 57,
+   "escena": "granja2",
+   "quien": "rosa",
+   "texto": "¡NOOO!",
+   "emoji": "😱",
+   "cam": "close:rosa",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 58,
+   "escena": "granja2",
+   "quien": "bis",
+   "texto": "¡FEDERICO, CUIDADO!",
+   "emoji": "",
+   "cam": "set:empujon",
+   "act": [
+    "push:bis:fed"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 59,
+   "escena": "granja2",
+   "quien": "fx",
+   "texto": "",
+   "emoji": "💥",
+   "cam": "set:explosion",
+   "act": [
+    "explode",
+    "shake"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 60,
+   "escena": "granja2",
+   "quien": "rosa",
+   "texto": "¡¡BISABUELO!!",
+   "emoji": "😭",
+   "cam": "close:rosa",
+   "act": [
+    "run:rosa:-2.6,6"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 61,
+   "escena": "granja2",
+   "quien": "bis",
+   "texto": "Tranquila... los viejos mineros somos duros.",
+   "emoji": "😅",
+   "cam": "close:bis",
+   "act": [
+    "getup:bis"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 62,
+   "escena": "granja2",
+   "quien": "fed",
+   "texto": "Tomás... ¿por qué me salvaste? Yo quise quitarte todo.",
+   "emoji": "😢",
+   "cam": "close:fed",
+   "act": [
+    "getup:fed"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 63,
+   "escena": "granja2",
+   "quien": "bis",
+   "texto": "Porque fuiste mi mejor amigo, Federico. Y todavía puedes serlo.",
+   "emoji": "",
+   "cam": "two:bis:fed",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 64,
+   "escena": "granja2",
+   "quien": "fed",
+   "texto": "Perdóname, viejo... Perdónenme todos.",
+   "emoji": "😭",
+   "cam": "close:fed",
+   "act": [
+    "hatoff:fed"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 65,
+   "escena": "granja2",
+   "quien": "max",
+   "texto": "¿Papá?",
+   "emoji": "🥺",
+   "cam": "close:max",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 66,
+   "escena": "granja2",
+   "quien": "fed",
+   "texto": "Mis hijos tenían razón. Ningún diamante vale más que un amigo.",
+   "emoji": "❤️",
+   "cam": "close:fed",
+   "act": [
+    "hatoff:fed"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 67,
+   "escena": "final",
+   "quien": "rosa",
+   "texto": "Al final, Don Federico reconstruyó la casa del bisabuelo... más grande que nunca.",
+   "emoji": "🏡",
+   "cam": "set:casa_nueva",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 68,
+   "escena": "final",
+   "quien": "rosa",
+   "texto": "Y la mina quedó cerrada para siempre. El río siguió corriendo.",
+   "emoji": "",
+   "cam": "set:rio",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 69,
+   "escena": "final",
+   "quien": "bis",
+   "texto": "¿Ves, Rosa? El verdadero tesoro nunca estuvo debajo de la tierra.",
+   "emoji": "",
+   "cam": "close:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 70,
+   "escena": "final",
+   "quien": "rosa",
+   "texto": "Estaba aquí arriba... con nosotros.",
+   "emoji": "❤️",
+   "cam": "two:rosa:bis",
+   "act": [],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 71,
+   "escena": "mina",
+   "quien": "nar",
+   "texto": "Pero esa noche... muy dentro de la mina... algo abrió los ojos.",
+   "emoji": "👁️",
+   "cam": "set:ojos",
+   "act": [
+    "ojos"
+   ],
+   "short": false,
+   "largo": true
+  },
+  {
+   "id": 72,
+   "escena": "mina",
+   "quien": "nar",
+   "texto": "¿Quieres la segunda parte? Suscríbete... y ven conmigo al bosque.",
+   "emoji": "",
+   "cam": "set:ojos",
+   "act": [
+    "ojos"
+   ],
+   "short": false,
+   "largo": true
+  }
+ ],
+ "short_titulo": "¿QUÉ ESCONDE EL BISABUELO? 😱",
+ "largo_titulo": "EL SECRETO DEL BISABUELO"
+}
