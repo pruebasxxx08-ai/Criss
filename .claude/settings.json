@@ -1,0 +1,6 @@
+{
+  "enabledPlugins": {
+    "claude-code-setup@anthropic-plugin-directory": true,
+    "task-observer-learn-your-preferences@anthropic-plugin-directory": true
+  }
+}
