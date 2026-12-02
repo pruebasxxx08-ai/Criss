@@ -119,7 +119,7 @@ export function makeChar(name, opts = {}) {
 
   const c = { root, tilt, head, armR: aR, armL: aL, legR: lR, legL: lL, body, designed: PC.designed, topY: PC.topY };
   for (const e of PC.extra) {
-    const g = new THREE.Group(); g.position.set(e.pos[0] * S, e.pos[1] * S, e.pos[2] * S);
+    const g = new THREE.Group(); g.position.set(e.pos[0] * S, e.pos[1] * S, e.pos[2] * S); if (e.scale) g.scale.setScalar(e.scale);
     if (e.geo) g.add(new THREE.Mesh(e.geo, VMAT(4)));
     const o = e.obj ? e.obj() : null; if (o) g.add(o);
     c[e.to].add(g);

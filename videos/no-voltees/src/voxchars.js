@@ -111,7 +111,7 @@ function hairBlob(V, o) {
     const ex = Math.max(-W - cx, cx - W, 0), ez = Math.max(-4 - cz, cz - 4, 0); let ey = Math.max(-cy, cy - 8, 0);
     let R;
     if (cz > 4) { if (cy < 8 - fr || !o.front) continue; R = o.front; }
-    else if (cy < 0) { if (cy < -down || cz > 1.5) continue; ey = 0; R = (cz < -4 ? o.back : o.side) - 0.3; }
+    else if (cy < 0) { if (cy < -down || cz > (o.downZ ?? 1.5)) continue; ey = 0; R = (cz < -4 ? o.back : o.side) - 0.3; }
     else if (cy > 8) { if (!o.top) continue; R = o.top; }
     else if (cz < -4) R = o.back; else R = o.side;
     R += (hash(i, j, k, o.seed || 3) - 0.5) * (o.rough ?? 0.9);
@@ -171,49 +171,112 @@ const bv = (j) => 5 - j, av = (j) => 1 - j, lv = (j) => -1 - j;
 const artAt = (f, i, x0, w, v) => f(cl(i - x0, 0, w - 1), v);
 
 // =============================== MELISA ===============================
+// Igualita a su foto: pelo negro enorme y ondulado con flequillo hasta los ojos, ojos grises mirando al frente,
+// pasadores (aro y cruz), gargantilla, collar de cruz, mangas acampanadas a rayas con aro, dos cinturones con
+// hebilla, ombligo al aire, falda tableada con cadenas, muslos al aire, medias con correa y cruz, botas gruesas.
+// Los accesorios finos van en vóxeles de medio tamaño (coordenadas h = 2 × vóxel, extra con scale 0.5).
+function hRing(V, hx, hy, hz, n, c, c2) { // aro cuadrado hueco n×n, esquina inferior izquierda en (hx, hy)
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (!a || !b || a === n - 1 || b === n - 1) V.set(hx + a, hy + b, hz, (a + b) % 3 === 0 && c2 ? c2 : c);
+}
+function hCross(V, hx, hy, hz, h, c, c2) { // cruz: palo de h desde hy hacia arriba, brazos en la segunda fila desde arriba
+  for (let b = 0; b < h; b++) V.set(hx, hy + b, hz, c);
+  V.set(hx - 1, hy + h - 2, hz, c); V.set(hx + 1, hy + h - 2, hz, c); if (c2) V.set(hx, hy + h - 2, hz, c2);
+}
+function hChain(V, pts, c1, c2) { // eslabones: aro de frente / eslabón de canto, uno por vóxel de recorrido
+  let n = 0;
+  for (let s = 0; s < pts.length - 1; s++) {
+    const a = pts[s], b = pts[s + 1], len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const steps = Math.max(1, Math.round(len));
+    for (let t = 0; t < steps; t++, n++) {
+      const f = t / steps, hx = Math.round((a[0] + (b[0] - a[0]) * f) * 2), hy = Math.round((a[1] + (b[1] - a[1]) * f) * 2), hz = Math.round((a[2] + (b[2] - a[2]) * f) * 2);
+      if (n % 2 === 0) { for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) if (p || q) V.set(hx + p, hy + q, hz, c1); }
+      else for (const q of [-1, 0, 1]) V.set(hx, hy + q, hz, c2);
+    }
+  }
+}
+const frontK = (V, i0, i1, j0, j1) => { let m = -99; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = 12; k > -12; k--) if (V.has(i, j, k)) { m = Math.max(m, k); break; } return m; };
+
 function melisa() {
-  const p = { H: 0x141118, h: 0x2a2430, x3: 0x3b3346, s: 0xf3e4e8, S: 0xe2cad2, d: 0x1d1a22, e: 0x8f8ab8, i: 0xfbfaff, b: 0xf3c0cc,
-    k: 0x131115, K: 0x201c23, C: 0x0a090b, g: 0xa8a6b0, G: 0x3a3640, B: 0x2c292e, P: 0x18161a, p: 0x2a272d, w: 0xe0dee6 };
+  const p = { H: 0x131016, h: 0x221e27, x3: 0x302b36, s: 0xf1e3e7, S: 0xdccbd0, d: 0x121015, e: 0x6c6876,
+    k: 0x131115, K: 0x1d1a20, C: 0x0a090b, B: 0x26232a, G: 0x34303a, P: 0x121014, p: 0x2a272e,
+    g: 0x9a96a2, w: 0xd8d6de, m: 0x6c6874 };
+  const SG = 0x46424e, SK = 0x141216, stripe = (j) => (j & 1 ? SG : SK);
+
+  // ---- cabeza: cara de la foto + flequillo grueso + melena enorme con dos copetes arriba ----
   const head = stdHead({ pal: p, seed: 11,
-    face: ['HHHHHHHH', 'HHhHHHhH', 'HHHHHHHH', 'hHHhHHhH', 'HddssddH', 'HeissieH', 'HbssssbH', 'HSssssSH'],
-    bangs: ['HHhHHhHH', 'HHHHHHHH', 'HhHHHHhH', 'HH.HH.HH', 'H......H', 'H......H', 'H......H', 'h......H'],
-    blob: { top: 2.6, side: 2.5, back: 3.2, front: 0.6, rough: 1.2, down: 4, seed: 2 } });
-  // pasadores: cuadrito y cruz del lado derecho de ella (izquierda de la pantalla)
-  clip(head, [[4, 1, p.g], [5, 1, p.g], [6, 1, p.g], [4, 2, p.g], [6, 2, p.g], [4, 3, p.g], [5, 3, p.g], [6, 3, p.g]], -1);
-  clip(head, [[8, -2, p.g], [9, -2, p.w], [10, -2, p.g], [9, -3, p.g], [9, -1, p.g], [11, -2, p.g]], -1);
-  const front = A(['kksssskk', 'kkCCCCkk', 'kkkggkkk', 'kkggggkk', 'kkkggkkk', 'kkkKKkkk', 'kKkkkkKk', 'ssssssss', 'BBBggBBB', 'PpPpPpPp', 'pPpPpPpP', 'PpPpPpPp'], p);
-  const row = (v, u) => (v <= 6 ? p.k : v === 7 ? p.s : v === 8 ? p.B : (u + v) & 1 ? p.p : p.P);
-  p.P = 0x121014; p.p = 0x2e2b33;
+    face: ['HHHHHHHH', 'HHHHHHHH', 'HHhHHHhH', 'hHHHHhHH', 'HddssddH', 'HeesseeH', 'ssssssss', 'SssssssS'],
+    bangs: ['HHHhHHHH', 'HhHHHHhH', 'HHHHhHHH', 'HHhHHHHh', 'H..HH..H', 'H......H', 'h......H', '.......H'],
+    blob: { top: 3.6, side: 3.4, back: 3.9, front: 1.3, frontRows: 4, rough: 1.6, down: 4, downZ: -2.5, seed: 2 } });
+  for (const [cx, cy, cz, r] of [[-5.6, 11.6, -0.6, 2.3], [5.2, 11.9, -0.8, 2.2]]) // copetes de las esquinas
+    for (let i = -10; i < 10; i++) for (let j = 8; j < 16; j++) for (let k = -6; k < 4; k++)
+      if (Math.hypot(i + 0.5 - cx, j + 0.5 - cy, k + 0.5 - cz) < r + (hash(i, j, k, 31) - 0.5) * 0.9) head.set(i, j, k, hash(i, j, k, 32) < 0.25 ? p.h : p.H);
+  let maxJ = 0; for (const [, j] of head.m.values()) maxJ = Math.max(maxJ, j);
+  // pasadores del lado derecho de ella (izquierda de la pantalla): aro cuadrado y cruz, sobre el pelo de enfrente
+  const clips = new Vox(15);
+  const kc = frontK(head, -7, -4, 8, 10) + 1;
+  hRing(clips, -13, 17, kc * 2, 4, p.g, p.w);
+  hCross(clips, -8, 16, kc * 2, 5, p.g, p.w);
+
+  // ---- cuerpo ----
+  const front = A(['kkCCCCkk', 'kksssskk', 'kkksskkk', 'kKkkkkKk', 'kkkkkkkk', 'kkKkkKkk', 'BBBBBBBB', 'ssssssss', 'BBBBBBBB', 'PpPpPpPp', 'pPpPpPpP', 'PpPpPpPp'], p);
+  const row = (v, u) => (v <= 5 ? p.k : v === 6 || v === 8 ? p.B : v === 7 ? p.s : (u + v) & 1 ? p.p : p.P);
+  const pleat = (i, j, k) => ((i + k + (j < -5 ? 1 : 0)) & 1 ? p.p : p.P);
   const body = stdPart(BODY, { front, side: (u, v) => row(v, u), back: (u, v) => row(v, u), top: p.k, bottom: p.P }, [
-    [-3, -3, (i, j, k, s) => (s === 'front' && (i === -1 || i === 0) ? p.g : p.B)], // cinturón con hebilla
-    [-4, -8, (i, j, k) => ((i + k + j) & 1 ? p.p : p.P)], // falda tableada
-    [-7, -8, (i, j, k) => ((i + k) & 1 ? p.P : p.p), 2], // vuelo de la falda
+    [-3, -3, () => p.B], // cinturón de abajo
+    [-4, -5, pleat], // falda tableada
+    [-6, -7, pleat, 2], // vuelo de la falda
   ], 12);
-  body.set(-1, 4, 2, p.C); body.set(0, 4, 2, p.C); body.set(-2, 4, 2, p.C); body.set(1, 4, 2, p.C); // gargantilla
-  body.set(-1, 1, 2, p.w); // brillo de la cruz
-  for (const x0 of [-4, 3]) for (let t = 0; t < 7; t++) body.set(x0 + (x0 < 0 ? (t >> 1) & 1 : -((t >> 1) & 1)), -3 - t, 3, t % 2 ? p.G : p.g); // cadenas
-  const sleeve = (v) => (v <= 2 ? p.k : v >= 10 ? p.s : ((v - 3) >> 1) & 1 ? 0x46424e : 0x141216);
-  const arm = (outer) => {
-    const V = stdPart(ARM, { all: (u, v) => sleeve(v), top: p.k, bottom: p.s }, [
-      [-3, -8, (i, j) => sleeve(av(j))]], 13);
-    for (const [dj, dk] of [[0, -1], [0, 0], [0, 1], [1, -1], [1, 1], [2, -1], [2, 0], [2, 1]]) V.set(outer < 0 ? -3 : 2, -1 + dj, dk, p.g);
-    return V;
-  };
-  const legRow = (v, u, left) => {
-    if (v === 0) return p.k; if (v <= 2) return p.s; if (v === 3) return u & 1 ? p.G : p.k; if (v === 5) return p.G;
-    if (v >= 11) return p.G; if (v >= 9) return p.K; return p.k;
+  const neck = new Vox(16); // collar: cadenita + cruz (centrado con medio vóxel corrido)
+  for (const y of [6, 7, 8, 9]) neck.set(0, y, 4, p.m);
+  hCross(neck, 0, 0, 4, 6, 0xa8a6b0, p.w);
+  const metal = new Vox(17); // hebillas, estoperoles y cadenas
+  hRing(metal, -2, -3, 4, 4, 0x8e8a96, 0xa4a0ac); hRing(metal, -2, -7, 6, 4, 0x8e8a96, 0xa4a0ac);
+  for (const x of [-7, -5, 4, 6]) { metal.set(x, -2, 4, p.m); metal.set(x, -6, 6, p.m); }
+  for (const sx of [1, -1]) hChain(metal, [[2.8, -3.4, 3.0], [3.4, -4.9, 3.0], [3.6, -5.1, 4.1], [4.4, -7.0, 4.1], [5.0, -8.3, 3.6]].map(([x, y, z]) => [x * sx, y, z]), 0x8a8692, 0x7a7682);
+
+  // ---- brazos: mangas acampanadas a rayas, aro en el brazo derecho de ella ----
+  const armCol = (v) => (v <= 2 ? p.k : v === 3 ? p.G : v >= 10 ? p.s : stripe(1 - v));
+  const arm = () => stdPart(ARM, { all: (u, v) => armCol(v), top: p.k, bottom: p.s }, [
+    [-3, -6, (i, j) => stripe(j)], [-7, -9, (i, j) => stripe(j), 2]], 13);
+  const armRing = new Vox(18); hRing(armRing, -4, -5, 4, 3, p.g, p.w);
+
+  // ---- piernas: muslos, medias (correa con aro / banda y cruz) y botas gruesas ----
+  const boot = (j) => (j === -6 || j === -8 || j === -11 ? SG : j === -12 ? p.p : SK);
+  const legCol = (v, left) => {
+    if (v >= 5) return boot(-1 - v);
+    if (left) return v === 0 || v === 2 ? p.s : v === 1 ? p.K : p.k;
+    return v <= 1 ? p.s : v === 2 ? p.G : p.k;
   };
   const leg = (left) => {
-    const cross = left ? A(['....', '....', '....', '....', '..g.', '.ggg', '..g.', '..g.'], p) : () => null;
-    const V = stdPart(LEG, { front: (u, v) => cross(u, v) ?? legRow(v, u, left), all: (u, v) => legRow(v, u, left), bottom: p.G }, [
-      [-10, -12, (i, j) => (j === -12 ? p.G : j === -10 ? p.G : p.K)], // botas gruesas
-    ], 14);
-    for (const k of [-1, 0, 1]) V.set(left ? 2 : -3, -6, k, k === 0 ? p.g : p.G); // hebilla de la correa
-    for (let i = -2; i < 2; i++) for (const j of [-12, -11]) V.set(i, j, 3, j === -12 ? p.G : p.K); // punta de la bota
+    const V = stdPart(LEG, { all: (u, v) => legCol(v, left), bottom: p.p }, [[-6, -10, (i, j) => boot(j)], [-11, -12, (i, j) => boot(j), 2]], 14);
+    for (let i = -4; i < 4; i++) for (let k = -4; k < 4; k++) if (!V.has(i, -12, k)) V.set(i, -12, k, p.p); // suela
+    for (let i = -3; i < 3; i++) for (const j of [-12, -11]) V.set(i, j, 4, boot(j)); // punta
+    for (let j = -12; j <= -6; j++) for (const k of [2, 3, 4]) if (V.has(left ? -2 : 1, j, k)) V.set(left ? -2 : 1, j, k, 0x0b0a0c); // raya entre las dos botas
     return V;
   };
-  const back = longHair({ c1: p.H, c2: p.h, c3: p.x3, bottom: 12, front: true, frontBottom: 15, seed: 6 });
-  return { head, body, armR: arm(-1), armL: arm(1), legR: leg(false), legL: leg(true), topY: 11, extra: [E('tilt', back, [0, 0, 0], 'hairBack')] };
+  const legAcc = new Vox(19); hRing(legAcc, -4, -7, 4, 3, p.g, p.w); // aro de la correa (pierna derecha de ella)
+  const legCross = new Vox(20); hCross(legCross, 2, -10, 4, 4, p.g); // cruz en la media (pierna izquierda de ella)
+
+  // ---- melena larga atrás y mechones ondulados al frente ----
+  const back = new Vox(6);
+  const hc = (i, j, k) => { const s = hash(i, j >> 1, k, 91); return s < 0.25 ? p.h : s > 0.93 ? p.x3 : p.H; };
+  for (let i = -5; i < 5; i++) {
+    const outer = Math.abs(i + 0.5) > 4, bot = 11 + Math.floor(hash(i, 1, 0, 3) * 3) + (outer ? 2 : 0);
+    for (let j = bot; j < 24; j++) {
+      const z = outer ? 2 : j >= 16 ? 0 : j >= 13 ? 1 : 2, wave = ((j + i) >> 2) & 1;
+      back.set(i, j, -3 - z, hc(i, j, -3)); if (!outer || wave) back.set(i, j, -4 - z, hc(i, j, -4));
+      if (j > 17 && !outer && hash(i, j, 5, 1) > 0.45) back.set(i, j, -5 - z, hc(i, j, -5));
+    }
+  }
+  for (const [i, bot] of [[1, 17], [2, 16], [3, 18], [-4, 19], [-3, 18]]) {
+    const b = bot + Math.floor(hash(i, 2, 0, 4) * 2);
+    for (let j = b; j < 24; j++) { back.set(i, j, 2, hc(i, j, 2)); if (((j + i) & 3) < 2 && j > b + 1) back.set(i, j, 3, hc(i, j, 3)); }
+  }
+
+  const half = (to, vox, pos) => ({ ...E(to, vox, pos), scale: 0.5 });
+  return { head, body, armR: arm(), armL: arm(), legR: leg(false), legL: leg(true), topY: maxJ + 1.5,
+    extra: [E('tilt', back, [0, 0, 0], 'hairBack'), half('head', clips, [0, 0, 0]), half('body', neck, [-0.25, 0, 0]), half('body', metal, [0, 0, 0]),
+      half('armR', armRing, [0, 0, 0]), half('legR', legAcc, [0, 0, 0]), half('legL', legCross, [0, 0, 0])] };
 }
 
 // =============================== RANA ===============================

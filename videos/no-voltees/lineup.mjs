@@ -9,7 +9,7 @@ const server = http.createServer((req, res) => { let u = decodeURIComponent(req.
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 page.on('pageerror', (e) => console.error('pageerror:', e.message)); page.on('console', (m) => m.type() === 'error' && console.error(m.text()));
-await page.goto(`http://localhost:${server.address().port}/?n=${names}&w=${w}&h=${h}&cols=${cols}&ry=${ry}&back=${process.env.BACK || ""}`);
+await page.goto(`http://localhost:${server.address().port}/?n=${names}&w=${w}&h=${h}&cols=${cols}&ry=${ry}&back=${process.env.BACK || ""}&z=${process.env.Z || 1}&ly=${process.env.LY || ""}`);
 await page.waitForFunction(() => window.shot, null, { timeout: 60000 });
 fs.writeFileSync(out, Buffer.from((await page.evaluate(() => window.shot)).split(',')[1], 'base64'));
 await browser.close(); server.close();

@@ -22,7 +22,7 @@ window.ready = (async () => {
   });
   const cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 100);
   const cy = 1.05 - (rows - 1) * 1.45, dist = Math.max(cols * 1.6 / (W / H), rows * 2.9) / (2 * Math.tan(15 * Math.PI / 180)) * 1.08;
-  cam.position.set(0, cy + 0.2, dist); cam.lookAt(0, cy, 0);
+  const zm = +(q.get('z') || 1), ly = q.get('ly') ? +q.get('ly') : cy; cam.position.set(0, ly + 0.2, dist / zm); cam.lookAt(0, ly, 0);
   r.render(s, cam);
   window.shot = r.domElement.toDataURL('image/png');
   return true;
