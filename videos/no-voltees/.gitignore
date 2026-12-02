@@ -1,0 +1,9 @@
+node_modules/
+audio/clean/
+out/test*/
+out/sheet*
+out/tmp_video.mp4
+out/voz.wav
+out/fondo.wav
+out/mezcla.wav
+out/render.log
