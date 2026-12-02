@@ -1,5 +1,6 @@
 // Motor: personajes de bloques con skins de 64x64, texturas pixel-art y utilidades.
 import * as THREE from 'three';
+import { charParts, VMAT, OFFSET } from './voxchars.js';
 
 export const W = 720, H = 1280, FPS = 24;
 export const S = 1 / 16; // 1 píxel de skin = 1/16 de bloque
@@ -80,40 +81,15 @@ export function makeTextures() {
 }
 
 // ---------- personajes ----------
-const skins = {}; const mats = {};
+const skins = {}, skinData = {};
 export async function loadSkins(names) {
   const L = new THREE.TextureLoader();
-  await Promise.all(names.map(async (n) => { skins[n] = nearest(await L.loadAsync('skins/' + n + '.png')); }));
+  await Promise.all(names.map(async (n) => {
+    skins[n] = nearest(await L.loadAsync('skins/' + n + '.png'));
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.drawImage(skins[n].image, 0, 0); skinData[n] = g.getImageData(0, 0, 64, 64);
+  }));
 }
-function skinMat(name) {
-  if (!mats[name]) mats[name] = new THREE.MeshLambertMaterial({ map: skins[name], alphaTest: 0.5, side: THREE.DoubleSide });
-  return mats[name];
-}
-// ejes (u, v) de cada cara de BoxGeometry: +x, -x, +y, -y, +z, -z
-const AX = [[[2, -1], [1, 1]], [[2, 1], [1, 1]], [[0, 1], [2, -1]], [[0, 1], [2, 1]], [[0, 1], [1, 1]], [[0, -1], [1, 1]]];
-const rects = (ox, oy, w, h, d) => [[ox + d + w, oy + d, d, h], [ox, oy + d, d, h], [ox + d, oy, w, d], [ox + d + w, oy, w, d], [ox + d, oy + d, w, h], [ox + 2 * d + w, oy + d, w, h]];
-function skinBox(w, h, d, inf, rc) {
-  const dims = [(w + 2 * inf) * S, (h + 2 * inf) * S, (d + 2 * inf) * S];
-  const g = new THREE.BoxGeometry(...dims);
-  const pos = g.attributes.position, uv = g.attributes.uv;
-  for (let f = 0; f < 6; f++) {
-    const [[ua, us], [va, vs]] = AX[f]; const [rx, ry, rw, rh] = rc[f];
-    for (let k = 0; k < 4; k++) {
-      const i = f * 4 + k, p = [pos.getX(i), pos.getY(i), pos.getZ(i)];
-      const nu = (us * p[ua] + dims[ua] / 2) / dims[ua], nv = (vs * p[va] + dims[va] / 2) / dims[va];
-      uv.setXY(i, (rx + 0.02 + nu * (rw - 0.04)) / 64, 1 - (ry + 0.02 + (1 - nv) * (rh - 0.04)) / 64);
-    }
-  }
-  return g;
-}
-const PARTS = {
-  head: [[0, 0, 8, 8, 8], [32, 0, 8, 8, 8], 0.5],
-  body: [[16, 16, 8, 12, 4], [16, 32, 8, 12, 4], 0.25],
-  armR: [[40, 16, 4, 12, 4], [40, 32, 4, 12, 4], 0.25],
-  armL: [[32, 48, 4, 12, 4], [48, 48, 4, 12, 4], 0.25],
-  legR: [[0, 16, 4, 12, 4], [0, 32, 4, 12, 4], 0.25],
-  legL: [[16, 48, 4, 12, 4], [0, 48, 4, 12, 4], 0.25],
-};
 const box = (w, h, d, color, x = 0, y = 0, z = 0) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
   m.position.set(x, y, z); return m;
@@ -121,23 +97,15 @@ const box = (w, h, d, color, x = 0, y = 0, z = 0) => {
 export { box };
 
 export function makeChar(name, opts = {}) {
-  const m = skinMat(name);
-  const part = (k) => {
-    const [b, o, inf] = PARTS[k]; const g = new THREE.Group();
-    const mb = new THREE.Mesh(skinBox(b[2], b[3], b[4], 0, rects(...b)), m);
-    const mo = new THREE.Mesh(skinBox(b[2], b[3], b[4], inf, rects(...o)), m);
-    g.add(mb, mo); return { g, mb, mo };
-  };
+  const PC = charParts(name, skinData[name]);
   const root = new THREE.Group(), tilt = new THREE.Group(); root.add(tilt);
+  const part = (k) => { const g = new THREE.Group(); g.add(new THREE.Mesh(PC.geo[k], VMAT(OFFSET[k]))); return g; };
   const head = part('head'), body = part('body'), aR = part('armR'), aL = part('armL'), lR = part('legR'), lL = part('legL');
-  head.g.position.y = 24 * S; head.mb.position.y = head.mo.position.y = 4 * S;
-  body.g.position.y = 18 * S;
-  aR.g.position.set(-6 * S, 22 * S, 0); aL.g.position.set(6 * S, 22 * S, 0);
-  for (const a of [aR, aL]) a.mb.position.y = a.mo.position.y = -4 * S;
-  lR.g.position.set(-2 * S, 12 * S, 0); lL.g.position.set(2 * S, 12 * S, 0);
-  for (const l of [lR, lL]) l.mb.position.y = l.mo.position.y = -6 * S;
-  tilt.add(head.g, body.g, aR.g, aL.g, lR.g, lL.g);
-
+  head.position.y = 24 * S; body.position.y = 18 * S;
+  aR.position.set(-6 * S, 22 * S, 0); aL.position.set(6 * S, 22 * S, 0);
+  lR.position.set(-2 * S, 12 * S, 0); lL.position.set(2 * S, 12 * S, 0);
+  tilt.add(head, body, aR, aL, lR, lL);
+  head.g = head; aR.g = aR; aL.g = aL; lR.g = lR; lL.g = lL;
   if (opts.tophat) { // sombrero de copa del alcalde
     head.g.add(box(12 * S, 1 * S, 12 * S, 0x151212, 0, 8.6 * S, 0));
     head.g.add(box(8.4 * S, 7 * S, 8.4 * S, 0x1d1a1a, 0, 12.5 * S, 0));
@@ -149,7 +117,14 @@ export function makeChar(name, opts = {}) {
   }
   if (opts.scale) root.scale.setScalar(opts.scale);
 
-  const c = { root, tilt, head: head.g, armR: aR.g, armL: aL.g, legR: lR.g, legL: lL.g, body: body.g };
+  const c = { root, tilt, head, armR: aR, armL: aL, legR: lR, legL: lL, body, designed: PC.designed, topY: PC.topY };
+  for (const e of PC.extra) {
+    const g = new THREE.Group(); g.position.set(e.pos[0] * S, e.pos[1] * S, e.pos[2] * S);
+    if (e.geo) g.add(new THREE.Mesh(e.geo, VMAT(4)));
+    const o = e.obj ? e.obj() : null; if (o) g.add(o);
+    c[e.to].add(g);
+    if (e.key) { const t = o || g; if (e.list) (c[e.key] ||= []).push(t); else c[e.key] = t; }
+  }
   c.pose = (p = {}) => {
     const w = p.walk || 0, wa = p.walkAmt ?? (p.walk ? 1 : 0);
     const hug = p.hug || 0, point = p.point || 0, up = p.armsUp || 0, hold = p.hold || 0;

@@ -128,7 +128,7 @@ function drawingTex() {
 }
 function nameTag(c, text) {
   const tag = textPlane(text, 0.42, 0.26, '#ffffff', '#c01828', 'bold 70px DejaVu Sans');
-  tag.position.set(1.2 * S, 1.6 * S, 2.3 * S); c.body.add(tag); return tag;
+  tag.position.set(1.2 * S, 1.6 * S, 3.15 * S); c.body.add(tag); return tag;
 }
 
 // =====================================================================
@@ -442,7 +442,7 @@ shot(47.4, 50.6, (s) => {
 }, (o, lt) => {
   o.life(lt); o.m.pose({ hold: 0.5, shake: lt > 0.8 ? lt * 0.6 : 0, nod: 0.05 });
   o.glow.intensity = 3 + Math.sin(lt * 4) * 1.5; o.orb.position.z = -3 + lt * 0.5; o.orb.visible = Math.sin(lt * 9) > -0.5;
-  camLerp(o.camera, [0, 1.75, 3.2], [0, 1.78, 1.9], [0, 1.7, 0], [0, 1.75, 0], seg(lt, 0, 3.2));
+  camLerp(o.camera, [0, 1.7, 3.6], [0, 1.72, 2.75], [0, 1.55, 0], [0, 1.62, 0], seg(lt, 0, 3.2));
 }, (ctx, lt) => {
   fx.tint(ctx, 'rgba(60,20,110,0.25)'); fx.vignette(ctx, 0.9, '15,0,35');
   fx.ghostText(ctx, 'Meliiisa…', lt, 0.1, W * 0.5, H * 0.18, { size: 70, rise: 8 });
@@ -452,11 +452,11 @@ shot(47.4, 50.6, (s) => {
 // 0:50 Era MI voz.
 shot(50.6, 52.2, (s) => {
   sky(s, 'night'); nightForest(s, { n: 20, seed: 23 });
-  const m = put(s, MEL(), 0, 0, 0); const l = new THREE.PointLight(0xc8b0ff, 2.5, 4); l.position.set(0.6, 2.1, 1.6); s.add(l);
+  const m = put(s, MEL(), 0, 0, 0); const l = new THREE.PointLight(0xc8b0ff, 1.1, 4); l.position.set(1.1, 1.9, 1.4); s.add(l);
   return { m };
 }, (o, lt) => {
   o.m.pose({ shake: lt * 0.8 });
-  camLerp(o.camera, [0, 1.75, 2.5], [0, 1.75, 2.1], [0, 1.62, 0], [0, 1.65, 0], seg(lt, 0, 1.6));
+  camLerp(o.camera, [0, 1.72, 3.0], [0, 1.72, 2.6], [0, 1.55, 0], [0, 1.58, 0], seg(lt, 0, 1.6));
 }, (ctx, lt) => { fx.flash(ctx, lt, 0, 0.3, '200,160,255'); fx.vignette(ctx, 0.9, '20,0,40'); fx.stamp(ctx, 'MI VOZ', lt, 0.75, { size: 110, color: '#e3ccff', stroke: '#2a0a4a', y: H * 0.2, rot: 0 }); },
 (lt) => ({ zoom: punch(lt, 0.75, 0.15), shake: 3 }));
 

@@ -11,6 +11,7 @@ const lam = (color, o = {}) => new THREE.MeshLambertMaterial({ color, ...o });
 export function char(name, acc = {}) {
   const c = makeChar(name, { scale: acc.scale });
   const H = c.head;
+  if (c.designed) acc = { mirror: acc.mirror, scale: acc.scale };
   if (acc.fedora) {
     H.add(box(11 * S, 0.8 * S, 11 * S, 0x111114, 0, 8.4 * S, 0));
     H.add(box(8.6 * S, 4.2 * S, 8.6 * S, 0x18181c, 0, 10.8 * S, 0));
@@ -80,7 +81,7 @@ export function char(name, acc = {}) {
     const hb2 = box(9 * S, 3 * S, 2 * S, col, 0, 14.2 * S, -2.8 * S); c.tilt.add(hb2);
   }
   if (acc.mirror) {
-    const m = new THREE.Group(); m.position.set(0, 8.5 * S, -1 * S);
+    const m = new THREE.Group(); m.position.set(0, (c.topY ?? 8.5) * S - 0.3 * S, -1 * S);
     m.add(box(0.6 * S, 5 * S, 0.6 * S, 0x8a8a90, 0, 2.5 * S, 0));
     m.add(box(5 * S, 3.6 * S, 0.6 * S, 0x5a3a20, 0, 6 * S, 0));
     const glass = box(4.2 * S, 2.8 * S, 0.3 * S, 0xbfe6ff, 0, 6 * S, 0.35 * S); glass.material.emissive = new THREE.Color(0x335566);
