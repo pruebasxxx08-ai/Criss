@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Tiro Directo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b3d1a; overflow: hidden; touch-action: none; font-family: system-ui, sans-serif; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+let W, H, DPR;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  layout();
+}
+
+// ----- Mundo -----
+const field = {};
+const goal = {};
+const player = { x: 0, y: 0, r: 18, speed: 260, dirX: 1, dirY: 0, kick: 0, step: 0 };
+const ball = { x: 0, y: 0, r: 9, vx: 0, vy: 0, spin: 0 };
+let score = 0, shots = 0, message = '', msgTime = 0;
+
+function layout() {
+  const m = Math.min(W, H) * 0.06;
+  field.x = m; field.y = m; field.w = W - m * 2; field.h = H - m * 2;
+  goal.w = Math.max(22, field.w * 0.035);
+  goal.h = field.h * 0.32;
+  goal.x = field.x + field.w;              // línea de gol
+  goal.y = field.y + field.h / 2 - goal.h / 2;
+  joy.r = Math.min(W, H) * 0.11;
+  joy.bx = joy.r + 30; joy.by = H - joy.r - 30;
+  btn.r = Math.min(W, H) * 0.08;
+  btn.x = W - btn.r - 40; btn.y = H - btn.r - 40;
+}
+
+function resetPositions() {
+  player.x = field.x + field.w * 0.3; player.y = field.y + field.h / 2;
+  player.dirX = 1; player.dirY = 0;
+  ball.x = player.x + 30; ball.y = player.y; ball.vx = ball.vy = 0;
+}
+
+// ----- Controles -----
+const keys = {};
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { shoot(); e.preventDefault(); } });
+addEventListener('keyup', e => { keys[e.code] = false; });
+
+const joy = { r: 60, bx: 0, by: 0, active: false, id: null, dx: 0, dy: 0 };
+const btn = { r: 45, x: 0, y: 0, pressed: 0 };
+
+function pointerDown(id, x, y) {
+  if (Math.hypot(x - btn.x, y - btn.y) < btn.r * 1.3) { shoot(); btn.pressed = 0.15; return; }
+  if (x < W / 2 && !joy.active) { joy.active = true; joy.id = id; joy.bx = x; joy.by = y; joy.dx = joy.dy = 0; }
+}
+function pointerMove(id, x, y) {
+  if (!joy.active || joy.id !== id) return;
+  let dx = x - joy.bx, dy = y - joy.by;
+  const d = Math.hypot(dx, dy);
+  if (d > joy.r) { dx = dx / d * joy.r; dy = dy / d * joy.r; }
+  joy.dx = dx; joy.dy = dy;
+}
+function pointerUp(id) {
+  if (joy.id === id) { joy.active = false; joy.id = null; joy.dx = joy.dy = 0; joy.bx = joy.r + 30; joy.by = H - joy.r - 30; }
+}
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pointerDown(e.pointerId, e.clientX, e.clientY); });
+cv.addEventListener('pointermove', e => pointerMove(e.pointerId, e.clientX, e.clientY));
+cv.addEventListener('pointerup', e => pointerUp(e.pointerId));
+cv.addEventListener('pointercancel', e => pointerUp(e.pointerId));
+
+// ----- Disparo directo -----
+function shoot() {
+  if (player.kick > 0) return;
+  player.kick = 0.25;
+  const dist = Math.hypot(ball.x - player.x, ball.y - player.y);
+  if (dist < player.r + ball.r + 22) {
+    // Tiro directo: va recto hacia donde mira el jugador, muy rápido
+    const power = 1100;
+    ball.vx = player.dirX * power;
+    ball.vy = player.dirY * power;
+    ball.spin = 25;
+    shots++;
+  }
+}
+
+// ----- Lógica -----
+function update(dt) {
+  let mx = 0, my = 0;
+  if (keys.ArrowLeft || keys.KeyA) mx -= 1;
+  if (keys.ArrowRight || keys.KeyD) mx += 1;
+  if (keys.ArrowUp || keys.KeyW) my -= 1;
+  if (keys.ArrowDown || keys.KeyS) my += 1;
+  if (joy.active && Math.hypot(joy.dx, joy.dy) > 6) { mx = joy.dx / joy.r; my = joy.dy / joy.r; }
+  const ml = Math.hypot(mx, my);
+  if (ml > 0) {
+    const s = Math.min(1, ml);
+    player.dirX = mx / ml; player.dirY = my / ml;
+    player.x += player.dirX * player.speed * s * dt;
+    player.y += player.dirY * player.speed * s * dt;
+    player.step += dt * 12 * s;
+  }
+  player.x = Math.max(field.x + player.r, Math.min(field.x + field.w - player.r, player.x));
+  player.y = Math.max(field.y + player.r, Math.min(field.y + field.h - player.r, player.y));
+  if (player.kick > 0) player.kick -= dt;
+  if (btn.pressed > 0) btn.pressed -= dt;
+
+  // Conducción: el balón se pega un poco al pie cuando va lento
+  const bdx = ball.x - player.x, bdy = ball.y - player.y;
+  const bd = Math.hypot(bdx, bdy);
+  const minD = player.r + ball.r;
+  if (bd < minD && bd > 0) {
+    ball.x = player.x + bdx / bd * minD;
+    ball.y = player.y + bdy / bd * minD;
+    if (ml > 0) { ball.vx = player.dirX * player.speed * 1.25; ball.vy = player.dirY * player.speed * 1.25; }
+  }
+
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  const fr = Math.pow(0.35, dt);
+  ball.vx *= fr; ball.vy *= fr;
+  if (Math.hypot(ball.vx, ball.vy) < 5) ball.vx = ball.vy = 0;
+  ball.spin *= fr;
+
+  // ¿Gol?
+  if (ball.x - ball.r > goal.x && ball.y > goal.y && ball.y < goal.y + goal.h) {
+    score++;
+    message = '¡GOOOL!'; msgTime = 1.6;
+    resetPositions();
+    return;
+  }
+  // Rebotes en los bordes (los postes cuentan como borde fuera del arco)
+  const L = field.x, R = field.x + field.w, T = field.y, B = field.y + field.h;
+  if (ball.x - ball.r < L) { ball.x = L + ball.r; ball.vx = Math.abs(ball.vx) * 0.6; }
+  const inMouth = ball.y > goal.y && ball.y < goal.y + goal.h;
+  if (!inMouth && ball.x + ball.r > R) { ball.x = R - ball.r; ball.vx = -Math.abs(ball.vx) * 0.6; }
+  if (inMouth && ball.x > R) {
+    // dentro del arco, rebota en techo/piso de la red
+    if (ball.y - ball.r < goal.y) { ball.y = goal.y + ball.r; ball.vy = Math.abs(ball.vy); }
+    if (ball.y + ball.r > goal.y + goal.h) { ball.y = goal.y + goal.h - ball.r; ball.vy = -Math.abs(ball.vy); }
+  }
+  if (ball.y - ball.r < T) { ball.y = T + ball.r; ball.vy = Math.abs(ball.vy) * 0.6; }
+  if (ball.y + ball.r > B) { ball.y = B - ball.r; ball.vy = -Math.abs(ball.vy) * 0.6; }
+
+  if (msgTime > 0) msgTime -= dt;
+}
+
+// ----- Dibujo -----
+function drawField() {
+  // césped a franjas
+  const stripes = 10, sw = field.w / stripes;
+  for (let i = 0; i < stripes; i++) {
+    ctx.fillStyle = i % 2 ? '#2f9e44' : '#37b24d';
+    ctx.fillRect(field.x + i * sw, field.y, sw + 1, field.h);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 3;
+  ctx.strokeRect(field.x, field.y, field.w, field.h);
+  const cx = field.x + field.w / 2, cy = field.y + field.h / 2;
+  ctx.beginPath(); ctx.moveTo(cx, field.y); ctx.lineTo(cx, field.y + field.h); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, field.h * 0.15, 0, Math.PI * 2); ctx.stroke();
+  // área grande y chica
+  const aw = field.w * 0.16, ah = field.h * 0.6;
+  ctx.strokeRect(field.x + field.w - aw, cy - ah / 2, aw, ah);
+  const sw2 = field.w * 0.06, sh = field.h * 0.4;
+  ctx.strokeRect(field.x + field.w - sw2, cy - sh / 2, sw2, sh);
+  ctx.strokeRect(field.x, cy - ah / 2, aw, ah);
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(field.x + field.w - aw * 0.7, cy, 3, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawGoal() {
+  // red
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.fillRect(goal.x, goal.y, goal.w, goal.h);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1;
+  for (let x = goal.x; x <= goal.x + goal.w; x += 6) { ctx.beginPath(); ctx.moveTo(x, goal.y); ctx.lineTo(x, goal.y + goal.h); ctx.stroke(); }
+  for (let y = goal.y; y <= goal.y + goal.h; y += 6) { ctx.beginPath(); ctx.moveTo(goal.x, y); ctx.lineTo(goal.x + goal.w, y); ctx.stroke(); }
+  // postes y travesaño
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(goal.x, goal.y); ctx.lineTo(goal.x + goal.w, goal.y); ctx.lineTo(goal.x + goal.w, goal.y + goal.h); ctx.lineTo(goal.x, goal.y + goal.h);
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(goal.x, goal.y, 5, 0, Math.PI * 2); ctx.arc(goal.x, goal.y + goal.h, 5, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawBall() {
+  // sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(ball.x + 3, ball.y + 5, ball.r, ball.r * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+  // pelota sencilla: blanca con borde y un pentágono negro
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#222'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ball.rot = (ball.rot || 0) + Math.hypot(ball.vx, ball.vy) * 0.0008;
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = ball.rot + i * Math.PI * 2 / 5;
+    const px = ball.x + Math.cos(a) * ball.r * 0.42, py = ball.y + Math.sin(a) * ball.r * 0.42;
+    i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+}
+
+function drawPlayer() {
+  const p = player;
+  const ang = Math.atan2(p.dirY, p.dirX);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  // sombra
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath(); ctx.ellipse(4, 6, p.r, p.r * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.rotate(ang);
+  // piernas (animadas)
+  const swing = Math.sin(p.step) * 6;
+  const kickExt = p.kick > 0 ? 14 : 0;
+  ctx.fillStyle = '#1b1b1b';
+  ctx.beginPath(); ctx.ellipse(8 + swing + kickExt, -8, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(8 - swing, 8, 7, 4, 0, 0, Math.PI * 2); ctx.fill();
+  // cuerpo (camiseta azul oscuro con franja blanca)
+  ctx.fillStyle = '#1c3faa';
+  ctx.beginPath(); ctx.ellipse(0, 0, p.r * 0.75, p.r, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(-2, -p.r + 2, 4, p.r * 2 - 4);
+  // cabeza
+  ctx.fillStyle = '#f1c27d';
+  ctx.beginPath(); ctx.arc(2, 0, p.r * 0.5, 0, Math.PI * 2); ctx.fill();
+  // pelo
+  ctx.fillStyle = '#2b2b2b';
+  ctx.beginPath(); ctx.arc(-1, 0, p.r * 0.5, Math.PI * 0.5, Math.PI * 1.5); ctx.fill();
+  ctx.restore();
+  // número
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('11', p.x, p.y - p.r - 6);
+}
+
+function drawControls() {
+  // joystick
+  ctx.globalAlpha = joy.active ? 0.6 : 0.35;
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(joy.bx, joy.by, joy.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(joy.bx + joy.dx, joy.by + joy.dy, joy.r * 0.42, 0, Math.PI * 2); ctx.fill();
+  // botón disparo
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = btn.pressed > 0 ? '#c92a2a' : '#f03e3e';
+  ctx.beginPath(); ctx.arc(btn.x, btn.y, btn.r * (btn.pressed > 0 ? 0.92 : 1), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.round(btn.r * 0.34)}px system-ui`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('TIRO', btn.x, btn.y);
+  ctx.textBaseline = 'alphabetic';
+}
+
+function drawHUD() {
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillRect(W / 2 - 90, 6, 180, 34);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 18px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(`Goles: ${score}   Tiros: ${shots}`, W / 2, 29);
+  if (msgTime > 0) {
+    ctx.globalAlpha = Math.min(1, msgTime);
+    ctx.font = `bold ${Math.round(Math.min(W, H) * 0.12)}px system-ui`;
+    ctx.lineWidth = 6; ctx.strokeStyle = '#000';
+    ctx.strokeText(message, W / 2, H / 2);
+    ctx.fillStyle = '#ffd43b'; ctx.fillText(message, W / 2, H / 2);
+    ctx.globalAlpha = 1;
+  }
+}
+
+let last = performance.now();
+function loop(t) {
+  const dt = Math.min(0.033, (t - last) / 1000); last = t;
+  update(dt);
+  ctx.fillStyle = '#0b3d1a'; ctx.fillRect(0, 0, W, H);
+  drawField(); drawGoal(); drawBall(); drawPlayer(); drawControls(); drawHUD();
+  requestAnimationFrame(loop);
+}
+
+addEventListener('resize', () => { resize(); });
+resize(); resetPositions();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
