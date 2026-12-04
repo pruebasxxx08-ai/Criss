@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Gatito Saltarín</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fce9c8; overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="juego"></canvas>
+<script>
+const canvas = document.getElementById('juego');
+const ctx = canvas.getContext('2d');
+let W, H, suelo;
+function ajustar() {
+  const dpr = window.devicePixelRatio || 1;
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  suelo = H * 0.75;
+}
+window.addEventListener('resize', ajustar);
+ajustar();
+
+const GRAVEDAD = 2200, SALTO = -820;
+let estado = 'inicio'; // inicio | jugando | muerto
+let gato, cactus, nubes, velocidad, puntos, record = +(localStorage.getItem('gatitoRecord') || 0);
+let siguienteCactus, tiempoPata = 0, tiempoMuerte = 0, desplazamiento = 0;
+
+function reiniciar() {
+  gato = { x: Math.min(120, W * 0.18), y: 0, vy: 0, w: 56, h: 44, enSuelo: true };
+  cactus = [];
+  nubes = nubes || Array.from({ length: 5 }, () => ({ x: Math.random() * W, y: 40 + Math.random() * H * 0.3, s: 0.6 + Math.random() * 0.8 }));
+  velocidad = 340;
+  puntos = 0;
+  siguienteCactus = 1.2;
+}
+reiniciar();
+
+function saltar() {
+  if (estado === 'inicio') { estado = 'jugando'; }
+  else if (estado === 'muerto') {
+    if (performance.now() - tiempoMuerte < 500) return;
+    reiniciar(); estado = 'jugando'; return;
+  }
+  if (gato.enSuelo) { gato.vy = SALTO; gato.enSuelo = false; sonido(520, 0.08); }
+}
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); saltar(); });
+window.addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); saltar(); } });
+
+let audio;
+function sonido(freq, dur, tipo = 'square') {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = tipo; o.frequency.value = freq;
+    o.frequency.exponentialRampToValueAtTime(freq * (tipo === 'square' ? 1.6 : 0.4), audio.currentTime + dur);
+    g.gain.setValueAtTime(0.08, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  } catch (e) {}
+}
+
+function crearCactus() {
+  const grupo = Math.random() < 0.25 ? 2 : 1;
+  for (let i = 0; i < grupo; i++) {
+    const h = 40 + Math.random() * 35;
+    cactus.push({ x: W + 20 + i * 30, w: 24, h, brazos: [Math.random() < 0.8, Math.random() < 0.8] });
+  }
+  const minimo = Math.max(0.7, 1.4 - velocidad / 1200);
+  siguienteCactus = minimo + Math.random() * 1.0;
+}
+
+function actualizar(dt) {
+  for (const n of nubes) { n.x -= velocidad * 0.15 * n.s * dt; if (n.x < -120) { n.x = W + 60; n.y = 40 + Math.random() * H * 0.3; } }
+  if (estado !== 'jugando') return;
+
+  velocidad += 12 * dt;
+  puntos += velocidad * dt / 40;
+  desplazamiento = (desplazamiento + velocidad * dt) % 40;
+  tiempoPata += dt * velocidad / 40;
+
+  gato.vy += GRAVEDAD * dt;
+  gato.y += gato.vy * dt;
+  if (gato.y >= 0) { gato.y = 0; gato.vy = 0; gato.enSuelo = true; }
+
+  siguienteCactus -= dt;
+  if (siguienteCactus <= 0) crearCactus();
+  for (const c of cactus) c.x -= velocidad * dt;
+  cactus = cactus.filter(c => c.x > -60);
+
+  // colisión (caja un poco más pequeña para ser justos)
+  const gx = gato.x + 8, gy = suelo + gato.y - gato.h + 6, gw = gato.w - 16, gh = gato.h - 8;
+  for (const c of cactus) {
+    const cx = c.x + 3, cy = suelo - c.h + 3, cw = c.w - 6;
+    if (gx < cx + cw && gx + gw > cx && gy < cy + c.h && gy + gh > cy) {
+      estado = 'muerto'; tiempoMuerte = performance.now();
+      sonido(300, 0.4, 'sawtooth');
+      if (Math.floor(puntos) > record) { record = Math.floor(puntos); localStorage.setItem('gatitoRecord', record); }
+    }
+  }
+}
+
+function dibujarNube(n) {
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath();
+  ctx.arc(n.x, n.y, 18 * n.s, 0, Math.PI * 2);
+  ctx.arc(n.x + 20 * n.s, n.y - 8 * n.s, 22 * n.s, 0, Math.PI * 2);
+  ctx.arc(n.x + 42 * n.s, n.y, 18 * n.s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function dibujarCactus(c) {
+  const x = c.x, base = suelo, top = suelo - c.h;
+  ctx.fillStyle = '#3f9a4a'; ctx.strokeStyle = '#2b6e34'; ctx.lineWidth = 3;
+  const tronco = (x, y, w, h) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, w / 2); ctx.fill(); ctx.stroke(); };
+  tronco(x, top, c.w, c.h + 4);
+  if (c.brazos[0]) { tronco(x - 12, top + c.h * 0.3, 10, c.h * 0.35); ctx.fillRect(x - 6, top + c.h * 0.55, 10, 8); }
+  if (c.brazos[1]) { tronco(x + c.w + 2, top + c.h * 0.15, 10, c.h * 0.35); ctx.fillRect(x + c.w - 4, top + c.h * 0.4, 10, 8); }
+  ctx.fillStyle = '#2b6e34';
+  for (let y = top + 8; y < base - 4; y += 10) { ctx.fillRect(x + 6, y, 2, 3); ctx.fillRect(x + c.w - 8, y + 5, 2, 3); }
+}
+
+function dibujarGato() {
+  const x = gato.x, y = suelo + gato.y, muerto = estado === 'muerto';
+  const corriendo = estado === 'jugando' && gato.enSuelo;
+  const fase = Math.sin(tiempoPata * 1.2);
+  ctx.save();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#7a4a1e'; ctx.fillStyle = '#f5a442';
+
+  // cola
+  ctx.beginPath();
+  ctx.moveTo(x + 4, y - 26);
+  ctx.quadraticCurveTo(x - 18, y - 30 + (corriendo ? fase * 6 : 0), x - 12, y - 48);
+  ctx.lineWidth = 7; ctx.strokeStyle = '#f5a442'; ctx.stroke();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#7a4a1e';
+
+  // patas
+  const patas = [x + 10, x + 20, x + 36, x + 46];
+  patas.forEach((px, i) => {
+    let off = 0;
+    if (corriendo) off = (i % 2 ? fase : -fase) * 5;
+    if (!gato.enSuelo) off = i < 2 ? -4 : 4;
+    ctx.beginPath(); ctx.roundRect(px + off - 4, y - 14, 8, 14, 4); ctx.fill(); ctx.stroke();
+  });
+
+  // cuerpo
+  ctx.beginPath(); ctx.ellipse(x + 28, y - 24, 28, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // rayas
+  ctx.strokeStyle = '#d9822b';
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x + 16 + i * 9, y - 38); ctx.lineTo(x + 19 + i * 9, y - 28); ctx.stroke(); }
+  ctx.strokeStyle = '#7a4a1e';
+
+  // cabeza
+  const hx = x + 56, hy = y - 38;
+  ctx.beginPath(); ctx.moveTo(hx - 14, hy - 8); ctx.lineTo(hx - 12, hy - 26); ctx.lineTo(hx - 2, hy - 14); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(hx + 4, hy - 14); ctx.lineTo(hx + 14, hy - 26); ctx.lineTo(hx + 15, hy - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(hx, hy, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#ffb6c8';
+  ctx.beginPath(); ctx.moveTo(hx - 11, hy - 11); ctx.lineTo(hx - 10, hy - 20); ctx.lineTo(hx - 5, hy - 13); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(hx + 7, hy - 13); ctx.lineTo(hx + 12, hy - 20); ctx.lineTo(hx + 12, hy - 11); ctx.fill();
+
+  // ojos
+  ctx.fillStyle = '#222'; ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
+  if (muerto) {
+    [[hx - 6, hy - 3], [hx + 6, hy - 3]].forEach(([ex, ey]) => {
+      ctx.beginPath(); ctx.moveTo(ex - 3, ey - 3); ctx.lineTo(ex + 3, ey + 3); ctx.moveTo(ex + 3, ey - 3); ctx.lineTo(ex - 3, ey + 3); ctx.stroke();
+    });
+  } else {
+    ctx.beginPath(); ctx.ellipse(hx - 6, hy - 3, 2.5, 4, 0, 0, Math.PI * 2); ctx.ellipse(hx + 6, hy - 3, 2.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // nariz y boca
+  ctx.fillStyle = '#ff7f9e';
+  ctx.beginPath(); ctx.moveTo(hx - 3, hy + 3); ctx.lineTo(hx + 3, hy + 3); ctx.lineTo(hx, hy + 6); ctx.fill();
+  ctx.strokeStyle = '#7a4a1e'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(hx, hy + 6); ctx.quadraticCurveTo(hx - 3, hy + 10, hx - 6, hy + 7); ctx.moveTo(hx, hy + 6); ctx.quadraticCurveTo(hx + 3, hy + 10, hx + 6, hy + 7); ctx.stroke();
+  // bigotes
+  ctx.beginPath();
+  ctx.moveTo(hx + 8, hy + 4); ctx.lineTo(hx + 24, hy + 1); ctx.moveTo(hx + 8, hy + 6); ctx.lineTo(hx + 24, hy + 8);
+  ctx.moveTo(hx - 8, hy + 4); ctx.lineTo(hx - 22, hy + 1); ctx.moveTo(hx - 8, hy + 6); ctx.lineTo(hx - 22, hy + 8);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function texto(t, x, y, tam, color = '#5a3a1a') {
+  ctx.font = `bold ${tam}px "Trebuchet MS", sans-serif`;
+  ctx.textAlign = 'center'; ctx.fillStyle = color; ctx.fillText(t, x, y);
+}
+
+function dibujar() {
+  const cielo = ctx.createLinearGradient(0, 0, 0, suelo);
+  cielo.addColorStop(0, '#8fd3ff'); cielo.addColorStop(1, '#fde7c4');
+  ctx.fillStyle = cielo; ctx.fillRect(0, 0, W, suelo);
+  ctx.fillStyle = '#ffd95a'; ctx.beginPath(); ctx.arc(W - 90, 90, 40, 0, Math.PI * 2); ctx.fill();
+  nubes.forEach(dibujarNube);
+
+  // arena
+  ctx.fillStyle = '#e8b66c'; ctx.fillRect(0, suelo, W, H - suelo);
+  ctx.fillStyle = '#c9944d'; ctx.fillRect(0, suelo, W, 4);
+  ctx.fillStyle = '#d6a05b';
+  for (let x = -desplazamiento; x < W; x += 40) { ctx.fillRect(x, suelo + 18, 10, 3); ctx.fillRect(x + 22, suelo + 40, 6, 3); }
+
+  cactus.forEach(dibujarCactus);
+  dibujarGato();
+
+  ctx.font = 'bold 22px "Trebuchet MS", sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#5a3a1a';
+  ctx.fillText(`Puntos: ${Math.floor(puntos)}   Récord: ${record}`, W - 20, 34);
+
+  if (estado === 'inicio') {
+    texto('🐱 Gatito Saltarín 🌵', W / 2, H * 0.3, Math.min(48, W / 12));
+    texto('Toca la pantalla (o presiona Espacio) para saltar', W / 2, H * 0.3 + 44, Math.min(22, W / 26));
+    texto('¡No toques los cactus!', W / 2, H * 0.3 + 76, Math.min(22, W / 26), '#2b6e34');
+  } else if (estado === 'muerto') {
+    texto('¡Auch! Tocaste un cactus 🌵', W / 2, H * 0.3, Math.min(42, W / 14), '#b0302a');
+    texto(`Hiciste ${Math.floor(puntos)} puntos`, W / 2, H * 0.3 + 44, Math.min(26, W / 22));
+    texto('Toca para jugar otra vez', W / 2, H * 0.3 + 80, Math.min(22, W / 26));
+  }
+}
+
+let ultimo = performance.now();
+function bucle(ahora) {
+  const dt = Math.min(0.033, (ahora - ultimo) / 1000);
+  ultimo = ahora;
+  actualizar(dt);
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+</script>
+</body>
+</html>
