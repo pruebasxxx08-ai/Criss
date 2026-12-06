@@ -41,7 +41,7 @@ def make_header():
     ys = np.linspace(0, 1, HEADER_H)[:, None]
     xs = np.linspace(0, 1, W)[None, :]
     base = top[None, None, :] * (1 - ys[..., None]) + bot[None, None, :] * ys[..., None]
-    base += (xs[..., None] - 0.5) * 6  # leve viñeta horizontal
+    base = base + (xs[..., None] - 0.5) * 6  # leve viñeta horizontal
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
     f1 = ImageFont.truetype(FONT_SANS_B, 84)
