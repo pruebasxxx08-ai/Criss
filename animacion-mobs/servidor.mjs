@@ -20,9 +20,15 @@ const tipos = {
 export function iniciarServidor(puerto = 0) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const url = decodeURIComponent(req.url.split('?')[0]);
-      const ruta = path.normalize(path.join(raiz, url === '/' ? '/web/index.html' : url));
-      if (!ruta.startsWith(raiz)) {
+      let url = decodeURIComponent(req.url.split('?')[0]);
+      if (url === '/' || url === '/web') {
+        // redirige (no solo sirve el html) para que las rutas relativas de la página funcionen
+        res.writeHead(302, { Location: '/web/' });
+        return res.end();
+      }
+      if (url.endsWith('/')) url += 'index.html';
+      const ruta = path.normalize(path.join(raiz, url));
+      if (!ruta.startsWith(raiz + path.sep)) {
         res.writeHead(403);
         return res.end();
       }
