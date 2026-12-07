@@ -1,0 +1,22 @@
+<!doctype html><html><head><style>html,body{margin:0;background:#000}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body><script type="module">
+import * as THREE from 'three';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+const W=1080,H=1920;
+const r=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});
+r.setSize(W,H); r.setPixelRatio(1); document.body.appendChild(r.domElement);
+const s=new THREE.Scene(); s.background=new THREE.Color('#1a0b2e');
+const cam=new THREE.PerspectiveCamera(50,W/H,0.1,1000); cam.position.set(0,0,60);
+const N=20000; const g=new THREE.BoxGeometry(1,1,1); const m=new THREE.MeshStandardMaterial({roughness:.6});
+const im=new THREE.InstancedMesh(g,m,N); const d=new THREE.Object3D(); const c=new THREE.Color();
+for(let i=0;i<N;i++){d.position.set((Math.random()-.5)*80,(Math.random()-.5)*140,(Math.random()-.5)*80);d.updateMatrix();im.setMatrixAt(i,d.matrix);im.setColorAt(i,c.setHSL(Math.random(),.8,.6));}
+s.add(im); s.add(new THREE.AmbientLight(0xffffff,.6)); const dl=new THREE.DirectionalLight(0xffffff,2); dl.position.set(3,5,4); s.add(dl);
+const comp=new EffectComposer(r); comp.addPass(new RenderPass(s,cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(W,H),0.8,0.4,0.7)); comp.addPass(new OutputPass());
+const gl=r.getContext(); const buf=new Uint8Array(W*H*4);
+window.renderFrame=(t,useComp)=>{ im.rotation.y=t; const t0=performance.now(); if(useComp) comp.render(); else r.render(s,cam); const t1=performance.now(); gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,buf); const t2=performance.now(); return [t1-t0,t2-t1]; };
+window.ready=true;
+</script></body></html>

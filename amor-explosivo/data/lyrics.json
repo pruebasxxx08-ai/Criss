@@ -1,0 +1,32 @@
+{
+  "_note": "Times are in seconds of the original song (MegaR ft. Nyako - Amor Explosivo). Words are shown on screen at these times. Edit text here if a word is wrong and re-run tools/prepare_audio.py.",
+  "lines": [
+    {"id": "L1",  "who": "denji", "words": [["¿CÓMO", 42.70], ["SERÁ", 43.10], ["BESARTE?", 43.50]]},
+    {"id": "L1b", "who": "denji", "words": [["ME", 44.16], ["DA", 44.32], ["CURIOSIDAD", 44.54]]},
+    {"id": "L2",  "who": "denji", "words": [["¿POR", 45.26], ["QUÉ", 45.50], ["NO", 45.70], ["HACERLO", 45.88]]},
+    {"id": "L2b", "who": "denji", "words": [["SI", 46.22], ["LO", 46.48], ["QUE", 46.64], ["SIENTO", 46.80], ["ES", 47.04], ["FELICIDAD?", 47.27]]},
+    {"id": "L3",  "who": "denji", "words": [["ESTO", 47.99], ["ES", 48.31], ["MUCHO", 48.39]]},
+    {"id": "L3b", "who": "denji", "words": [["PARA", 48.71], ["UN", 48.87], ["RATÓN", 49.03], ["DE", 49.40], ["CIUDAD", 49.55]]},
+    {"id": "L4",  "who": "denji", "words": [["SI", 50.88], ["SIGO", 51.15], ["CON", 51.38], ["ESTO,", 51.55]]},
+    {"id": "L4b", "who": "denji", "words": [["ESTO", 51.77], ["ES", 52.02], ["UNA", 52.18], ["INFIDELIDAD", 52.42]]},
+    {"id": "L4c", "who": "denji", "words": [["¡NO!", 53.30]]},
+    {"id": "L5",  "who": "reze",  "words": [["YO", 54.38], ["QUIERO", 54.66], ["QUE", 54.98], ["ME", 55.17], ["VEAN", 55.42]]},
+    {"id": "L5b", "who": "reze",  "words": [["CONTIGO", 55.70], ["A", 56.08], ["PASEAR", 56.20]]},
+    {"id": "L6",  "who": "reze",  "words": [["PON", 57.40], ["CARA", 57.84], ["DE", 58.18], ["TONTO", 58.40]]},
+    {"id": "L7",  "who": "reze",  "words": [["ERES", 59.18], ["TAN", 59.64], ["JOVEN", 59.84]]},
+    {"id": "L7b", "who": "reze",  "words": [["QUE", 60.20], ["YO", 60.44], ["TODO", 60.64]]},
+    {"id": "L7c", "who": "reze",  "words": [["TE", 60.92], ["LO", 61.08], ["QUIERO", 61.24], ["ENSEÑAR", 61.56]]},
+    {"id": "L8",  "who": "reze",  "words": [["DESDE", 70.18], ["QUE", 70.58], ["TE", 70.74], ["CONOCÍ", 70.98]]},
+    {"id": "L8b", "who": "reze",  "words": [["ME", 71.46], ["SIENTO", 71.62], ["VIVA", 72.10]]},
+    {"id": "L9",  "who": "reze",  "words": [["¡AMOR", 72.88], ["EXPLOSIVO!", 74.08]]},
+    {"id": "L10", "who": "reze",  "words": [["QUIERO", 75.52], ["HACER", 75.84], ["PLANES", 76.10], ["CONTIGO", 76.62]]},
+    {"id": "L11", "who": "reze",  "words": [["Y", 77.16], ["SI", 77.32], ["TENEMOS", 77.48], ["FRÍO", 77.88]]},
+    {"id": "L11b","who": "reze",  "words": [["PUES", 78.20], ["USAMOS", 78.76], ["NUESTROS", 79.16], ["CUERPOS", 79.42]]},
+    {"id": "L11c","who": "reze",  "words": [["COMO", 79.70], ["ABRIGO", 80.02]]},
+    {"id": "L12", "who": "reze",  "words": [["QUE", 80.63], ["NO", 80.79], ["ME", 80.95], ["DIGAS", 81.03], ["«PARA»", 81.51]]},
+    {"id": "L12b","who": "reze",  "words": [["CUANDO", 81.83], ["TE", 81.99], ["PREGUNTE", 82.15], ["SI", 82.45], ["SIGO", 82.71]]},
+    {"id": "L13", "who": "reze",  "words": [["QUE", 83.22], ["NO", 83.46], ["SEPAN", 83.62], ["SI", 83.94], ["SOMOS", 84.18]]},
+    {"id": "L13b","who": "reze",  "words": [["MÁS", 84.42], ["QUE", 84.66], ["AMIGOS", 84.82]]},
+    {"id": "L13c","who": "reze",  "words": [["¿O", 85.30], ["ENEMIGOS?", 85.40]]}
+  ]
+}
