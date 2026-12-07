@@ -14,6 +14,7 @@ const CRF = arg('crf', '16');
 const OUT = path.resolve(ROOT, arg('out', 'out/amor_explosivo.mp4'));
 const AUDIO = path.resolve(ROOT, arg('audio', 'out/audio.wav'));
 const W = 1080, H = 1920;
+const SOCIAL_KBPS = +arg('social-kbps', 10000); // 0 = skip the upload-size copy
 
 function ffmpeg(args, opts = {}) {
   const p = spawn('ffmpeg', args, { stdio: [opts.stdin ? 'pipe' : 'ignore', 'ignore', 'pipe'] });
@@ -70,5 +71,16 @@ async function renderChunk(k, f0, f1, tmp) {
   await ffmpeg(args).done;
   for (const f of files) fs.unlinkSync(f);
   fs.unlinkSync(list);
+  if (SOCIAL_KBPS > 0) {
+    // two-pass constrained copy for uploading from a phone (~55 MB for 45 s)
+    const soc = OUT.replace(/\.mp4$/, '_tiktok.mp4');
+    const log = path.join(tmp, 'x264pass');
+    const base = ['-y', '-loglevel', 'error', '-i', OUT, '-c:v', 'libx264', '-preset', 'slow', '-b:v', `${SOCIAL_KBPS}k`,
+      '-maxrate', `${Math.round(SOCIAL_KBPS * 1.6)}k`, '-bufsize', `${SOCIAL_KBPS * 2}k`, '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-passlogfile', log];
+    await ffmpeg([...base, '-pass', '1', '-an', '-f', 'mp4', '/dev/null']).done;
+    await ffmpeg([...base, '-pass', '2', '-c:a', 'copy', '-movflags', '+faststart', soc]).done;
+    for (const f of fs.readdirSync(tmp)) if (f.startsWith('x264pass')) fs.unlinkSync(path.join(tmp, f));
+    console.log(`upload copy: ${soc}`);
+  }
   console.log(`done: ${OUT}  (${((Date.now() - t0) / 60000).toFixed(1)} min${hasAudio ? '' : ', no audio found at ' + AUDIO})`);
 })().catch((e) => { console.error(e); process.exit(1); });

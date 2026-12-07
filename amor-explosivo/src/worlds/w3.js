@@ -110,10 +110,10 @@ export class Cosmos extends World {
     this.scene.add(this.camera);
     const a = this.text('MEGAR FT. NYAKO', { top: '#ffffff', bottom: '#ffb3d9', outline: '#1a0526', depth: 1.5, shine: 0.4, glow: 0.05, seed: 109, parent: this.camera });
     a.position.set(0, -1.95, -10);
-    this.prop(a, { t0: 25.4, anim: 'assemble', dur: 0.5, s: 0.032, bob: 0.015, wob: 0.0, beat: 0.03, t1: 27.3, exit: 'shrink' });
+    this.prop(a, { t0: 25.4, anim: 'assemble', dur: 0.5, s: 0.032, bob: 0.015, wob: 0.0, beat: 0.03, t1: 27.0, exit: 'shrink' });
     const note = this.sprite(MUSIC, { depth: 1.2, puff: 0.4, outline: '#1a0526', seed: 110, parent: this.camera });
     note.position.set(0, -1.45, -10);
-    this.prop(note, { t0: 25.3, anim: 'pop', s: 0.065, bob: 0.04, wob: 0.2, beat: 0.2, t1: 27.3 });
+    this.prop(note, { t0: 25.3, anim: 'pop', s: 0.065, bob: 0.04, wob: 0.2, beat: 0.2, t1: 27.0 });
   }
   portal(t) { return this.project(new THREE.Vector3(0, 1.5, 0).applyMatrix4(this.planet.matrixWorld), 15); }
   update(t) {

@@ -275,9 +275,9 @@ export class Enemigos extends World {
     ], { hand: 0.3, seed: 16 });
     super.update(t);
     this.A.update(t, this.beat, { exitAt: 42.0, exitStyle: 'drop' });
-    this.B.update(t, this.beat, { exitAt: 42.88, exitStyle: 'explode', exitDur: 0.4, force: 35 });
+    this.B.update(t, this.beat, { exitAt: 42.88, exitStyle: 'shrink' });
     this.C.update(t, this.beat, { jitter: t > 43.0 ? 0.3 : 0, exitAt: 43.8, exitStyle: 'explode', exitDur: 0.4, force: 60, forward: 2 });
-    this.A.group.visible = t < 42.6; this.B.group.visible = t > 41.98 && t < 43.4; this.C.group.visible = t > 42.8;
+    this.A.group.visible = t < 42.6; this.B.group.visible = t > 41.98 && t < 42.98; this.C.group.visible = t > 42.8;
     this.rain.update(t);
     for (const c of this.clouds) c.m.position.x = c.x + (t - 41) * c.v;
     // heart between them: appears on AMIGOS, cracks on ENEMIGOS

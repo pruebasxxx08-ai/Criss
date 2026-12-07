@@ -48,12 +48,12 @@ export class Director {
       [27.675, 'flash', 0.35, 7, '#ffffff'],
       [29.755, 'zoom', 0.06, 6], [29.755, 'flash', 0.2, 8, '#ffd6e4'],
       [30.40, 'flash', 0.5, 6, '#ff9cc2'], [30.535, 'shake', 0.012, 5], [30.535, 'zoom', 0.1, 6],
-      [31.735, 'flash', 0.75, 5, '#ffffff'], [31.735, 'shake', 0.024, 4], [31.735, 'rgb', 18, 4], [31.735, 'zoom', 0.16, 5],
+      [31.735, 'flash', 0.5, 6.5, '#ffffff'], [31.735, 'shake', 0.024, 4], [31.735, 'rgb', 18, 4], [31.735, 'zoom', 0.16, 5],
       [32.62, 'shake', 0.015, 4], [32.62, 'rgb', 12, 5],
       [33.755, 'zoom', 0.05, 7],
       [35.535, 'rgb', 6, 6], [37.675, 'flash', 0.25, 6, '#ffb36b'], [37.675, 'zoom', 0.06, 6],
       [39.165, 'flash', 0.25, 8, '#ff2e4c'], [39.165, 'zoom', 0.06, 7], [40.365, 'flash', 0.22, 8, '#3ddc84'], [40.365, 'zoom', 0.06, 7],
-      [42.475, 'zoom', 0.05, 7], [42.955, 'flash', 0.6, 6, '#e8f0ff'], [42.955, 'shake', 0.012, 5], [43.055, 'rgb', 14, 4],
+      [42.475, 'zoom', 0.05, 7], [42.955, 'flash', 0.35, 7, '#e8f0ff'], [42.955, 'shake', 0.012, 5], [43.055, 'rgb', 14, 4],
       [43.871, 'flash', 0.9, 4.5, '#ffffff'], [43.871, 'shake', 0.035, 3], [43.871, 'rgb', 20, 3], [43.871, 'zoom', 0.22, 3.5],
     ];
   }
@@ -148,7 +148,7 @@ export class Director {
     u.uRot.value = fbm1(t * 9, 5) * this.ev(t, 'shake') * 2.5;
     u.uRGB.value = this.ev(t, 'rgb') + 1.2 * beat.barPulse(t, 8);
     const [fl, fc] = this.flash(t);
-    u.uFlash.value = clamp(fl); u.uFlashCol.value.set(fc);
+    u.uFlash.value = clamp(fl) ** 2; u.uFlashCol.value.set(fc);
     const g = this.ctx.grade.uniforms;
     g.uTime.value = t;
     g.uCA.value = 0.0035 + 0.01 * beat.barPulse(t, 7) + this.ev(t, 'rgb') * 0.0009;
