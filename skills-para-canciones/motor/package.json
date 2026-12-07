@@ -1,0 +1,16 @@
+{
+  "name": "amor-explosivo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pixel/voxel 3D lyric video renderer (Three.js + Playwright + ffmpeg)",
+  "scripts": {
+    "render": "node tools/render.js",
+    "preview": "node tools/preview.js"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1",
+    "three": "^0.187.0"
+  }
+}

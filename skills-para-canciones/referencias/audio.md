@@ -1,0 +1,23 @@
+# Audio, letra y ritmo
+
+## Elegir el fragmento
+- Lo más usado en edits: pre-coro + coro con el título (+ el drop instrumental). 40-50 s.
+- Empezar justo antes de la primera palabra (≈0.3 s) para enganchar en el primer segundo.
+- Terminar en un golpe: si el corte cae en mitad de un verso, usar el instrumental separado
+  (crossfade 15 ms) y añadir la explosión sintetizada `boom()` de `tools/prepare_audio.py`.
+- Limitar a −1 dBFS; quedó en −14 LUFS integrados (lo que TikTok normaliza). Verificar:
+  `ffmpeg -i x.mp4 -af ebur128=framelog=quiet -f null - 2>&1 | grep -E "I:|LRA:"`
+
+## Separar voz / instrumental
+Se usó un instrumental separado (UVR) del mismo audio. Si no hay, se puede cortar sin cola instrumental.
+
+## Tiempos de palabras
+- Escuchar no es posible: se estiman con onsets de la voz (energía 300-3000 Hz de la mezcla menos el
+  instrumental) + la métrica del verso; luego ajustar a mano en `data/lyrics.json`.
+- Las palabras aparecen 0.07 s antes de su tiempo (`lead`) para que el ojo llegue a tiempo.
+- Avisar al usuario de que la letra puede tener palabras sacadas de oído.
+
+## timeline.json (lo genera prepare_audio.py)
+`beats`, `bars` (compases, para cortes de mundo), `kicks`, `snares`, `env` (volumen por frame),
+`lines: [{id, who, words: [{w, t}]}]` con t en segundos del fragmento.
+Amor Explosivo: 89.1 BPM, compases cada ≈2.69 s.
