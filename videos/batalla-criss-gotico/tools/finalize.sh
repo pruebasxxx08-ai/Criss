@@ -7,7 +7,7 @@ OUT=entrega
 NAME=batalla_criss_gotico
 mkdir -p "$OUT"
 # canción recortada a 33 s, pico final ≈ -1.5 dB tras AAC
-ffmpeg -v error -y -i audio/cancion/original.wav -t 33 -af "volume=-2.7dB,afade=t=out:st=32.2:d=0.8" -c:a pcm_s16le $F/song_33.wav
+ffmpeg -v error -y -i audio/cancion/original.wav -t 33 -af "volume=-2.7dB,afade=t=out:st=31.36:d=0.14" -c:a pcm_s16le $F/song_33.wav
 printf "file 'part_a.mkv'\nfile 'part_b.mkv'\nfile 'part_c.mkv'\n" > $F/parts.txt
 ffmpeg -v error -y -f concat -safe 0 -i $F/parts.txt -c copy $F/full.mkv
 # vídeo con subtítulos (sin audio)
