@@ -1,0 +1,13 @@
+{
+  "name": "batalla-criss-gotico",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video 3D estilo bloques: batalla de rap de Kaiser (Criss Gótico)",
+  "dependencies": {
+    "@fontsource/bangers": "^5.3.1",
+    "@fontsource/press-start-2p": "^5.3.1",
+    "@fontsource/unifrakturmaguntia": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

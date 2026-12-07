@@ -1,0 +1,7 @@
+# dependencias y compilados
+node_modules/
+dist/
+# renders de prueba e intermedios
+out/
+# canción original y audios de prueba (no se suben)
+audio/
