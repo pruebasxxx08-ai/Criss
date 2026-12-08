@@ -1,0 +1,28 @@
+# Hakari x Kirara — "Apuesto por ti" (fragmento 107.2 s → 164.6 s de la canción)
+# id | who | t0 | t1 | LETRA   (t0/t1 = primera y última sílaba, en segundos de la canción original)
+# Letra sacada con Whisper (voz separada) + subtítulos del edit de referencia. Si una palabra está mal,
+# corrígela aquí y vuelve a ejecutar:  python3 tools/alinear.py out/vocals.wav data/letra.txt data/lyrics.json
+# Una palabra se puede fijar a mano con PALABRA@segundo.
+L1  | hakari | 107.32 | 108.80 | SOY EXPERTO EN OTRA MATERIA
+L2  | hakari | 108.87 | 110.40 | CUATRO MINUTOS ONCE SEGUNDOS
+L3  | hakari | 111.05 | 112.95 | SOY DE LOS QUE USA
+L4  | hakari | 113.30 | 115.45 | EL CARGADOR ENTERO DE LA RULETA RUSA
+L5  | hakari | 115.95 | 117.85 | SI ACEPTAS ESO SIN EXCUSA
+L6  | hakari | 118.05 | 119.40 | TÚ ERES MI MUSA
+L7  | hakari | 119.78 | 121.70 | SI ESTAMOS JUNTOS TODO ES MÁS DIVERTIDO
+L8  | hakari | 121.75 | 123.85 | HASTA UN DÍA ENTERO DENTRO DEL CASINO
+L9  | hakari | 124.30 | 126.20 | ¿QUIERES ESTAR CONMIGO?
+L10 | kirara | 126.50 | 127.20 | DIME QUE SÍ
+L11 | kirara | 127.27 | 128.45 | YA APUESTO TODO
+L12 | kirara | 130.29 | 131.70 | LA SUERTE GIRA
+L13 | kirara | 131.89 | 133.05 | CUANDO ESTÁS AQUÍ
+L14 | kirara | 134.70 | 136.95 | TÚ ERES MÚSICA PARA MÍ
+L16 | kirara | 138.95 | 140.85 | VIVIR LA VIDA EN MÁXIMA TENSIÓN
+L17 | kirara | 141.05 | 143.05 | UNIDOS COMO UNA CONSTELACIÓN
+L18 | kirara | 143.15 | 145.10 | PORQUE NO HAY AMOR SIN UNA GRAN CONEXIÓN
+L19 | kirara | 147.45 | 148.86 | LA SUERTE GIRA
+L20 | kirara | 149.05 | 150.22 | CUANDO ESTÁS AQUÍ
+L21 | kirara | 151.86 | 154.11 | TÚ ERES MÚSICA PARA MÍ
+L23 | kirara | 156.11 | 158.01 | VIVIR LA VIDA EN MÁXIMA TENSIÓN
+L24 | kirara | 158.21 | 160.21 | UNIDOS COMO UNA CONSTELACIÓN
+L25 | kirara | 160.31 | 162.26 | PORQUE NO HAY AMOR SIN UNA GRAN CONEXIÓN
