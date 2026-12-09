@@ -7,11 +7,13 @@ así sirve para cualquier meme. Ver proyectos/gordolfo/meme.json como ejemplo.
 Uso:
   python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --out videos/X.mp4
   python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --frame 15.3 --png prueba.png
+  (--scene también acepta un PNG de la escena para probar un solo cuadro)
 Opciones: --fps 60  --crf 17  --sin-cabecera (video sin franja de texto, la escena ocupa todo)
 """
 import argparse, json, subprocess, sys, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from texto_animado import SubsNavidad, Rotulos, HeaderNavidad
 
 FONTS = {
     'sans': '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
@@ -84,11 +86,21 @@ class Subs:
         return lay
 
 
-def compose(scene, t, header, subs):
+def compose(scene, t, header, subs, rotulos=None):
     sc = Image.fromarray(scene)
-    st = subs.state(t)
-    if st and st[1] > 0:
-        sc = Image.alpha_composite(sc.convert('RGBA'), subs.layer(*st)).convert('RGB')
+    if isinstance(subs, SubsNavidad) or rotulos:
+        sc = sc.convert('RGBA')
+        if rotulos:
+            rotulos.draw(sc, t)
+        if isinstance(subs, SubsNavidad):
+            subs.draw(sc, t)
+        sc = sc.convert('RGB')
+    if not isinstance(subs, SubsNavidad):
+        st = subs.state(t)
+        if st and st[1] > 0:
+            sc = Image.alpha_composite(sc.convert('RGBA'), subs.layer(*st)).convert('RGB')
+    if isinstance(header, HeaderNavidad):
+        header = header.frame(t)
     if header is None:
         return sc
     fr = Image.new('RGB', (sc.width, header.height + sc.height))
@@ -97,6 +109,8 @@ def compose(scene, t, header, subs):
 
 
 def probe(path):
+    if path.lower().endswith('.png'):
+        return Image.open(path).size
     out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
                           '-of', 'csv=p=0', path], capture_output=True, text=True).stdout.strip().split(',')
     return int(out[0]), int(out[1])
@@ -117,14 +131,22 @@ def main():
     base = os.path.dirname(os.path.abspath(a.config))
     W, Hs = probe(a.scene)
     header = None if (a.sin_cabecera or 'cabecera' not in cfg) else make_header(cfg, W)
-    subs = Subs(cfg, W, Hs)
+    if header is not None and cfg['cabecera'].get('deco') == 'navidad':
+        header = HeaderNavidad(header, cfg)  # gorrito + foquitos animados
+    navidad = cfg.get('subtitulos', {}).get('estilo') == 'navidad'
+    subs = SubsNavidad(cfg, W, Hs) if navidad else Subs(cfg, W, Hs)
+    rotulos = Rotulos(cfg, W, Hs) if cfg.get('rotulos') else None
     if a.frame is not None:
-        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(a.frame), '-i', a.scene, '-frames:v', '1',
-                              '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
-        compose(np.frombuffer(raw, np.uint8).reshape(Hs, W, 3), a.frame, header, subs).save(a.png)
+        if a.scene.lower().endswith('.png'):  # prueba con un cuadro suelto de la escena
+            arr = np.asarray(Image.open(a.scene).convert('RGB'))
+        else:
+            raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(a.frame), '-i', a.scene, '-frames:v', '1',
+                                  '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
+            arr = np.frombuffer(raw, np.uint8).reshape(Hs, W, 3)
+        compose(arr, a.frame, header, subs, rotulos).save(a.png)
         return
     end = cfg.get('duracion', 30)
-    Ht = Hs + (header.height if header else 0)
+    Ht = Hs + ((header.base.height if isinstance(header, HeaderNavidad) else header.height) if header else 0)
     nframes = int(round(end * a.fps))
     dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', a.scene, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{Ht}', '-r', str(a.fps), '-i', '-']
@@ -141,7 +163,7 @@ def main():
         if len(buf) < fsz:
             print('la escena terminó antes, en el cuadro', i, file=sys.stderr)
             break
-        enc.stdin.write(compose(np.frombuffer(buf, np.uint8).reshape(Hs, W, 3), i / a.fps, header, subs).tobytes())
+        enc.stdin.write(compose(np.frombuffer(buf, np.uint8).reshape(Hs, W, 3), i / a.fps, header, subs, rotulos).tobytes())
         if i % 240 == 0:
             print(f'cuadro {i}/{nframes}', flush=True)
     enc.stdin.close(); enc.wait(); dec.terminate()
