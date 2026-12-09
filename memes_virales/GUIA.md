@@ -36,6 +36,8 @@ Frase útil: *"Lee memes_virales/GUIA.md y haz este meme con mi personaje"*.
 5. **Video final** (1 comando): `tools/hacer_video.sh proyectos/NOMBRE` (60 fps; ≈25 min para 29 s cuadrado,
    ≈70 min para 37 s vertical; en segundo plano) o `... rapido` (30 fps). Sale en `videos/NOMBRE.mp4` + `out/NOMBRE/revision.png`.
    El JSON elige la película (`pelicula`) y el tamaño (`formato`); además da texto y audio.
+   Volumen: medir con `ffmpeg -i proyectos/X/audio.wav -af ebur128=peak=true -f null -` y poner `"ganancia_db"`
+   para quedar cerca de -14 LUFS con el pico (Peak) por debajo de -1 dBFS (navidad: -15,5 → +2 dB).
    Probar la composición de un cuadro sin video: `python3 tools/composite.py --config proyectos/X/meme.json --scene cuadro.png --frame 12.9 --png prueba.png`.
 6. Commit + push de código, `proyectos/NOMBRE/` y el MP4 (`out/`, `dist/` y `node_modules/` están ignorados).
 

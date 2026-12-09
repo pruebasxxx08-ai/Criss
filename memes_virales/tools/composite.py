@@ -152,7 +152,9 @@ def main():
     cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{Ht}', '-r', str(a.fps), '-i', '-']
     if cfg.get('audio'):
         fd = cfg.get('fade_audio', 0.5)
-        cmd += ['-i', os.path.join(base, cfg['audio']), '-filter:a', f'atrim=0:{end},afade=t=out:st={end - fd}:d={fd}',
+        g = cfg.get('ganancia_db', 0)  # sube o baja el volumen (dB); TikTok/Reels suenan bien cerca de -14 LUFS
+        af = (f'volume={g}dB,' if g else '') + f'atrim=0:{end},afade=t=out:st={end - fd}:d={fd}'
+        cmd += ['-i', os.path.join(base, cfg['audio']), '-filter:a', af,
                 '-c:a', 'aac', '-b:a', '256k']
     cmd += ['-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf), '-pix_fmt', 'yuv420p', '-profile:v', 'high',
             '-movflags', '+faststart', '-t', str(end), a.out]

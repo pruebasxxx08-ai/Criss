@@ -8,6 +8,7 @@
  "duracion": 37.25,
  "audio": "audio.wav",
  "fade_audio": 0.32,
+ "ganancia_db": 2.0,
  "cabecera": {
   "alto": 440,
   "lineas": [
@@ -95,7 +96,7 @@
    "color": "oro",
    "estilo": "pop",
    "fin": 31.35,
-   "palabras": [[30.58, "(and", 1], [30.72, "I)", 1, 31.2]],
+   "palabras": [[30.58, "And", 1], [30.72, "I...", 1, 31.2]],
    "trozos": [2]
   },
   {
