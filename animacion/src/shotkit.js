@@ -26,7 +26,6 @@ export function setCam(cam, pos, target, { fov = null, roll = 0, shakeAmt = 0, t
   cam.lookAt(target[0], target[1], target[2]);
   if (roll) cam.rotateZ(roll * DEG);
   if (fov != null && cam.fov !== fov) { cam.fov = fov; }
-  cam.aspect = ASPECT;
   cam.updateProjectionMatrix();
   return cam;
 }

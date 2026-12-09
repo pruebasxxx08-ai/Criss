@@ -58,6 +58,7 @@ export async function createFilm({ renderer, post, W, H, opts }) {
       const shot = cache.get(s[0]);
       const P = shot.update(t - s[1], t);
       if (opts.cam) { const c = opts.cam; shot.camera.position.set(c[0], c[1], c[2]); shot.camera.lookAt(c[3], c[4], c[5]); shot.camera.fov = c[6] || 40; shot.camera.updateProjectionMatrix(); P.dof = null; }
+      if (Math.abs(shot.camera.aspect - W / H) > 1e-4) { shot.camera.aspect = W / H; shot.camera.updateProjectionMatrix(); }
       post.setScene(shot.scene, shot.camera);
       post.bloom.strength = P.bloom[0]; post.bloom.radius = P.bloom[1]; post.bloom.threshold = P.bloom[2];
       if (P.dof) post.setDOF(true, P.dof[0], P.dof[1], P.dof[2]); else post.setDOF(false);

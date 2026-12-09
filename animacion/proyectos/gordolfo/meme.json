@@ -1,0 +1,443 @@
+{
+ "titulo": "Gordolfo Gelatino (Escanor)",
+ "duracion": 28.8,
+ "audio": "audio.wav",
+ "fade_audio": 0.5,
+ "cabecera": {
+  "alto": 424,
+  "lineas": [
+   {
+    "texto": "Nadie:",
+    "negrita": true,
+    "tam": 84,
+    "x": 36,
+    "y": 24
+   },
+   {
+    "texto": "Yo al ver el precio de los psicologos:",
+    "tam": 58,
+    "y": 184,
+    "centrar": true
+   },
+   {
+    "texto": "(absolute autoestima)",
+    "tam": 58,
+    "y": 290,
+    "centrar": true,
+    "color": [
+     226,
+     12,
+     12
+    ]
+   }
+  ]
+ },
+ "subtitulos": {
+  "fuente": "serif",
+  "tam": 100,
+  "colores": {
+   "naranja": [
+    223,
+    125,
+    33
+   ],
+   "amarillo": [
+    227,
+    202,
+    57
+   ]
+  }
+ },
+ "letra": [
+  {
+   "color": "naranja",
+   "fin": 1.333,
+   "palabras": [
+    [
+     0.0,
+     "¿Porque"
+    ],
+    [
+     0.4,
+     "Dios"
+    ],
+    [
+     0.73,
+     "mio"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 3.6,
+   "palabras": [
+    [
+     1.333,
+     "me"
+    ],
+    [
+     1.45,
+     "hiciste"
+    ],
+    [
+     1.87,
+     "tan"
+    ],
+    [
+     2.23,
+     "perfecto?"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 4.9,
+   "palabras": [
+    [
+     3.6,
+     "¿Porque"
+    ],
+    [
+     3.97,
+     "señor"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 5.5,
+   "palabras": [
+    [
+     4.9,
+     "no"
+    ],
+    [
+     5.07,
+     "me"
+    ],
+    [
+     5.17,
+     "diste"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 7.1,
+   "palabras": [
+    [
+     5.5,
+     "algun"
+    ],
+    [
+     5.87,
+     "defecto?"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 8.4,
+   "palabras": [
+    [
+     7.1,
+     "Yo"
+    ],
+    [
+     7.3,
+     "sufro"
+    ],
+    [
+     7.7,
+     "tanto"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 10.2,
+   "palabras": [
+    [
+     8.4,
+     "Por"
+    ],
+    [
+     8.8,
+     "ser"
+    ],
+    [
+     9.1,
+     "tan"
+    ],
+    [
+     9.4,
+     "diferente"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 12.167,
+   "palabras": [
+    [
+     10.73,
+     "Quiero"
+    ],
+    [
+     11.1,
+     "ser"
+    ],
+    [
+     11.4,
+     "feo"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 14.5,
+   "palabras": [
+    [
+     12.167,
+     "como"
+    ],
+    [
+     12.6,
+     "toda"
+    ],
+    [
+     13.03,
+     "la"
+    ],
+    [
+     13.33,
+     "gente"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 15.67,
+   "palabras": [
+    [
+     14.53,
+     "Soy"
+    ],
+    [
+     14.73,
+     "tan"
+    ],
+    [
+     15.0,
+     "hermoso"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 16.37,
+   "palabras": [
+    [
+     15.67,
+     "ya"
+    ],
+    [
+     15.8,
+     "lo"
+    ],
+    [
+     15.93,
+     "ven"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 17.47,
+   "palabras": [
+    [
+     16.37,
+     "Soy"
+    ],
+    [
+     16.63,
+     "tan"
+    ],
+    [
+     16.87,
+     "precioso"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 18.17,
+   "palabras": [
+    [
+     17.47,
+     "yo"
+    ],
+    [
+     17.5,
+     "lo"
+    ],
+    [
+     17.73,
+     "se"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 19.27,
+   "palabras": [
+    [
+     18.17,
+     "Soy"
+    ],
+    [
+     18.4,
+     "primoroso"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 19.57,
+   "palabras": [
+    [
+     19.27,
+     "Bello"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 20.1,
+   "palabras": [
+    [
+     19.57,
+     "Lindo"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 21.9,
+   "palabras": [
+    [
+     20.1,
+     "Soy"
+    ],
+    [
+     20.37,
+     "gracioso"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 22.77,
+   "palabras": [
+    [
+     21.9,
+     "Soy"
+    ],
+    [
+     22.1,
+     "exquisito"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 23.63,
+   "palabras": [
+    [
+     22.77,
+     "yo"
+    ],
+    [
+     23.0,
+     "lo"
+    ],
+    [
+     23.2,
+     "se"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 24.77,
+   "palabras": [
+    [
+     23.63,
+     "Soy"
+    ],
+    [
+     23.77,
+     "tan"
+    ],
+    [
+     24.07,
+     "bonito"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 25.5,
+   "palabras": [
+    [
+     24.77,
+     "miren"
+    ],
+    [
+     25.03,
+     "bien"
+    ]
+   ]
+  },
+  {
+   "color": "amarillo",
+   "fin": 26.67,
+   "palabras": [
+    [
+     25.5,
+     "Y"
+    ],
+    [
+     25.77,
+     "soy"
+    ],
+    [
+     26.05,
+     "muy"
+    ],
+    [
+     26.25,
+     "fino"
+    ]
+   ]
+  },
+  {
+   "color": "naranja",
+   "fin": 28.05,
+   "palabras": [
+    [
+     26.67,
+     "Soy"
+    ],
+    [
+     26.87,
+     "gordolfo"
+    ],
+    [
+     27.57,
+     "gelatino"
+    ]
+   ]
+  }
+ ]
+}

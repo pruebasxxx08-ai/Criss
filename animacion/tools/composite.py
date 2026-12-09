@@ -1,156 +1,148 @@
 #!/usr/bin/env python3
-"""Compone el video final 1080x1080: cabecera del meme + escena 3D (1080x656) + subtítulos palabra a palabra + audio.
+"""Compone el video final: cabecera de meme + escena 3D + subtítulos palabra a palabra + audio.
+
+Todo el texto (cabecera, letra con tiempos, colores) sale de un archivo JSON de proyecto,
+así sirve para cualquier meme. Ver proyectos/gordolfo/meme.json como ejemplo.
 
 Uso:
-  python3 tools/composite.py --scene out/film.mkv --audio ref_audio.wav --out salida.mp4 [--fps 60] [--end 28.8] [--crf 16]
-  python3 tools/composite.py --scene out/film.mkv --frame 15.3 --png prueba.png   (un solo cuadro, para revisar)
+  python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --out ../output/X.mp4
+  python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --frame 15.3 --png prueba.png
+Opciones: --fps 60  --crf 17  --sin-cabecera (video sin franja de texto, la escena ocupa todo)
 """
-import argparse, json, re, subprocess, sys, os
+import argparse, json, subprocess, sys, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-W, H = 1080, 1080
-HEADER_H = 424
-SCENE_H = 656
-FONT_SANS = '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'
-FONT_SANS_B = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
-FONT_SERIF = '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf'
-ORANGE = (223, 125, 33)
-YELLOW = (227, 202, 57)
-RED = (226, 12, 12)
-
-HERE = os.path.dirname(os.path.abspath(__file__))
+FONTS = {
+    'sans': '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+    'sans_b': '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+    'serif': '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
+    'serif_b': '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
+}
 
 
-def load_lyrics():
-    """Lee la letra (tiempos de cada palabra) directamente de src/face.js para no duplicarla."""
-    src = open(os.path.join(HERE, '..', 'src', 'face.js'), encoding='utf-8').read()
-    block = src[src.index('export const LYRICS = ['):]
-    block = block[:block.index('];') + 1]
-    lines = []
-    for m in re.finditer(r"\{ c: '([OY])', end: ([0-9.]+), w: \[(.*?)\] \}", block):
-        words = [(float(a), b) for a, b, _ in re.findall(r"\[([0-9.]+), '([^']*)', ([0-9]+)\]", m.group(3))]
-        lines.append({'c': ORANGE if m.group(1) == 'O' else YELLOW, 'end': float(m.group(2)), 'w': words})
-    return lines
+def font(kind, size, bold=False):
+    return ImageFont.truetype(FONTS[kind + ('_b' if bold else '')], int(size))
 
 
-def make_header():
-    im = Image.new('RGB', (W, HEADER_H))
-    # gris claro con un degradado muy suave (como la cabecera del meme)
-    top, bot = np.array([239, 240, 242]), np.array([221, 222, 225])
-    ys = np.linspace(0, 1, HEADER_H)[:, None]
-    xs = np.linspace(0, 1, W)[None, :]
-    base = top[None, None, :] * (1 - ys[..., None]) + bot[None, None, :] * ys[..., None]
-    base = base + (xs[..., None] - 0.5) * 6  # leve viñeta horizontal
+def make_header(cfg, W):
+    hc = cfg['cabecera']
+    Hh = hc['alto']
+    top, bot = np.array(hc.get('color_arriba', [239, 240, 242])), np.array(hc.get('color_abajo', [221, 222, 225]))
+    ys = np.linspace(0, 1, Hh)[:, None, None]
+    xs = np.linspace(0, 1, W)[None, :, None]
+    base = top * (1 - ys) + bot * ys + (xs - 0.5) * 6
     im = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
-    f1 = ImageFont.truetype(FONT_SANS_B, 84)
-    f2 = ImageFont.truetype(FONT_SANS, 58)
-    d.text((36, 24), 'Nadie:', font=f1, fill=(12, 12, 12))
-    t2 = 'Yo al ver el precio de los psicologos:'
-    w2 = d.textlength(t2, font=f2)
-    if w2 > W - 24:
-        f2 = ImageFont.truetype(FONT_SANS, int(58 * (W - 24) / w2))
-        w2 = d.textlength(t2, font=f2)
-    d.text(((W - w2) / 2, 184), t2, font=f2, fill=(12, 12, 12))
-    t3 = '(absolute autoestima)'
-    w3 = d.textlength(t3, font=f2)
-    d.text(((W - w3) / 2 + 20, 290), t3, font=f2, fill=RED)
+    for ln in hc['lineas']:
+        f = font(ln.get('fuente', 'sans'), ln.get('tam', 58), ln.get('negrita', False))
+        w = d.textlength(ln['texto'], font=f)
+        if w > W - 24:  # achica si no cabe
+            f = font(ln.get('fuente', 'sans'), ln.get('tam', 58) * (W - 24) / w, ln.get('negrita', False))
+            w = d.textlength(ln['texto'], font=f)
+        x = (W - w) / 2 if ln.get('centrar') else ln.get('x', 36)
+        d.text((x, ln['y']), ln['texto'], font=f, fill=tuple(ln.get('color', [12, 12, 12])))
     return im
 
 
 class Subs:
-    def __init__(self):
-        self.lines = load_lyrics()
+    def __init__(self, cfg, W, H):
+        sc = cfg.get('subtitulos', {})
+        self.colors = {k: tuple(v) for k, v in sc.get('colores', {'naranja': [223, 125, 33], 'amarillo': [227, 202, 57]}).items()}
+        self.kind, self.size0 = sc.get('fuente', 'serif'), sc.get('tam', 100)
+        self.ypos = sc.get('y', 0.5)  # centro vertical relativo a la escena
+        self.lines = cfg.get('letra', [])
+        self.W, self.H = W, H
         self.cache = {}
 
     def state(self, t):
         for li, L in enumerate(self.lines):
-            start = L['w'][0][0]
-            if start <= t < L['end']:
-                n = sum(1 for w in L['w'] if w[0] <= t + 1e-6)
-                return li, n
+            if L['palabras'][0][0] <= t < L['fin']:
+                return li, sum(1 for w in L['palabras'] if w[0] <= t + 1e-6)
         return None
 
     def layer(self, li, n):
-        key = (li, n)
-        if key in self.cache:
-            return self.cache[key]
+        if (li, n) in self.cache:
+            return self.cache[(li, n)]
         L = self.lines[li]
-        text = ' '.join(w[1] for w in L['w'][:n])
-        full = ' '.join(w[1] for w in L['w'])
-        size = 100
-        font = ImageFont.truetype(FONT_SERIF, size)
-        tmp = ImageDraw.Draw(Image.new('L', (10, 10)))
-        wfull = tmp.textlength(full, font=font)
-        if wfull > W - 30:
-            size = int(size * (W - 30) / wfull)
-            font = ImageFont.truetype(FONT_SERIF, size)
-        wt = tmp.textlength(text, font=font)
-        lay = Image.new('RGBA', (W, SCENE_H), (0, 0, 0, 0))
-        # sombra suave para que se lea sobre fondos claros
-        sh = Image.new('L', (W, SCENE_H), 0)
-        x = (W - wt) / 2
-        y = SCENE_H * 0.5 - size * 0.62
-        ImageDraw.Draw(sh).text((x + 3, y + 4), text, font=font, fill=150)
-        sh = sh.filter(ImageFilter.GaussianBlur(4))
-        shadow = Image.new('RGBA', (W, SCENE_H), (0, 0, 0, 0))
-        shadow.putalpha(sh)
-        lay = Image.alpha_composite(lay, shadow)
-        ImageDraw.Draw(lay).text((x, y), text, font=font, fill=L['c'] + (255,))
-        self.cache[key] = lay
+        text = ' '.join(w[1] for w in L['palabras'][:n])
+        full = ' '.join(w[1] for w in L['palabras'])
+        tmp = ImageDraw.Draw(Image.new('L', (8, 8)))
+        size = self.size0
+        f = font(self.kind, size)
+        if tmp.textlength(full, font=f) > self.W - 30:
+            size = size * (self.W - 30) / tmp.textlength(full, font=f)
+            f = font(self.kind, size)
+        x = (self.W - tmp.textlength(text, font=f)) / 2
+        y = self.H * self.ypos - size * 0.62
+        sh = Image.new('L', (self.W, self.H), 0)
+        ImageDraw.Draw(sh).text((x + 3, y + 4), text, font=f, fill=150)
+        lay = Image.new('RGBA', (self.W, self.H), (0, 0, 0, 0))
+        lay.putalpha(sh.filter(ImageFilter.GaussianBlur(4)))
+        ImageDraw.Draw(lay).text((x, y), text, font=f, fill=self.colors.get(L.get('color'), (255, 255, 255)) + (255,))
+        self.cache[(li, n)] = lay
         return lay
 
 
-def compose(scene_rgb, t, header, subs):
-    frame = Image.new('RGB', (W, H))
-    frame.paste(header, (0, 0))
-    sc = Image.fromarray(scene_rgb)
+def compose(scene, t, header, subs):
+    sc = Image.fromarray(scene)
     st = subs.state(t)
     if st and st[1] > 0:
-        sc = sc.convert('RGBA')
-        sc = Image.alpha_composite(sc, subs.layer(*st)).convert('RGB')
-    frame.paste(sc, (0, HEADER_H))
-    return frame
+        sc = Image.alpha_composite(sc.convert('RGBA'), subs.layer(*st)).convert('RGB')
+    if header is None:
+        return sc
+    fr = Image.new('RGB', (sc.width, header.height + sc.height))
+    fr.paste(header, (0, 0)); fr.paste(sc, (0, header.height))
+    return fr
+
+
+def probe(path):
+    out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                          '-of', 'csv=p=0', path], capture_output=True, text=True).stdout.strip().split(',')
+    return int(out[0]), int(out[1])
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--config', required=True)
     ap.add_argument('--scene', required=True)
-    ap.add_argument('--audio')
     ap.add_argument('--out')
     ap.add_argument('--fps', type=float, default=60)
-    ap.add_argument('--end', type=float, default=28.8)
-    ap.add_argument('--crf', type=int, default=16)
+    ap.add_argument('--crf', type=int, default=17)
     ap.add_argument('--frame', type=float)
     ap.add_argument('--png')
+    ap.add_argument('--sin-cabecera', action='store_true')
     a = ap.parse_args()
-    header = make_header()
-    subs = Subs()
+    cfg = json.load(open(a.config, encoding='utf-8'))
+    base = os.path.dirname(os.path.abspath(a.config))
+    W, Hs = probe(a.scene)
+    header = None if (a.sin_cabecera or 'cabecera' not in cfg) else make_header(cfg, W)
+    subs = Subs(cfg, W, Hs)
     if a.frame is not None:
-        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(a.frame), '-i', a.scene, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
-        arr = np.frombuffer(raw, np.uint8).reshape(SCENE_H, W, 3)
-        compose(arr, a.frame, header, subs).save(a.png)
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(a.frame), '-i', a.scene, '-frames:v', '1',
+                              '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True).stdout
+        compose(np.frombuffer(raw, np.uint8).reshape(Hs, W, 3), a.frame, header, subs).save(a.png)
         return
-    nframes = int(round(a.end * a.fps))
+    end = cfg.get('duracion', 30)
+    Ht = Hs + (header.height if header else 0)
+    nframes = int(round(end * a.fps))
     dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', a.scene, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
-    enc_cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(a.fps), '-i', '-']
-    if a.audio:
-        fade_st = a.end - 0.5
-        enc_cmd += ['-i', a.audio, '-filter:a', f'atrim=0:{a.end},afade=t=out:st={fade_st}:d=0.5', '-c:a', 'aac', '-b:a', '256k']
-    enc_cmd += ['-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf), '-pix_fmt', 'yuv420p', '-profile:v', 'high',
-                '-movflags', '+faststart', '-t', str(a.end), a.out]
-    enc = subprocess.Popen(enc_cmd, stdin=subprocess.PIPE)
-    fsz = W * SCENE_H * 3
+    cmd = ['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{Ht}', '-r', str(a.fps), '-i', '-']
+    if cfg.get('audio'):
+        fd = cfg.get('fade_audio', 0.5)
+        cmd += ['-i', os.path.join(base, cfg['audio']), '-filter:a', f'atrim=0:{end},afade=t=out:st={end - fd}:d={fd}',
+                '-c:a', 'aac', '-b:a', '256k']
+    cmd += ['-c:v', 'libx264', '-preset', 'slow', '-crf', str(a.crf), '-pix_fmt', 'yuv420p', '-profile:v', 'high',
+            '-movflags', '+faststart', '-t', str(end), a.out]
+    enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    fsz = W * Hs * 3
     for i in range(nframes):
         buf = dec.stdout.read(fsz)
         if len(buf) < fsz:
-            print('escena más corta de lo esperado en el cuadro', i, file=sys.stderr)
+            print('la escena terminó antes, en el cuadro', i, file=sys.stderr)
             break
-        t = i / a.fps
-        arr = np.frombuffer(buf, np.uint8).reshape(SCENE_H, W, 3)
-        enc.stdin.write(compose(arr, t, header, subs).tobytes())
-        if i % 120 == 0:
+        enc.stdin.write(compose(np.frombuffer(buf, np.uint8).reshape(Hs, W, 3), i / a.fps, header, subs).tobytes())
+        if i % 240 == 0:
             print(f'cuadro {i}/{nframes}', flush=True)
     enc.stdin.close(); enc.wait(); dec.terminate()
     print('listo', a.out)

@@ -1,0 +1,27 @@
+LYRICS (word start times, s) color O=orange Y=yellow; line ends at next line start
+1 O 0.00 ¿Porque | 0.40 Dios | 0.73 mio                      end 1.333
+2 O 1.333 me | 1.45 hiciste | 1.87 tan | 2.23 perfecto?      end 3.60
+3 O 3.60 ¿Porque | 3.97 señor                                end 4.90
+4 O 4.90 no | 5.07 me | 5.17 diste                           end 5.50
+5 O 5.50 algun | 5.87 defecto?                               end 7.10
+6 Y 7.10 Yo | 7.30 sufro | 7.70 tanto                        end 8.40
+7 Y 8.40 Por | 8.80 ser | 9.10 tan | 9.40 diferente          end 10.20
+8 O 10.73 Quiero | 11.10 ser | 11.40 feo                     end 12.167
+9 O 12.167 como | 12.60 toda | 13.03 la | 13.33 gente        end 14.50
+10 Y 14.53 Soy | 14.73 tan | 15.00 hermoso                   end 15.67
+11 Y 15.67 ya | 15.80 lo | 15.93 ven                         end 16.37
+12 O 16.37 Soy | 16.63 tan | 16.87 precioso                  end 17.47
+13 O 17.47 yo | 17.50 lo | 17.73 se                          end 18.17
+14 Y 18.17 Soy | 18.40 primoroso                             end 19.27
+15 O 19.27 Bello                                             end 19.57
+16 Y 19.57 Lindo                                             end 20.10
+17 O 20.10 Soy | 20.37 gracioso                              end 21.90
+18 Y 21.90 Soy | 22.10 exquisito                             end 22.77
+19 Y 22.77 yo | 23.00 lo | 23.20 se                          end 23.63
+20 O 23.63 Soy | 23.77 tan | 24.07 bonito                    end 24.77
+21 O 24.77 miren | 25.03 bien                                end 25.50
+22 Y 25.50 Y | 25.77 soy | 26.05 muy | 26.25 fino            end 26.67
+23 O 26.67 Soy | 26.87 gordolfo | 27.57 gelatino             end 28.0 (fade 27.9-28.1)
+CUTS: 1.333 3.6 4.9 7.1 (9.35 dissolve) 10.2 12.167 14.5 16.367 (17.47-18.17 flash) 18.167 19.267 20.1 21.9 23.633 24.767 25.533 26.667 27.567 end 28.23
+AUDIO: song ends ~28.25; TikTok outro sound from 28.4 -> cut.
+LAYOUT: 576 ref -> header rows 0..225 (light gray), video 226..576 (350 tall). At 1080: header 424, scene 1080x656.
