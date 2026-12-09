@@ -174,6 +174,10 @@ class SubsNavidad:
         self.lines = cfg.get('letra', [])
         self.W, self.H = W, H
         self.margin = sc.get('margen', 64)
+        # "posiciones": tramos de tiempo donde la letra se mueve a otra altura (p. ej. para no tapar un pizarrón):
+        # {"t0", "t1", "dy" (fracción de la escena, + = abajo), "fi"/"fo" (fundido de entrada/salida en s),
+        #  "desde"/"hasta" (desplazamiento extra al entrar/salir, para acompañar un paneo)}
+        self.tramos = sc.get('posiciones', [])
         self.star, self.star_anc = star_sprite()
         self.lay = []
         for L in self.lines:
@@ -233,7 +237,23 @@ class SubsNavidad:
                 x += adv + sp
         return dict(style=L.get('estilo', 'pop'), words=out, fin=L['fin'], t0=L['palabras'][0][0], last=last_chunk)
 
+    def placements(self, t):
+        """Lista de (alpha, desplazamiento_y_en_px) con que se dibuja la letra en el tiempo t."""
+        for P in self.tramos:
+            if P['t0'] <= t < P['t1']:
+                fi, fo = P.get('fi', 0), P.get('fo', 0)
+                ui = smooth(P['t0'], P['t0'] + fi, t) if fi else 1.0
+                uo = smooth(P['t1'] - fo, P['t1'], t) if fo else 0.0
+                dy = P.get('dy', 0) + P.get('desde', 0) * (1 - out_cubic(ui)) + P.get('hasta', 0) * uo * uo
+                return [(ui * (1 - uo), dy * self.H)]
+        return [(1.0, 0.0)]
+
     def draw(self, img, t):
+        for ga, gy in self.placements(t):
+            if ga > 0.004:
+                self._draw(img, t, ga, gy)
+
+    def _draw(self, img, t, ga=1.0, gy=0.0):
         for li, D in enumerate(self.lay):
             if not (D['t0'] - 0.01 <= t < D['fin']):
                 continue
@@ -274,7 +294,8 @@ class SubsNavidad:
                             if t >= ts:
                                 s *= 1 + 0.08 * math.exp(-(t - ts) * 14)
                 s *= 1 - 0.1 * ex
-                a *= 1 - ex
+                a *= (1 - ex) * ga
+                dy += gy
                 place(img, W['spr'], W['anc'], W['cx'] + dx, W['cy'] + dy, s, a, rot)
                 if D['style'] == 'grande':  # destellos que titilan alrededor de la palabra
                     hw = W['spr'].width * 0.36
@@ -286,7 +307,7 @@ class SubsNavidad:
                         if tw < 0.03:
                             continue
                         sx = W['cx'] + math.cos(ang + age * 0.25) * rx
-                        sy = W['cy'] + math.sin(ang + age * 0.25) * ry * 0.75
+                        sy = W['cy'] + gy + math.sin(ang + age * 0.25) * ry * 0.75
                         place(img, self.star, self.star_anc, sx, sy, (0.45 + 0.6 * tw) * (0.6 + 0.4 * ((j * 31) % 3) / 2),
                               a * tw * smooth(0.15, 0.5, age), age * 40 * (1 if j % 2 else -1))
 
@@ -411,8 +432,9 @@ class HeaderNavidad:
         nb = f.getbbox(ln['texto'][0])
         x0 = ln.get('x', 36)
         nw = nb[2] - nb[0]
-        hat = santa_hat(int(nw * 1.55)).rotate(17, resample=Image.BICUBIC, expand=True)
-        paste(self.base, hat, x0 + nb[0] - nw * 0.62, ln['y'] + nb[1] - hat.height * 0.62)
+        go = hc.get('gorro', {})  # ajustes opcionales: tam (× ancho de la letra), giro, dx, alto (fracción del gorro sobre la letra)
+        hat = santa_hat(int(nw * go.get('tam', 1.55))).rotate(go.get('giro', 17), resample=Image.BICUBIC, expand=True)
+        paste(self.base, hat, x0 + nb[0] - nw * go.get('dx', 0.62), max(0, ln['y'] + nb[1] - hat.height * go.get('alto', 0.62)))
         # cable de foquitos
         d = ImageDraw.Draw(self.base)
         self.wy = H - 60

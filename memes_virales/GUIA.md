@@ -132,6 +132,11 @@ Frase útil: *"Lee memes_virales/GUIA.md y haz este meme con mi personaje"*.
   Vertical 9:16 (TikTok/Reels/Shorts): cabecera 440 + escena 1080x1480 = 1080x1920. La cámara toma el aspecto
   sola, pero el fov horizontal se estrecha (medio fov horiz. = atan(0.73·tan(fov/2))): encuadres más abiertos,
   textos del escenario apilados y angostos. Letra entre 0.6 y 0.72 de la escena (abajo la tapa la interfaz de TikTok).
+  Si en una toma la letra tapa texto del escenario (pizarrón, letreros) o lo importante (el reloj), muévela solo en
+  ese tramo con `subtitulos.posiciones` (ver `proyectos/navidad/meme.json`: va debajo del pizarrón y, cuando la
+  cámara sube, pasa arriba del reloj; los cambios de altura se esconden en paneos o cortes). Revisar el video final
+  cada 0,5 s (`ffmpeg -i video.mp4 -vf fps=2,scale=216:384 f_%03d.png` + hojas de 15) antes de darlo por bueno.
+  Gorro de la cabecera: `cabecera.gorro` (`tam`, `giro`, `dx`, `alto`); que se lea la primera letra completa.
 - **Partículas**: `gl_PointSize` va en píxeles, así que `setPointScale` (en `film.js`) las escala con la resolución
   interna (`pointRef` = alto·ss con que se afinó la película: gordolfo 984, navidad 740). Afinar en pruebas con esa
   resolución. Los copos pegados a la cámara se desvanecen (`uNear`); si no, salen manchas grises gigantes.

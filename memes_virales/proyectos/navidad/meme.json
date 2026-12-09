@@ -39,7 +39,8 @@
     "color": [214, 18, 30]
    }
   ],
-  "deco": "navidad"
+  "deco": "navidad",
+  "gorro": {"tam": 1.3, "giro": 12, "dx": 0.5, "alto": 0.84}
  },
  "subtitulos": {
   "estilo": "navidad",
@@ -51,7 +52,11 @@
    "oro": [255, 214, 92],
    "rojo": [255, 92, 92],
    "verde": [120, 236, 140]
-  }
+  },
+  "posiciones": [
+   {"nota": "toma del pizarrón: la letra va debajo de lo escrito con gis", "t0": 6.2, "t1": 7.7, "dy": 0.25, "fo": 0.2, "hasta": 0.07},
+   {"nota": "la cámara sube al reloj: la letra pasa arriba del reloj", "t0": 7.7, "t1": 9.0, "dy": -0.53, "fi": 0.16, "desde": -0.05}
+  ]
  },
  "letra": [
   {
