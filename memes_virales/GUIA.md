@@ -1,12 +1,12 @@
 # Kit de animación de memes con tu personaje de Minecraft
 
 Motor 3D propio (Three.js renderizado en Chromium sin pantalla) que convierte un meme de video en una
-versión con tu skin, sincronizada con el audio original. Resultado de ejemplo: `../output/gordolfo_minecraft.mp4`.
+versión con tu skin, sincronizada con el audio original. Resultado de ejemplo: `videos/gordolfo_minecraft.mp4`.
 
 ## Cómo pedir un video nuevo (para el usuario)
 
 Abre una sesión en este repo y manda **el video del meme** (y la skin si es otra). Con eso basta.
-Frase útil: *"Lee animacion/GUIA.md y haz este meme con mi personaje"*.
+Frase útil: *"Lee memes_virales/GUIA.md y haz este meme con mi personaje"*.
 
 ## Flujo de trabajo (para Claude) — orden recomendado, sin re-derivar nada
 
@@ -24,7 +24,7 @@ Frase útil: *"Lee animacion/GUIA.md y haz este meme con mi personaje"*.
    y mirarlos en una hoja: `python3 tools/sheet.py out/p/hoja.png 4 0.5 out/p/f_*.png`.
    Una sola toma: `--opts '{"only":"S03"}'`. Cámara libre de depuración: `--opts '{"cam":[x,y,z,tx,ty,tz,fov]}'`.
 5. **Video final** (1 comando): `tools/hacer_video.sh proyectos/NOMBRE` (60 fps, ≈25 min para 29 s, en
-   segundo plano) o `... rapido` (30 fps, ≈6 min). Sale en `../output/NOMBRE.mp4` + `out/NOMBRE/revision.png`.
+   segundo plano) o `... rapido` (30 fps, ≈6 min). Sale en `videos/NOMBRE.mp4` + `out/NOMBRE/revision.png`.
    Ojo: el render usa `src/film.js` (la película registrada ahí), el JSON solo da texto y audio.
 6. Commit + push de código, `proyectos/NOMBRE/` y el MP4 (`out/`, `dist/` y `node_modules/` están ignorados).
 

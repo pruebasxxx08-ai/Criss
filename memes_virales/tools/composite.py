@@ -5,7 +5,7 @@ Todo el texto (cabecera, letra con tiempos, colores) sale de un archivo JSON de 
 así sirve para cualquier meme. Ver proyectos/gordolfo/meme.json como ejemplo.
 
 Uso:
-  python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --out ../output/X.mp4
+  python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --out videos/X.mp4
   python3 tools/composite.py --config proyectos/X/meme.json --scene out/film.mkv --frame 15.3 --png prueba.png
 Opciones: --fps 60  --crf 17  --sin-cabecera (video sin franja de texto, la escena ocupa todo)
 """
