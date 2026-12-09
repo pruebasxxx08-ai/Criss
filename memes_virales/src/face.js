@@ -34,8 +34,43 @@ LYRICS.forEach((L, li) => L.w.forEach((w, wi) => {
   WORDS.push({ t: w[0], text: w[1], syl: w[2], next: Math.min(next, L.end + 0.05) });
 }));
 
+// ---- Letra cargada desde el proyecto (meme.json): sílabas con inicio/fin, notas sostenidas ----
+// Cada palabra: [inicio, texto, sílabas=1, fin_sostenido?, [inicios de cada sílaba]?]
+let SYL = null;
+export function setLyricsFromConfig(letra) {
+  const words = [];
+  letra.forEach(L => L.palabras.forEach(w => words.push(w)));
+  words.sort((a, b) => a[0] - b[0]);
+  SYL = [];
+  words.forEach((w, i) => {
+    const t = w[0], n = w[2] || 1;
+    const next = i + 1 < words.length ? words[i + 1][0] : t + 2;
+    const end = w[3] != null ? w[3] : Math.min(next - 0.04, t + 0.2 * n + 0.14);
+    const starts = w[4] || Array.from({ length: n }, (_, k) => t + (end - t) * k / n);
+    starts.forEach((s, k) => {
+      const e = k + 1 < starts.length ? starts[k + 1] - 0.03 : end;
+      SYL.push({ s, e, amp: 0.78 + 0.22 * hash1(i * 7.1 + k * 3.3) });
+    });
+  });
+}
+
+function mouthOpenSyl(t) {
+  for (let i = SYL.length - 1; i >= 0; i--) {
+    const q = SYL[i];
+    if (t < q.s) continue;
+    if (t > q.e) return 0;
+    const d = q.e - q.s, u = t - q.s;
+    const att = Math.min(0.07, d / 3), rel = Math.min(0.09, d / 3);
+    let o = Math.min(1, u / att) * (1 - clamp((u - (d - rel)) / rel));
+    if (d > 0.6) o *= 0.86 + 0.14 * Math.sin(u * Math.PI * 2 * 5.5); // vibrato en notas largas
+    return clamp(o * q.amp);
+  }
+  return 0;
+}
+
 // Apertura de boca 0..1 en el tiempo t
 export function mouthOpen(t) {
+  if (SYL) return mouthOpenSyl(t);
   for (let i = WORDS.length - 1; i >= 0; i--) {
     const w = WORDS[i];
     if (t >= w.t) {

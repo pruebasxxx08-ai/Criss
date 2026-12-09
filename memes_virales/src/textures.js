@@ -32,7 +32,7 @@ class PixelImage {
   fill(x0, y0, w, h, fn) { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const r = fn(x - x0, y - y0, x, y); if (r) this.set(x, y, r, r[3] ?? 255); } }
   toCanvas() { const c = makeCanvas(this.w, this.h); const ctx = c.getContext('2d'); ctx.putImageData(new ImageData(this.d, this.w, this.h), 0, 0); return c; }
 }
-export { PixelImage };
+export { PixelImage, paintBox, boxRegions, ramp, hex, mix, shade, vnoise };
 
 // ===================== BLOQUES (16x16) =====================
 const T = 16;
@@ -192,6 +192,89 @@ function tileLantern(rng) {
   return im;
 }
 
+// ---------- Bloques navideños / escuela ----------
+function tileSnow(rng, specks = null) {
+  const im = tileNoise(rng, [hex('#b9c8dc'), hex('#d4dfec'), hex('#e8eff7'), hex('#f7fafd')], 0.32, 0.64);
+  for (let i = 0; i < 6; i++) im.set(Math.floor(rng() * 16), Math.floor(rng() * 16), hex('#ffffff'));
+  if (specks) for (let i = 0; i < 18; i++) im.set(Math.floor(rng() * 16), Math.floor(rng() * 16), ramp(specks, rng()));
+  return im;
+}
+function tileSnowSide(rng, under) {
+  const im = tileNoise(rng, under, 0.4);
+  const snow = [hex('#c3d0e2'), hex('#e3ebf5'), hex('#ffffff')];
+  for (let x = 0; x < T; x++) { const h = 3 + Math.floor(rng() * 3); for (let y = 0; y < h; y++) im.set(x, y, ramp(snow, 0.75 - y * 0.12 + (rng() - 0.5) * 0.2)); }
+  return im;
+}
+function tileIce(rng) {
+  const im = new PixelImage(T, T);
+  const pal = [hex('#6fa3d6'), hex('#8fbbe6'), hex('#acd0f0'), hex('#d4e9fb')];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    let t = 0.5 + (rng() - 0.5) * 0.12 + (((x + y * 2) % 13) < 2 ? 0.35 : 0) - (((x * 2 - y) % 17 + 17) % 17 < 1 ? 0.3 : 0);
+    im.set(x, y, ramp(pal, t));
+  }
+  return im;
+}
+function tileWainscot(rng, pal, trim) {
+  const im = tileNoise(rng, pal, 0.14, 0.55);
+  for (let x = 0; x < T; x++) { im.set(x, 0, ramp(trim, 0.7)); im.set(x, 1, ramp(trim, 0.4)); }
+  for (let y = 2; y < T; y++) if (y % 8 === 2) for (let x = 0; x < T; x++) im.set(x, y, shade(ramp(pal, 0.5), 0.9));
+  return im;
+}
+function tileChalk(rng) {
+  const im = tileNoise(rng, [hex('#1d3328'), hex('#243d30'), hex('#2b4738')], 0.3, 0.5);
+  for (let i = 0; i < 4; i++) { const x = Math.floor(rng() * 14), y = Math.floor(rng() * 16); im.set(x, y, hex('#4f6a5c')); im.set(x + 1, y, hex('#3f5a4c')); }
+  return im;
+}
+function tileBricks(rng, pal, mortar) {
+  const im = new PixelImage(T, T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const row = Math.floor(y / 4); const off = (row % 2) * 4; const bx = (x + off) % 8, by = y % 4;
+    if (by === 3 || bx === 7) { im.set(x, y, mix(mortar, shade(mortar, 0.85), rng())); continue; }
+    const id = Math.floor((x + off) / 8) + row * 3;
+    let t = 0.5 + (((id * 7919) % 11) / 11 - 0.5) * 0.35 + (rng() - 0.5) * 0.15 + (by === 0 ? 0.1 : 0);
+    im.set(x, y, ramp(pal, t));
+  }
+  return im;
+}
+function tileChecker(rng, a, b) {
+  const im = new PixelImage(T, T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const c = ((x >> 3) + (y >> 3)) % 2 ? a : b;
+    im.set(x, y, shade(c, 0.94 + rng() * 0.08 - ((x % 8 === 0 || y % 8 === 0) ? 0.06 : 0)));
+  }
+  return im;
+}
+function tileLeaves(rng, pal, snowTop = false) {
+  const im = new PixelImage(T, T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    let t = 0.45 + (rng() - 0.5) * 0.7; if ((x * 7 + y * 3) % 5 === 0) t -= 0.3;
+    im.set(x, y, ramp(pal, t));
+  }
+  if (snowTop) for (let x = 0; x < T; x++) { const h = 2 + Math.floor(rng() * 3); for (let y = 0; y < h; y++) im.set(x, y, mix(hex('#dfe8f3'), hex('#ffffff'), rng())); }
+  return im;
+}
+function tileLocker(rng) {
+  const im = new PixelImage(T, T);
+  const pal = [hex('#2c4a74'), hex('#36598a'), hex('#4068a0'), hex('#5079b4')];
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    let t = 0.55 + (rng() - 0.5) * 0.08;
+    if (x === 0 || x === 8) t = 0.05; if (x === 1 || x === 9) t = 0.9;
+    if ((y === 2 || y === 4) && ((x > 2 && x < 7) || (x > 10 && x < 15))) t = 0.1;
+    im.set(x, y, ramp(pal, t));
+  }
+  for (const hx of [6, 14]) { im.set(hx, 8, hex('#c8ccd4')); im.set(hx, 9, hex('#9aa0aa')); }
+  return im;
+}
+function tileLamp(rng) {
+  const im = new PixelImage(T, T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const edge = x === 0 || y === 0 || x === 15 || y === 15 || x === 7 || x === 8;
+    im.set(x, y, edge ? hex('#c8ccd2') : mix(hex('#f6f2e6'), hex('#ffffff'), rng() * 0.5));
+  }
+  return im;
+}
+function tileTrim(rng) { return tileNoise(rng, [hex('#d8d4cc'), hex('#ebe8e2'), hex('#f8f6f2')], 0.12, 0.6); }
+
 export const BLOCKS = {}; // nombre -> {top, side, bottom} índices de tile
 export function buildAtlas(seed = 7) {
   const rng = mulberry32(seed);
@@ -237,6 +320,32 @@ export function buildAtlas(seed = 7) {
     window: { all: win }, windowLit: { all: winLit }, redWool: { all: wool }, carpet: { all: carpet, side: wool },
     gold: { all: gold }, banner: { all: banner }, sand: { all: sand }, cloud: { all: cloud }, lantern: { all: lantern, emissive: true },
     warmStone: { all: warmStone }, smoothStone: { all: smooth },
+  });
+  // --- navidad / escuela (agregados al final: no cambian los bloques anteriores) ---
+  const snow = add('snow', tileSnow(rng));
+  const snowSide = add('snowSide', tileSnowSide(rng, dirtPal));
+  const ice = add('ice', tileIce(rng));
+  const wallCream = add('wallCream', tileNoise(rng, [hex('#d8c9a4'), hex('#e6d9b8'), hex('#f0e6cc')], 0.12, 0.55));
+  const wallMint = add('wallMint', tileWainscot(rng, [hex('#6f9a86'), hex('#7fab96'), hex('#8fbba5')], [hex('#e8e2d2'), hex('#fffaf0')]));
+  const chalk = add('chalkboard', tileChalk(rng));
+  const bricksRed = add('bricksRed', tileBricks(rng, [hex('#7a2a1e'), hex('#963626'), hex('#ad4630'), hex('#c25a3e')], hex('#c9bfae')));
+  const checker = add('tileFloor', tileChecker(rng, hex('#d9d2c2'), hex('#9a9488')));
+  const pinePal = [hex('#123322'), hex('#1b4a2f'), hex('#24603c'), hex('#2f7448')];
+  const pine = add('pine', tileLeaves(rng, pinePal));
+  const pineSnow = add('pineSnow', tileLeaves(rng, pinePal, true));
+  const locker = add('locker', tileLocker(rng));
+  const lamp = add('lampPanel', tileLamp(rng));
+  const greenWool = add('greenWool', tileWool(rng, [hex('#174a24'), hex('#1f6331'), hex('#29783d'), hex('#348d4a')]));
+  const whiteWool = add('whiteWool', tileWool(rng, [hex('#c8ccd2'), hex('#dfe2e6'), hex('#eff1f3'), hex('#ffffff')]));
+  const trim = add('trim', tileTrim(rng));
+  const darkPlanks = add('darkPlanks', tilePlanks(rng, [hex('#3a2616'), hex('#4f3520'), hex('#63452a'), hex('#775735')]));
+  Object.assign(BLOCKS, {
+    snow: { all: snow }, snowGrass: { top: snow, side: snowSide, bottom: dirt }, ice: { all: ice },
+    wallCream: { all: wallCream }, wallMint: { all: wallMint }, chalkboard: { all: chalk }, bricksRed: { all: bricksRed },
+    tileFloor: { all: checker }, pine: { all: pine }, pineSnow: { top: pineSnow, side: pine, bottom: pine },
+    locker: { all: locker }, lampPanel: { all: lamp, emissive: true }, greenWool: { all: greenWool }, whiteWool: { all: whiteWool },
+    trim: { all: trim }, darkPlanks: { all: darkPlanks }, roofSnow: { top: snow, side: roof, bottom: roof },
+    plasterSnow: { top: snow, side: plaster, bottom: plaster }, bricksSnow: { top: snow, side: bricksRed, bottom: bricksRed },
   });
   const cols = 8, rows = Math.ceil(tiles.length / cols);
   const atlas = new PixelImage(cols * T, Math.max(rows, 4) * T);

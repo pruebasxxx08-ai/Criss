@@ -7,6 +7,10 @@ let _spark = null, _dot = null;
 const sparkTex = () => (_spark ||= sparkleTexture(128));
 const dotTex = () => (_dot ||= softDotTexture(64));
 
+// Escala global del tamaño de los puntos: gl_PointSize va en píxeles del framebuffer, así que se
+// ajusta a la resolución interna (alto * ss) para que las partículas ocupen lo mismo en prueba y en final.
+export const PTS = { k: 1 };
+export function setPointScale(k) { PTS.k = k; }
 // ----- Sistema de puntos genérico (aditivo) -----
 export class PointSystem {
   constructor(n, { texture = sparkTex(), scale = 300, blending = THREE.AdditiveBlending } = {}) {
@@ -19,11 +23,12 @@ export class PointSystem {
     g.setAttribute('aColor', new THREE.BufferAttribute(this.col, 3));
     g.setAttribute('aRot', new THREE.BufferAttribute(this.rot, 1));
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { map: { value: texture }, uScale: { value: scale } },
+      uniforms: { map: { value: texture }, uScale: { value: scale * PTS.k }, uNear: { value: new THREE.Vector2(0, 0) } },
       transparent: true, depthWrite: false, blending, toneMapped: false,
-      vertexShader: /* glsl */`attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aRot; uniform float uScale;
+      vertexShader: /* glsl */`attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aRot; uniform float uScale; uniform vec2 uNear;
         varying float vA; varying vec3 vC; varying float vR;
-        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); gl_PointSize = clamp(aSize * uScale / max(-mv.z, 1.0), 0.0, 900.0); gl_Position = projectionMatrix*mv; vA = aAlpha; vC = aColor; vR = aRot; }`,
+        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.0); gl_PointSize = clamp(aSize * uScale / max(-mv.z, 1.0), 0.0, 1000.0); gl_Position = projectionMatrix*mv;
+          vA = aAlpha * (uNear.y > 0.0 ? smoothstep(uNear.x, uNear.y, -mv.z) : 1.0); vC = aColor; vR = aRot; }`,
       fragmentShader: /* glsl */`uniform sampler2D map; varying float vA; varying vec3 vC; varying float vR;
         void main(){ vec2 uv = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); uv = mat2(c,-s,s,c)*uv + 0.5;
           vec4 t = texture2D(map, uv); if (vA <= 0.001) discard; gl_FragColor = vec4(vC * t.rgb * vA * t.a, t.a * vA); }`,

@@ -1,0 +1,52 @@
+{
+ "titulo": "Último día de clases (All I Want for Christmas Is You)",
+ "pelicula": "navidad",
+ "formato": {"w": 1080, "h": 1480},
+ "duracion": 37.25,
+ "audio": "audio.wav",
+ "fade_audio": 0.32,
+ "cabecera": {
+  "alto": 440,
+  "lineas": [
+   {"texto": "Nadie:", "negrita": true, "tam": 86, "x": 40, "y": 26},
+   {"texto": "Yo cuando suena el timbre del último", "tam": 60, "y": 158, "centrar": true},
+   {"texto": "día de clases antes de vacaciones:", "tam": 60, "y": 236, "centrar": true},
+   {"texto": "(nivel de felicidad: ilegal)", "tam": 60, "y": 330, "centrar": true, "color": [214, 18, 30]}
+  ]
+ },
+ "subtitulos": {
+  "estilo": "navidad",
+  "fuente": "serif",
+  "tam": 92,
+  "y": 0.60,
+  "colores": {
+   "blanco": [255, 250, 240],
+   "oro": [255, 214, 92],
+   "rojo": [255, 92, 92],
+   "verde": [120, 236, 140]
+  }
+ },
+ "letra": [
+  {"color": "blanco", "estilo": "lento", "fin": 6.0, "palabras": [[0.25, "Make", 1], [0.80, "my", 1], [1.10, "wish", 1], [1.85, "come", 1], [2.40, "true", 1, 5.80]]},
+  {"color": "blanco", "estilo": "lento", "fin": 12.12, "palabras": [[6.25, "All", 1, 7.30], [7.40, "I", 1], [7.65, "want", 1, 8.40], [8.65, "for", 1], [9.05, "Christmas", 2, 12.0, [9.05, 9.82]]]},
+  {"color": "blanco", "estilo": "lento", "fin": 12.85, "palabras": [[12.22, "is...", 1, 12.75]]},
+  {"color": "oro", "estilo": "grande", "fin": 16.25, "palabras": [[12.92, "YOU", 1, 16.10]]},
+  {"color": "blanco", "estilo": "pop", "fin": 27.70, "palabras": [[24.58, "I", 1], [24.87, "don't", 1], [25.30, "want", 1], [25.72, "a", 1], [25.87, "lot", 1, 26.40], [26.58, "for", 1], [26.80, "Christmas", 2, 27.50, [26.80, 27.02]]]},
+  {"color": "verde", "estilo": "pop", "fin": 30.45, "palabras": [[27.87, "There", 1], [28.30, "is", 1], [28.58, "just", 1], [28.72, "one", 1], [29.30, "thing", 1], [29.72, "I", 1], [29.87, "need", 1, 30.35]]},
+  {"color": "oro", "estilo": "pop", "fin": 31.35, "palabras": [[30.58, "(and", 1], [30.72, "I)", 1, 31.20]]},
+  {"color": "rojo", "estilo": "pop", "fin": 34.15, "palabras": [[31.58, "Don't", 1], [31.72, "care", 1, 32.20], [32.30, "about", 2], [32.87, "the", 1], [33.30, "presents", 2, 34.00]]},
+  {"color": "blanco", "estilo": "pop", "fin": 37.25, "palabras": [[34.30, "underneath", 3, 35.30], [35.40, "the", 1], [35.58, "Christmas", 2], [36.00, "tree", 1, 36.75]]}
+ ],
+ "golpes": {
+  "nota": "tiempos del video (s). Canción original = video + 32.80",
+  "bpm": 150.0,
+  "primer_tiempo_fuerte": 17.61,
+  "timbre": 12.92,
+  "silencio": [16.2, 17.21],
+  "piano": 17.21,
+  "bateria": 21.22,
+  "aterrizaje": 23.09,
+  "voz_rapida": 24.58,
+  "remate": 36.81
+ }
+}

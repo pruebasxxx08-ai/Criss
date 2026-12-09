@@ -5,7 +5,11 @@ import { buildAtlas } from './textures.js';
 import { envMap, envMapWarm } from './sets.js';
 import * as SA from './shots_a.js';
 import * as SB from './shots_b.js';
+import { setLyricsFromConfig } from './face.js';
+import { setPointScale } from './fx.js';
+import { NAVIDAD_SHOTS, NAVIDAD_END } from './film_navidad.js';
 
+// Película 'gordolfo' (meme de los psicólogos). Las demás películas se registran en FILMS (abajo).
 export const SHOTS = [
   ['S01', 0.0, 1.333, SA.S01],
   ['S02', 1.333, 3.6, SA.S02],
@@ -30,7 +34,22 @@ export const SHOTS = [
 
 export const FILM_END = 28.8;
 
+// Películas disponibles: --opts '{"film":"navidad"}'. 'config' = meme.json del que se lee la letra (lip-sync).
+export const FILMS = {
+  gordolfo: { shots: SHOTS, end: FILM_END },
+  navidad: { pointRef: 740, shots: NAVIDAD_SHOTS, end: NAVIDAD_END, config: 'proyectos/navidad/meme.json' },
+};
+
 export async function createFilm({ renderer, post, W, H, opts }) {
+  const film = FILMS[opts.film || 'gordolfo'];
+  const SHOTS = film.shots.filter(s => typeof s[3] === 'function');
+  let cfg = null;
+  if (film.config) {
+    cfg = await (await fetch(film.config)).json();
+    if (cfg.letra) setLyricsFromConfig(cfg.letra);
+  }
+  // tamaño de partículas proporcional a la resolución interna (referencia: la resolución con que se afinó cada película)
+  setPointScale((H * +(opts.ss || 1.5)) / (film.pointRef || 984));
   const img = await loadImage('assets/skin.png');
   const A = {
     renderer,
@@ -38,6 +57,7 @@ export async function createFilm({ renderer, post, W, H, opts }) {
     atlas: buildAtlas(7),
     env: envMap(renderer),
     envWarm: envMapWarm(renderer),
+    cfg, W, H,
   };
   const cache = new Map();
   let last = null;
