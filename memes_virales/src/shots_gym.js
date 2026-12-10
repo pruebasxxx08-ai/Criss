@@ -77,7 +77,7 @@ export function G01(A) {
       b2.setPose({ armR: [0, -90, -(75 + 50 * c2), 'ZYX'], elbowR: 95 - 80 * c2, armL: [0, 90, 75 + 50 * c2, 'ZYX'], elbowL: 95 - 80 * c2, legR: [0, 0, -6], legL: [0, 0, 6] });
       b2.face.set({ eyes: 'open', mouth: 'closed' });
       const k = Ease.inOutSine(clamp(lt / 2.72));
-      setCam(cam, [34 - 20 * k, 50 - 16 * k, 118 - 30 * k], [0, 20 - 2 * k, -10], { fov: 42, shakeAmt: 0.08, t });
+      setCam(cam, [30 - 18 * k, 46 - 16 * k, 112 - 46 * k], [0, 20 - 2 * k, -8 + 6 * k], { fov: 42, shakeAmt: 0.08, t });
       const P = gymPost(postDefaults());
       P.dof = dofOn(cam, [0, 20, 0], 0.00006, 0.006);
       P.bloom = [0.55, 0.5, 1.0];
@@ -146,7 +146,7 @@ export function G03(A) {
       R.hero.setTime(t);
       faceAuto(R.face, t, { eyes: f2 > 0.5 ? 'smug' : 'open', closedMouth: 'smile', blinkSeed: 5 });
       const k = Ease.inOutSine(clamp(lt / 2.75));
-      setCam(cam, [22 - 4 * k, 30 - 1 * k, HZ + 36 - 8 * k], [-2, 24, GYM.mirrorZ], { fov: 38 - 4 * k, shakeAmt: 0.05, t });
+      setCam(cam, [22 - 4 * k, 30 - 1 * k, HZ + 36 - 8 * k], [-2, 24, GYM.mirrorZ], { fov: 31 - 4 * k, shakeAmt: 0.05, t });
       const P = gymPost(postDefaults());
       P.dof = dofOn(cam, [0, 26, 2 * GYM.mirrorZ - HZ], 0.00008, 0.008);   // enfoca el reflejo
       return P;
@@ -453,7 +453,7 @@ export function G10(A) {
       emb.update(t * 0.5, 1);
       G.neon.userData.setOn(1 + 0.5 * beat(t));
       const k = Ease.inOutSine(clamp(lt / 1.37));
-      setCam(cam, [10 - 6 * k, 6, z + 46 - 6 * k], [0, 22, z], { fov: 36, shakeAmt: 0.06, t, roll: -4 + 3 * k });
+      setCam(cam, [12 - 6 * k, 7, z + 62 - 8 * k], [0, 19, z], { fov: 38, shakeAmt: 0.06, t, roll: -4 + 3 * k });
       const P = gymPost(postDefaults(), { vignette: 0.55 });
       P.bloom = [0.7, 0.6, 0.95];
       P.dof = dofOn(cam, [0, 24, z], 0.00012, 0.01);
@@ -465,9 +465,9 @@ export function G10(A) {
 
 // ================================================== G11 19.17–20.54 cómo se siente: guerrero dorado sobre las nubes
 export function G11(A) {
-  const sunDir = new THREE.Vector3(-0.3, 0.22, -1).normalize();
+  const sunDir = new THREE.Vector3(0.85, 0.25, -0.6).normalize();
   const S = mkScene({ env: A.envWarm, envIntensity: 0.5 });
-  const sky = makeSky({ top: '#3a2a78', horizon: '#ff9a7a', sunDir: sunDir.toArray(), cover: 0.3, cloudScale: 1.0, sunPower: 1.0, cloudColor: '#ffe0f0', cloudShadow: '#a070a8' });
+  const sky = makeSky({ top: '#3a2a78', horizon: '#ff9a7a', sunDir: sunDir.toArray(), cover: 0.3, cloudScale: 1.0, sunPower: 0.6, cloudColor: '#ffe0f0', cloudShadow: '#a070a8' });
   S.add(sky);
   S.add(setTowerTop(A));
   const sea = makeCloudSea({ n: 70, seed: 4, y: -150, spread: 1100, color: '#ffe4f0', shadow: '#b088b8' }); S.add(sea);
@@ -498,7 +498,7 @@ export function G11(A) {
       aimInChar(R.axe, R.hero, [0.05, 1, 0.1], [1, 0, 0]);
       faceAuto(R.face, t, { eyes: 'smug', closedMouth: 'smile', noBlink: true, eyeGlow: 0.6, eyeColor: [255, 220, 150] });
       sky.userData.update(t, cam);
-      rays.rotation.z = t * 0.2; rays.material.color.setRGB(0.9 * raise, 0.6 * raise, 0.45 * raise);
+      rays.rotation.z = t * 0.2; rays.material.color.setRGB(0.4 * raise, 0.27 * raise, 0.2 * raise);
       sp.update(t, 1);
       const k = Ease.inOutSine(clamp(lt / 1.37));
       const a = (-35 + 55 * k) * DEG, d = 62 - 8 * k;
@@ -506,7 +506,7 @@ export function G11(A) {
       const P = postDefaults();
       P.bloom = [0.6, 0.6, 1.0];
       P.grade.sat = 1.12; P.grade.gain = [1.06, 0.98, 1.0];
-      P.grade.flash = 0.6 * Math.exp(-lt * 8); P.grade.flashColor = [1, 0.85, 0.7];
+      P.grade.flash = 0.5 * Math.exp(-lt * 8); P.grade.flashColor = [1, 0.85, 0.7];
       return P;
     },
   };
@@ -539,7 +539,7 @@ export function G12(A) {
       sp.update(t, g);
       const k = Ease.inOutSine(clamp((t - T.h7) / 1.37));
       const pz = impulse(t, T.h7 + 2 * E8, 12, 30) + impulse(t, T.h7 + 3 * E8, 12, 30);
-      setCam(cam, [10 - 3 * k, 29, 40 - 6 * k - 3 * pz], [0, 27, 0], { fov: 30, shakeAmt: 0.06, t, roll: -3 });
+      setCam(cam, [-7 + 3 * k, 29, 40 - 6 * k - 3 * pz], [0, 27, 0], { fov: 30, shakeAmt: 0.06, t, roll: -3 });
       const P = gymPost(postDefaults());
       P.dof = dofOn(cam, [0, 28, 3], 0.0003, 0.012);
       const fr = smoothstep(TF, TF + 0.02, t0);
@@ -642,7 +642,7 @@ export function G15(A) {
   const tears = new Tears({ n: 90, seed: 11, speed: 22, spread: 0.35, life: 0.6, size: 0.85 });
   R.hero.bones.head.add(tears.mesh);
   const bd = makeBackdrop({ colors: ['#ff9ac8', '#ffd0e4', '#ffffff'], center: [0.5, 0.5], size: [500, 400], z: 0, bubbles: 1 });
-  S.add(bd);
+  bd.material.depthWrite = true; S.add(bd);
   const cam = mkCam(30);
   return {
     scene: S, camera: cam,
