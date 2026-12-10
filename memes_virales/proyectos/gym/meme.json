@@ -1,0 +1,147 @@
+{
+ "titulo": "Primer día en el gym (Metamorphosis – INTERWORLD)",
+ "pelicula": "gym",
+ "formato": {
+  "w": 1080,
+  "h": 1480
+ },
+ "duracion": 34.2,
+ "audio": "audio.wav",
+ "fade_audio": 0.4,
+ "ganancia_db": -2.5,
+ "cabecera": {
+  "alto": 440,
+  "lineas": [
+   {
+    "texto": "Nadie:",
+    "negrita": true,
+    "tam": 82,
+    "x": 40,
+    "y": 56
+   },
+   {
+    "texto": "Yo después de mi primer",
+    "tam": 62,
+    "y": 166,
+    "centrar": true
+   },
+   {
+    "texto": "día en el gym:",
+    "tam": 62,
+    "y": 242,
+    "centrar": true
+   },
+   {
+    "texto": "(según yo)",
+    "tam": 56,
+    "y": 322,
+    "centrar": true,
+    "color": [
+     214,
+     18,
+     110
+    ]
+   }
+  ]
+ },
+ "subtitulos": {
+  "fuente": "serif",
+  "tam": 92,
+  "colores": {
+   "blanco": [
+    255,
+    250,
+    240
+   ]
+  }
+ },
+ "letra": [],
+ "golpes": {
+  "nota": "tiempos del audio (s); corchea 0.3429, compás 2.743",
+  "intro": [
+   2.72,
+   5.45,
+   8.2
+  ],
+  "drop": 10.94,
+  "fin_drop": 21.91,
+  "segundo_drop": 32.2
+ },
+ "rotulos": [
+  {
+   "t0": 0.2,
+   "t1": 2.55,
+   "texto": "DÍA 1",
+   "estilo": "comic",
+   "y": 0.11,
+   "tam": 130,
+   "rot": -6,
+   "fondo": [
+    255,
+    70,
+    160
+   ]
+  },
+  {
+   "t0": 21.95,
+   "t1": 24.6,
+   "texto": "DÍA 2",
+   "estilo": "comic",
+   "y": 0.11,
+   "tam": 130,
+   "rot": 5,
+   "fondo": [
+    90,
+    140,
+    255
+   ]
+  },
+  {
+   "t0": 28.3,
+   "t1": 30.75,
+   "texto": "me duele hasta el alma",
+   "estilo": "comic",
+   "y": 0.86,
+   "tam": 72,
+   "rot": -3,
+   "fondo": [
+    255,
+    120,
+    170
+   ],
+   "color": [
+    255,
+    255,
+    255
+   ]
+  },
+  {
+   "t0": 30.88,
+   "t1": 34.2,
+   "texto": "DÍA 3:",
+   "estilo": "comic",
+   "y": 0.11,
+   "tam": 130,
+   "rot": -5,
+   "fondo": [
+    255,
+    170,
+    40
+   ]
+  },
+  {
+   "t0": 32.2,
+   "t1": 34.2,
+   "texto": "YA NO FUI",
+   "estilo": "comic",
+   "y": 0.66,
+   "tam": 150,
+   "rot": 6,
+   "fondo": [
+    230,
+    30,
+    40
+   ]
+  }
+ ]
+}

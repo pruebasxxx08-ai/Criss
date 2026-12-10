@@ -8,6 +8,7 @@ import * as SB from './shots_b.js';
 import { setLyricsFromConfig } from './face.js';
 import { setPointScale } from './fx.js';
 import { NAVIDAD_SHOTS, NAVIDAD_END } from './film_navidad.js';
+import { GYM_SHOTS, GYM_END } from './film_gym.js';
 
 // Película 'gordolfo' (meme de los psicólogos). Las demás películas se registran en FILMS (abajo).
 export const SHOTS = [
@@ -38,6 +39,7 @@ export const FILM_END = 28.8;
 export const FILMS = {
   gordolfo: { shots: SHOTS, end: FILM_END },
   navidad: { pointRef: 740, shots: NAVIDAD_SHOTS, end: NAVIDAD_END, config: 'proyectos/navidad/meme.json' },
+  gym: { pointRef: 740, shots: GYM_SHOTS, end: GYM_END, config: 'proyectos/gym/meme.json' },
 };
 
 export async function createFilm({ renderer, post, W, H, opts }) {

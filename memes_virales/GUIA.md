@@ -7,6 +7,7 @@ versión con tu skin, sincronizada con el audio original. Videos hechos:
 |---|---|---|---|
 | `videos/gordolfo_minecraft.mp4` — "Yo al ver el precio de los psicólogos" | cuadrado 1080x1080 | `gordolfo` (19 tomas, `shots_a/b.js`) | `proyectos/gordolfo/` |
 | `videos/navidad.mp4` — "Yo cuando suena el timbre del último día de clases" (All I Want for Christmas Is You) | vertical 9:16 1080x1920 | `navidad` (18 tomas, `shots_nav_a/b.js`) | `proyectos/navidad/` |
+| `videos/gym.mp4` — "Yo después de mi primer día en el gym (según yo)" (Metamorphosis – INTERWORLD) | vertical 9:16 1080x1920, ss 2 | `gym` (16 tomas, `shots_gym.js`) | `proyectos/gym/` |
 
 ## Cómo pedir un video nuevo (para el usuario)
 
@@ -58,6 +59,8 @@ Frase útil: *"Lee memes_virales/GUIA.md y haz este meme con mi personaje"*.
 | `src/xmas_sets.js` | Escenarios: `setClassroom` (salón con pizarrón, ventanas nevadas, `CLASS`), `setHallway` (pasillo con lockers), `setSchoolFront` (fachada), `setTownSquare` (plaza con árbol gigante y pista de hielo, `PLAZA`), luces `classroomLights`/`hallwayLights`/`plazaLights`, `envDusk` |
 | `src/shots_nav_a.js`, `shots_nav_b.js` | Las 18 tomas del meme navideño (salón, pasillo, salida, plaza): poses sentado (`SIT`), correr (`runPose`), bailes (`dancePose`) |
 | `src/film_navidad.js` | Lista de tomas y tiempos de la película `navidad` |
+| `src/gym_sets.js` | Gym phonk: `setGym` (espejo real con `Reflector`, neón `makeNeon`, rack, banca), `makeDumbbell` (con texto "1 KG"), `makeBarbell`, `gymLights`; recámara `setBedroom` (cama, despertador, póster) y `bedroomLights` |
+| `src/shots_gym.js`, `src/film_gym.js` | Las 16 tomas del meme del gym. Tiempos en `T` (medidos en el audio, cortes cada medio compás en el drop); `beat(t)` = golpe de cada corchea |
 | `src/plantilla_toma.js` | Plantilla comentada de una toma |
 | `tools/render.cjs` | Render headless → PNG o video FFV1 sin pérdida |
 | `tools/composite.py` | Cabecera + subtítulos palabra a palabra + audio → MP4 (lee `meme.json`) |
@@ -111,12 +114,35 @@ Frase útil: *"Lee memes_virales/GUIA.md y haz este meme con mi personaje"*.
 | S17 | Santa le ofrece regalo, el héroe lo rechaza; zoom a la cara de Santa | rechazo, sorpresa |
 | S18 | Árbol se enciende de abajo a arriba, fuegos artificiales, V de victoria, fundido | final |
 
+### Tomas del meme del gym (`shots_gym.js`)
+
+| Toma | Qué muestra | Útil para |
+|---|---|---|
+| G01–G02 | Flaquito (`setBuff(-0.42)`) no puede con la pesa rosa de 1 kg; sudor (`Tears` en la cabeza); compas mamados (`makeNPC` + `setBuff`) | antes / debilidad |
+| G03 | De espaldas frente al espejo real: el reflejo saca bíceps (cámara a un lado para que el cuerpo no tape el reflejo) | espejo |
+| G04 | Primer plano: luces que parpadean, ojos que se encienden en rosa, cámara que se acerca hasta el drop | tensión antes del drop |
+| G05 | Metamorfosis: cubos negros que salen volando, rayos rosas, músculos con `outElastic` | transformación |
+| G06 | Doble bíceps y el espejo revienta (se oculta el `Reflector` y salen cubos de vidrio) | presumir, impacto |
+| G07 | Barra gigante sobre la cabeza, piso rajado, polvo | fuerza |
+| G08 | Ojo brillando con fondo phonk | intensidad |
+| G09 | Tres compas voltean a la vez y hacen reverencia | reacción grupal |
+| G10 | Caminata en cámara lenta (ciclo de caminar), chispas rosas | modo sigma |
+| G11 | Armadura dorada y hacha al sol sobre un mar de nubes | fantasía épica |
+| G12 | Guiño con destello y cuadro congelado cuando se corta la música | remate antes del corte |
+| G13–G16 | Recámara: acostado (`lying()`), despertador, gelatina, se cae de la cama, llora en el piso, "ya no fui" con zoom que gira | la realidad / remate |
+
 ## Reglas aprendidas (evitan errores y vueltas)
 
 - **Escala**: 1 píxel de skin = 1 unidad; personaje 32 de alto; cabeza de y=24 a 32; un bloque = 16.
 - **Poses** (grados): brazo hacia adelante = x negativo; abrir brazo derecho = z negativo, izquierdo = z positivo;
   codo = número (dobla hacia adelante); cabeza x negativo = mirar arriba; `root.r` usa orden YXZ.
   Doble bíceps: `armR: [0,-90,-90,'ZYX'], elbowR: 110` (izquierdo con signos +).
+- **Acostado**: `root` está en los pies; `root.r = [roll, 0, 90]` deja el cuerpo a lo largo de -X; roll -90 boca arriba,
+  0 de lado mirando a +Z, 90 boca abajo. Para que la cara se vea derecha en pantalla, `setCam(..., { roll: 90 })`.
+- **Espejo**: `Reflector` de three (un render extra; solo en las tomas que lo ven). El cuerpo tapa su propio reflejo si
+  la cámara está justo detrás: moverla de lado. Textos en paredes salen al revés en el reflejo (es correcto).
+- **Render en paralelo**: dos o tres `render.cjs` a la vez con `--from/--to` distintos sí aceleran (SwiftShader no usa
+  todos los núcleos); luego unir con `ffmpeg -f concat`.
 - **La cara solo existe en el frente de la cabeza** (es Minecraft): usar vistas 3/4, nunca perfil puro.
 - **Expresiones**: ojos `open, smug, closed, sad, happy, wide, blink, wink`; boca cerrada `closed, smile, grin, tongue`
   (la boca abierta la pone el lip-sync). Extras de `faceAuto`: `tears`, `eyeGlow`, `blood`.
