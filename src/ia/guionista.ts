@@ -97,6 +97,7 @@ const COMO = `Cómo escribir cada plano
 - A está a la izquierda y B a la derecha. "quien" es quien hace la acción; en vuelo y caida, "quien" es quien golpeó.
 - Diálogo solo en uno de cada cuatro planos: corto, con carácter, sin explicar lo que ya se ve.
 - "imagen": de 35 a 60 palabras en inglés. Describe el dibujo congelado justo antes del momento fuerte: pose exacta de cada uno (brazos, piernas, peso del cuerpo), expresión, ángulo de cámara, luz y qué vuela por el aire. Llámalos "fighter A" y "fighter B". No repitas su ropa ni escribas sus nombres.
+- La "imagen" de un "impacto" es más corta, de 15 a 30 palabras: los dos cuerpos vistos de lado en el instante exacto del contacto, qué parte toca a cuál y hacia dónde salen despedidos. Sin colores, sin caras y sin fondo: se dibuja solo con tinta.
 - "movimiento": de 25 a 45 palabras en inglés, en frases completas con sujeto y verbo ("fighter A sprints to the right, her legs pump fast"). Empieza por quién se mueve y qué hacen sus brazos, sus piernas o su cara desde ese dibujo; sigue con lo que arrastra (pelo, ropa, agua, piedras) y acaba en cómo queda. Nada de "still", "frozen" ni "holds the pose": el animador deja quieto el plano entero. La cámara va aparte.
 - Sin sangre explícita ni heridas detalladas. Nada de poses, técnicas ni escenas de series conocidas.`;
 

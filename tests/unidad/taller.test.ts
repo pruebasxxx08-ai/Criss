@@ -10,7 +10,7 @@ import { poderLocal, repartoLocal, guionLocal } from '../../src/ia/plantillas';
 import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
 import { esDeMuestra, urlMuestra } from '../../src/nucleo/muestra';
 import { type Pulso, golpeEn } from '../../src/montaje/compas';
-import { corto, ordenImagen, vistaDe } from '../../src/ia/dibujante';
+import { corto, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
@@ -46,6 +46,16 @@ describe('el pedido al taller gratis', () => {
     expect(q.orden.planos).toHaveLength(3); expect([q.fichas, q.dibujos, q.clips, q.adjuntos.length]).toEqual([0, 1, 3, 0]); expect(q.orden.fichas.every((f) => /^[ab]{10}$/.test(f.usa!))).toBe(true);
     expect([x!.usa, y!.usa, z!.usa]).toEqual(['c000000000', undefined, 'c000000002']); expect(y!.s).not.toBe(semilla(b.id)); expect(z!.sv).toBe(semilla(`v${c.id}`, 2)); expect(z!.s).toBe(semilla(c.id));
     const solo = armarPedido(p, { ...TODO, que: 'dibujos' }); expect([solo.orden.solo, solo.orden.planos.length, solo.clips]).toEqual(['dibujos', 1, 0]);
+  });
+  it('de tinta se dice la forma de cada luchador, nunca sus colores', () => {
+    expect(soloForma('Tall woman, light warm skin, short asymmetrical teal hair with one thin braid, calm violet eyes, sleeveless ivory long coat with indigo trim open at the front, dark-red boots, bronze buckle, carries a long glaive with a curved pale steel blade, pale cyan lightning around her')).toBe('Tall woman, short asymmetrical hair with one thin braid, sleeveless long coat, boots, carries a long glaive with a curved blade');
+    const p = pelea(60), q = armarPedido(p, TODO); let n = 0;
+    for (const x of p.planos) if (x.accion === 'impacto') {
+      const o = q.orden.planos.find((y) => y.id === x.id)!.img, cuerpo = o.split('\n').filter((l) => /^Fighter [AB] is /.test(l)); n++;
+      expect(cuerpo.length).toBeGreaterThan(0); expect(o).toMatch(/Strictly (black|grey)/);
+      for (const l of cuerpo) expect(l.replace(/^Fighter [AB] is [^:]*: /, '')).not.toMatch(/\b(teal|ivory|indigo|copper|moss|bronze|amber|cyan|orange|red|blue|green|skin|eyes)\b/i);
+    }
+    expect(n).toBeGreaterThan(1);
   });
   it('un impacto se dibuja con tinta y sin fichas, y los colores del plano llegan al dibujante', () => { const p = pelea(60), q = armarPedido(p, TODO), de = (id: string) => q.orden.planos.find((x) => x.id === id)!; for (const x of p.planos) { if (x.accion === 'cartel') { expect(de(x.id)).toBeUndefined(); continue; } const o = de(x.id); if (x.accion === 'impacto') { expect(o.ref).toEqual([]); expect(o.f).toBeUndefined(); expect(o.img).toMatch(/impact frame/); } if (x.tono === 'dorado') expect(o.img).toContain('golden sun'); if (x.accion === 'detalle') expect(o.img).toContain('No face'); } expect(p.planos.filter((x) => x.accion === 'impacto').length).toBeGreaterThan(1); });
   it('de cerca se pide solo lo que se ve', () => {

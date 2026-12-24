@@ -55,11 +55,26 @@ function loQueSeVe(aspecto: string, v: Vista, plano: string): string {
 }
 const TONO: Record<Tono, string> = {
   normal: '', noche: 'Color of the whole picture: cold night blue with deep shadows and one single small warm accent.', rojo: 'Color of the whole picture: only black and burning red, hard shadows, no other hue.',
-  recuerdo: 'It is a memory: sepia ink wash on old paper, rough brush lines, almost no color, edges fading to blank paper.', dorado: 'Color of the whole picture: low golden sun, long soft shadows, dust floating in the light, quiet mood.',
+  recuerdo: '', dorado: 'Color of the whole picture: low golden sun, long soft shadows, dust floating in the light, quiet mood.',
 };
-/** Dibujos de impacto: pura tinta. Cada plano usa siempre el mismo de estos acabados. */
-const TINTA = ['Solid black ink silhouettes on pure white paper, dry brush texture, thick strokes radiating from the point of contact.', 'Scratchy white lines on a pure black background, the figures drawn only by their edges.', 'Raw pencil key drawing on white paper, loose construction lines, dense radial speed lines, no shading.', 'Black ink and one flat burst of red on white paper, ink splatter flying toward the viewer.'];
-const deTinta = (id: string): string => { let n = 0; for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0; return TINTA[n % TINTA.length]!; };
+/** Un recuerdo cambia de acabado entero: con el estilo normal delante, el sepia pierde y sale a todo color. */
+const RECUERDO = 'Memory scene from a Japanese anime, the whole picture in monochrome sepia: brown ink wash on old cream paper, rough brush lines, only brown and cream tones, soft edges fading to blank paper.';
+/** Dibujos de impacto: pura tinta. Cada plano usa siempre el mismo de estos acabados: papel, cómo salen las figuras y qué colores hay. */
+const TINTA = [
+  { papel: 'Pure black ink on blank white paper, dry brush texture, thick black strokes radiating from the point of contact.', figura: 'a solid black silhouette with no inner detail', solo: 'Strictly black and white' },
+  { papel: 'Blank pitch-black background, scratchy white lines, white streaks radiating from the point of contact.', figura: 'a black shape drawn only by its thin white outline', solo: 'Strictly black and white' },
+  { papel: 'Raw graphite pencil key drawing on blank white paper, loose construction lines, dense radial speed lines.', figura: 'a rough uncolored pencil outline', solo: 'Strictly grey pencil on white' },
+  { papel: 'Pure black ink on blank white paper with one flat burst of pure red behind the point of contact, ink splatter flying toward the viewer.', figura: 'a solid black silhouette with no inner detail', solo: 'Strictly black, white and one pure red' },
+] as const;
+const deTinta = (id: string): (typeof TINTA)[number] => { let n = 2166136261; for (const c of id) n = Math.imul(n ^ c.charCodeAt(0), 16777619) >>> 0; return TINTA[(n >>> 7) % TINTA.length]!; };
+const COLOR = /\b(?:(?:very|pale|light|dark|deep|bright|warm|cold|soft|burning)[ -])*(red|orange|yellow|green|blue|purple|violet|pink|brown|black|white|gr[ea]y|silver|gold(?:en)?|teal|cyan|turquoise|ivory|cream|beige|tan|indigo|navy|crimson|scarlet|maroon|burgundy|copper|bronze|amber|olive|moss|emerald|jade|mint|lime|magenta|lavender|lilac|plum|rust|ochre|mustard|charcoal|slate|coral|salmon|khaki|azure|cobalt|sapphire|ruby|ash|sand|steel|chestnut|platinum|blond(?:e)?)(?:-(?:red|orange|yellow|green|blue|purple|violet|pink|brown|black|white|gr[ea]y|colou?red|toned))?\b(?! (?:band|ring)s?\b)/gi;
+/** Lo que no cambia el contorno: detalles de la piel, del brillo y de la ropa de dentro. */
+const SIN_FORMA = /\b(skin|eyes?|eyed|scars?|freckles|glow\w*|lightning|electric\w*|flames?|fires?|energy|aura|sparks?|embers?|buckle|belt|sash|tattoo\w*|lips|trim|top|shirt|t-shirt|vest|chest|torso|bandag\w*|wraps?|gloves?)\b/i;
+/** De un aspecto, lo que se reconoce a contraluz. Nombrar los colores en un dibujo de tinta hace que lo pinte entero. */
+export function soloForma(aspecto: string): string {
+  const ropa = (t: string): string => t.replace(/ (?:over|with [\w-]+(?: [\w-]+)? trim)\b.*$/i, '').replace(/ open (?:at|down|in) the front$/i, '');
+  return trozos(aspecto).map(ropa).filter((t) => !SIN_FORMA.test(t)).map((t) => t.replace(COLOR, '').replace(/\s+-|-\s+/g, ' ').replace(/\s+/g, ' ').trim()).filter((t) => /[a-z]{3}/i.test(t)).join(', ');
+}
 const punto = (s: string): string => { const t = s.trim(); return !t || /[.!?]$/.test(t) ? t : t + '.'; };
 
 const QUIETAS: ReadonlySet<Accion> = new Set<Accion>(['paisaje', 'presentacion', 'mirada', 'guardia', 'dialogo', 'final', 'detalle']);
@@ -68,17 +83,20 @@ export type Ref = 'A' | 'B' | 'cara A' | 'cara B' | 'anterior' | 'boceto';
 const PAPEL: Record<Ref, string> = { A: 'the character sheet of fighter A', B: 'the character sheet of fighter B', 'cara A': 'the face of fighter A', 'cara B': 'the face of fighter B', anterior: 'the previous shot: keep its light and place', boceto: 'a rough pose sketch: copy only its composition, camera angle and poses, never its drawing style or flat colors' };
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'cartel') return '';
-  if (x.accion === 'impacto') return [`Hand-drawn anime impact frame, one single full-screen drawing, extreme contrast. ${deTinta(x.id)}`, punto(x.imagenEn || x.descripcion), ...(['A', 'B'] as const).map((l) => `Shape of fighter ${l}: ${punto(p.luchadores![l === 'A' ? 0 : 1].aspectoEn)}`), 'No background, no scenery, no color fills, violent diagonal composition.', SIN].join('\n');
+  if (x.accion === 'impacto') {
+    const t = deTinta(x.id), que = x.imagenEn || x.descripcion, en = enPantalla({ ...x, accion: 'choque' });
+    return [`Anime impact frame, one single flash drawing. ${t.papel}`, punto(que.trim().replace(/^[a-z]/, (l) => l.toUpperCase())), ...en.map((l) => `Fighter ${l} is ${t.figura}: ${punto(soloForma(p.luchadores![l === 'A' ? 0 : 1].aspectoEn))}`), `${t.solo}: no skin color, no clothing color, no gradients, no shading, no background, no scenery. Violent diagonal composition.`, SIN].join('\n');
+  }
   const ls = p.luchadores!, e = p.escenario!, s = ESTILO[p.ajustes.estilo], v = vistaDe(x), que = x.imagenEn || x.descripcion, cerca = v !== 'cuerpo';
   const en = enPantalla(x), marco = /^\W*(extreme |low |tight |very )*(macro|close)/i.test(que) ? '' : `${v === 'pieza' ? 'Extreme macro close-up of one detail' : (en.length > 1 && ENC_DOS[x.encuadre]) || ENC[x.encuadre]}. `;
   // Sin esta línea aparecen cuchillas sueltas y armas repetidas.
   const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each fighter has exactly one weapon, no loose blades.' : `Exactly one weapon, held by fighter ${arman[0]}, no loose blades.`;
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
-    s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
+    x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
     ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
     cerca || !en.length ? '' : en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side. Exactly two people, each with two arms and two legs.' : 'Only this one fighter is in the frame, with two arms and two legs.', armas,
-    cerca ? `Background: soft blur${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.` : x.tono === 'recuerdo' ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
+    cerca ? `Background: soft blur${x.tono === 'recuerdo' ? '.' : `${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.`}` : x.tono === 'recuerdo' ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
     v === 'pieza' ? '' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');
 }
