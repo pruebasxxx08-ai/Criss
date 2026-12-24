@@ -113,6 +113,13 @@ function ordenDeDos(p: Proyecto, x: Plano, refs: Ref[], marco: string, que: stri
     quieta ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Strong foreshortening, clear silhouettes, motion lines and debris flying toward the viewer.', trazo.join(' '), SIN,
   ].filter(Boolean).join('\n');
 }
+/** Cuando solo se ve a quien recibe el golpe, el puño o la pierna que entra es del otro: sin decir cómo es, sale con la piel de quien está en el cuadro. */
+const ENTRA: ReadonlySet<Accion> = new Set<Accion>(['punetazo', 'patada', 'gancho', 'rafaga', 'bloqueo', 'esquiva']);
+function deQuienEntra(ls: [Luchador, Luchador], x: Plano, en: ('A' | 'B')[], que: string): string {
+  if (en.length !== 1 || en[0] === x.quien || !ENTRA.has(x.accion) || !/\b(fists?|arms?|forearm|hand|elbow|legs?|knee|foot|boot|kick|punch|blows?)\b/i.test(que)) return '';
+  const l = trozos(ls[x.quien === 'A' ? 0 : 1].aspectoEn).filter((t) => /\b(skin|fists?|hands?|forearms?|wrists?|gloves?|gauntlets?|sleeves?|boots?)\b/i.test(t) && !/\b(chest|waist|torso|carries|holds|wields|hair|face|bare-handed)\b/i.test(t));
+  return l.length ? `The fist, arm or leg that enters from the edge of the frame belongs to somebody else: ${l.join(', ')}.` : '';
+}
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'cartel') return '';
   if (x.accion === 'impacto') {
@@ -128,7 +135,7 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   return [
     x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${mayus(punto(que))} ${LLENA[v]}`.trim(),
     ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
-    cerca || !en.length ? '' : 'Only this one fighter is in the frame, with two arms and two legs.', armas,
+    cerca || !en.length ? '' : 'Only this one fighter is in the frame, with two arms and two legs.', deQuienEntra(ls, x, en, que), armas,
     cerca ? `Background: soft blur${x.tono === 'recuerdo' ? '.' : `${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.`}` : x.tono === 'recuerdo' ? '' : lugar(p, x.tono), TONO[x.tono ?? 'normal'], fichas,
     v === 'pieza' ? '' : !en.length && !QUIETAS.has(x.accion) ? 'Huge scale, strong perspective, debris flying toward the viewer.' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');
