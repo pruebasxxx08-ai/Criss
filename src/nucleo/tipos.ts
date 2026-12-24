@@ -49,8 +49,10 @@ export interface Recurso {
   ancho?: number; alto?: number;
   /** Duración en segundos, si es un video. */
   dur?: number;
-  /** Fotogramas traídos uno a uno: ids de blob en orden y cadencia. */
-  tira?: { fps: number; blobs: string[] };
+  /** El video se trajo fotograma a fotograma: no trae sonido. */
+  mudo?: boolean;
+  /** Dibujo de portada de un video. */
+  portada?: string;
   creado: number;
 }
 
@@ -69,6 +71,7 @@ export interface Luchador {
   frase: string;
   ficha?: Recurso;
   fichas: Recurso[];
+  tarea?: TareaGen;
 }
 
 export const EJES = ['fuerza', 'velocidad', 'resistencia', 'tecnica', 'energia', 'estrategia'] as const;
@@ -80,6 +83,8 @@ export interface FichaPoder {
   ejes: Record<Eje, number>;
   hazanas: string[];
   debilidad: string;
+  /** Tipo de combatiente sin nombres propios: es lo único que pasa a la mesa de dibujo. */
+  arquetipo: string;
 }
 export interface Poder {
   a: FichaPoder; b: FichaPoder;
@@ -90,6 +95,7 @@ export interface Poder {
   /** Cómo gana, sin repetir historias existentes. */
   clave: string;
   condiciones: string[];
+  fuentes?: { titulo: string; url: string }[];
 }
 
 export const ACCIONES = ['paisaje', 'presentacion', 'mirada', 'guardia', 'carga', 'carrera', 'choque', 'punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'esquiva', 'vuelo', 'energia', 'explosion', 'aire', 'caida', 'tecnica', 'dialogo', 'final'] as const;
@@ -119,6 +125,11 @@ export interface TareaGen {
   desde: number;
   mensaje?: string;
   creditos?: number;
+  /** Lo que se pidió, para la cuenta de gastos. */
+  modelo?: string;
+  ajustes?: string;
+  /** Segundos del clip pedido. */
+  dur?: number;
 }
 
 export interface Plano {
@@ -202,6 +213,8 @@ export interface Proyecto {
   creado: number;
   actualizado: number;
   a: string; b: string;
+  /** Descripción de un luchador tuyo. Vacío: la app diseña uno nuevo. */
+  propioA: string; propioB: string;
   ajustes: Ajustes;
   poder?: Poder;
   luchadores?: [Luchador, Luchador];
@@ -211,6 +224,7 @@ export interface Proyecto {
   planos: Plano[];
   montaje: Montaje;
   gasto: Gasto[];
+  /** Última estación abierta (0–6). */
   estacion: number;
   ejemplo?: boolean;
 }

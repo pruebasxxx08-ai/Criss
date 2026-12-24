@@ -64,3 +64,8 @@ const rep: Reparto = { A: SUZU, B: DOGEN, sA: 11, sB: 23 };
     fs.forEach((f, i) => { g.save(); g.translate(i * cw, j * ch); g.beginPath(); g.rect(0, 0, cw - 3, ch - 3); g.clip(); dibujarPlano(g, cw - 3, ch - 3, p, rep, { tipo, hora, semilla: 7 }, Math.max(0, Math.min(dur - 1, f)), { modo }); g.restore(); g.fillStyle = '#fff'; g.font = '12px sans-serif'; g.fillText(`${accion} ${f}`, i * cw + 5, j * ch + 13); });
   });
 };
+(window as never as Record<string, unknown>).grande = (accion: Accion, encuadre: Encuadre, quien: 'A' | 'B', tipo: TipoFondo, hora: Hora, f: number, modo: 'color' | 'lapiz' = 'color', w = 1280, h = 720, impacto: 'claro' | 'oscuro' | null = null, camara: Camara = 'fija') => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; document.body.replaceChildren(c);
+  const p = { id: 'p' + accion, quien, accion, encuadre, camara, dur: 48, golpe: -1, efectos: ['velocidad', 'aura'], sonidos: [], dialogo: accion === 'dialogo' ? { quien, texto: 'x' } : undefined } as PlanoDibujo;
+  dibujarPlano(c.getContext('2d')!, w, h, p, rep, { tipo, hora, semilla: 7 }, f, { modo, impacto });
+};

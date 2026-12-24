@@ -1,0 +1,35 @@
+// Bocetos de la app como imágenes: miniaturas del guion, guías de pose y fichas de personaje.
+import type { Luchador, Plano, Proyecto } from '../nucleo/tipos';
+import { type Reparto, dibujarPlano, golpeDe } from '../dibujo/escena';
+import type { Lugar } from '../dibujo/fondo';
+import { hashString, qeuler } from '../dibujo/mates';
+import { type Modo, Trazo, Vista } from '../dibujo/trazo';
+import { cuerpoDe, dibujarFigura } from '../dibujo/figura';
+import { EXPR, semillaDe } from '../dibujo/cabeza';
+import { POSES } from '../dibujo/poses';
+import { solve } from '../dibujo/pose';
+
+export const repartoDe = (p: Proyecto): Reparto | null => (p.luchadores ? { A: p.luchadores[0].aspecto, B: p.luchadores[1].aspecto, sA: semillaDe(p.luchadores[0].nombre), sB: semillaDe(p.luchadores[1].nombre) } : null);
+export const lugarDe = (p: Proyecto): Lugar => ({ tipo: p.escenario?.tipo ?? 'cantera', hora: p.escenario?.hora ?? 'atardecer', semilla: hashString(p.escenario?.nombre ?? 'x') % 997 });
+export const medidas = (p: Pick<Proyecto, 'ajustes'>, lado: number): [number, number] => (p.ajustes.formato === '16:9' ? [lado, Math.round((lado * 9) / 16)] : [Math.round((lado * 9) / 16), lado]);
+/** El fotograma que mejor cuenta el plano: justo antes del golpe, o el centro. */
+export const clave = (x: Pick<Plano, 'golpe' | 'dur' | 'accion'>): number => { const g = golpeDe(x); return g < 0 ? Math.round(x.dur * 0.45) : ['vuelo', 'caida', 'explosion'].includes(x.accion) ? Math.max(0, g - 5) : ['energia', 'tecnica'].includes(x.accion) ? Math.min(x.dur - 1, g + 7) : Math.max(0, g - 1); };
+export function pintarBoceto(g: CanvasRenderingContext2D, w: number, h: number, p: Proyecto, x: Plano, f: number, modo: Modo, impacto: 'claro' | 'oscuro' | null = null): void { const r = repartoDe(p); if (r) dibujarPlano(g, w, h, x, r, lugarDe(p), f, { modo, impacto }); }
+export const aBlob = (c: HTMLCanvasElement, tipo = 'image/jpeg', q = 0.9): Promise<Blob> => new Promise((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo crear la imagen'))), tipo, q));
+export const lienzo = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
+export async function fotoBoceto(p: Proyecto, x: Plano): Promise<Blob> { const [w, h] = medidas(p, 1280), [c, g] = lienzo(w, h); pintarBoceto(g, w, h, p, x, clave(x), 'color'); return aBlob(c); }
+
+/** Dibuja un luchador suelto en un cuadro. `giro` en grados: 0 de frente, 90 de perfil, 180 de espaldas. */
+export function pintarLuchador(g: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, l: Pick<Luchador, 'aspecto' | 'nombre'>, op: { giro?: number; pose?: keyof typeof POSES; modo?: Modo; fase?: number; cara?: boolean; halo?: boolean; expr?: keyof typeof EXPR; espejo?: boolean } = {}): void {
+  const { ctx, b } = cuerpoDe(l.aspecto), f = op.fase ?? 0, s = solve(ctx, POSES[op.pose ?? 'firme_viento'], { p: [0, 0, 0], q: qeuler(op.giro ?? 35, 0, 0) }), alto = 1.95 * b.scale;
+  g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, w, h); g.clip(); if (op.espejo) { g.translate(w, 0); g.scale(-1, 1); }
+  const cab = s.pos[2] ?? [0, 1.6, 0], V = new Vista(w, h, op.cara ? { ojo: [0, cab[1] + 0.1, 1.9 * b.scale], mira: [0, cab[1] + 0.1, 0], fov: 22, giro: 0 } : { ojo: [0, alto * 0.52, 7.2], mira: [0, alto * 0.5, 0], fov: 2 * Math.atan(((alto * 1.16) / 2 / 7.2) * Math.max(1, (h / w) * 0.52)) * (180 / Math.PI), giro: 0 });
+  const T = new Trazo(g, op.modo ?? 'color', Math.min(w, h * 0.8) / 620, [-0.5, -0.86], '#14121c', Math.floor(f / 4));
+  dibujarFigura(T, V, { asp: l.aspecto, semilla: semillaDe(l.nombre), s, sL: POSES[op.pose ?? 'firme_viento'].sL, sR: POSES[op.pose ?? 'firme_viento'].sR, expr: EXPR[op.expr ?? 'calma'], viento: [-0.1 + Math.sin(f * 0.1) * 0.03, 0.01, 0.03], fase: f, herido: 0, ...(op.halo ? { halo: l.aspecto.aura } : {}) }); g.restore();
+}
+/** Ficha dibujada por la app: frente, tres cuartos, espalda y cara. */
+export function pintarFicha(g: CanvasRenderingContext2D, w: number, h: number, l: Pick<Luchador, 'aspecto' | 'nombre'>, fondo = '#e9e9ec'): void {
+  g.fillStyle = fondo; g.fillRect(0, 0, w, h); const a = w * 0.235;
+  [0, 38, 180].forEach((giro, i) => pintarLuchador(g, w * 0.015 + a * i, 0, a, h, l, { giro, pose: 'firme' })); pintarLuchador(g, w * 0.725, h * 0.12, w * 0.27, h * 0.74, l, { giro: 30, cara: true });
+}
+export async function fotoFicha(l: Pick<Luchador, 'aspecto' | 'nombre'>): Promise<Blob> { const [c, g] = lienzo(1280, 720); pintarFicha(g, 1280, 720, l); return aBlob(c); }
