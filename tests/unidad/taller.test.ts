@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import { type Plano, type Proyecto, conClip, conDibujo } from '../../src/nucleo/tipos';
+import { ACCIONES, type Plano, type Proyecto, conClip, conDibujo } from '../../src/nucleo/tipos';
 import { proyectoNuevo, validarPlano, validarProyecto } from '../../src/nucleo/validar';
-import { poderLocal, repartoLocal, guionLocal } from '../../src/ia/plantillas';
+import { poderLocal, repartoLocal, guionLocal, hacerPlano } from '../../src/ia/plantillas';
 import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
 import { esDeMuestra, urlMuestra } from '../../src/nucleo/muestra';
 import { type Pulso, golpeEn } from '../../src/montaje/compas';
-import { corto, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
+import { corto, enPantalla, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
@@ -58,6 +58,12 @@ describe('el pedido al taller gratis', () => {
     expect(n).toBeGreaterThan(1);
   });
   it('un impacto se dibuja con tinta y sin fichas, y los colores del plano llegan al dibujante', () => { const p = pelea(60), q = armarPedido(p, TODO), de = (id: string) => q.orden.planos.find((x) => x.id === id)!; for (const x of p.planos) { if (x.accion === 'cartel') { expect(de(x.id)).toBeUndefined(); continue; } const o = de(x.id); if (x.accion === 'impacto') { expect(o.ref).toEqual([]); expect(o.f).toBeUndefined(); expect(o.img).toMatch(/impact frame/); } if (x.tono === 'dorado') expect(o.img).toContain('golden sun'); if (x.accion === 'detalle') expect(o.img).toContain('No face'); } expect(p.planos.filter((x) => x.accion === 'impacto').length).toBeGreaterThan(1); });
+  it('en un golpe salen los dos, aunque el texto llame rival a uno', () => {
+    const p = pelea(60), fuera = new Set(['paisaje', 'presentacion', 'mirada', 'detalle', 'carga', 'carrera', 'vuelo', 'caida', 'dialogo', 'cartel', 'energia', 'tecnica', 'impacto']);
+    for (const accion of ACCIONES) for (let i = 0; i < 3; i++) { const x = hacerPlano(p, accion, 'B', 0, {}, i); expect(x.imagenEn, accion).not.toMatch(/\brival\b/); if (!fuera.has(accion)) expect(enPantalla(x), accion).toEqual(['A', 'B']); if (accion === 'vuelo' || accion === 'caida') expect(enPantalla(x), accion).toEqual(['A']); }
+    const de = (accion: Plano['accion'], imagenEn: string) => enPantalla({ ...validarPlano({ accion, quien: 'A' }), imagenEn });
+    expect(de('punetazo', 'fighter A hits the jaw of the rival')).toEqual(['A', 'B']); expect(de('mirada', 'the eyes of fighter A locked on the rival')).toEqual(['A']); expect(de('energia', 'fighter A lifts one hand')).toEqual(['A']); expect(de('dialogo', 'fighter A speaks to the rival')).toEqual(['A']);
+  });
   it('de cerca se pide solo lo que se ve', () => {
     const p = guionEjemplo(), q = armarPedido(p, TODO), vistos = { ojos: 0, cara: 0, pieza: 0 };
     p.planos.forEach((x, i) => {
