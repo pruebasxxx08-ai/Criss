@@ -4,6 +4,7 @@ import type { Ajustes, Luchador } from '../nucleo/tipos';
 import { ESTILOS } from '../nucleo/tipos';
 import { ESTILO } from '../ia/dibujante';
 import { peleaEjemplo } from '../nucleo/ejemplo';
+import { recorteDe } from '../nucleo/muestra';
 import { segundos } from '../nucleo/util';
 import { Cartel } from './lienzos';
 import { Boton, Campo, Icono, Interruptor, Opciones } from './piezas';
@@ -18,9 +19,9 @@ function Nombre({ l, valor, al, alEnter }: { l: 'A' | 'B'; valor: string; al: (v
   const n = Math.max(6, valor.length), k = Math.max(0.42, Math.min(1, 11 / n));
   return <div class={`nombre lado-${l.toLowerCase()}`}><label for={`nombre-${l}`}>{l === 'A' ? 'Primer luchador' : 'Segundo luchador'}</label><input id={`nombre-${l}`} type="text" maxLength={70} autocomplete="off" autocapitalize="words" enterkeyhint={l === 'A' ? 'next' : 'go'} placeholder={l === 'A' ? 'Escribe un nombre' : 'Contra quién'} value={valor} style={{ '--k': String(k) }} onInput={(e) => al(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (l === 'A') document.getElementById('nombre-B')?.focus(); else alEnter(); } }} /></div>;
 }
-export function Ring({ d, al, alEnter, luchadores, titulo }: { d: Borrador; al: (x: Partial<Borrador>, junta: string) => void; alEnter: () => void; luchadores?: [Luchador, Luchador] | undefined; titulo: string }) {
-  const ej = useMemo(() => peleaEjemplo().luchadores!, []), [x, y] = luchadores ?? ej;
-  return <div class="ring"><Cartel A={{ l: x, misterio: !luchadores && !!d.a.trim() }} B={{ l: y, misterio: !luchadores && !!d.b.trim() }} titulo={titulo} /><Nombre l="A" valor={d.a} al={(a) => al({ a }, 'a')} alEnter={alEnter} /><Nombre l="B" valor={d.b} al={(b) => al({ b }, 'b')} alEnter={alEnter} /></div>;
+export function Ring({ d, al, alEnter, luchadores, titulo, ejemplo }: { /** Los luchadores son los del ejemplo: la app trae sus figuras. */ ejemplo?: boolean | undefined; d: Borrador; al: (x: Partial<Borrador>, junta: string) => void; alEnter: () => void; luchadores?: [Luchador, Luchador] | undefined; titulo: string }) {
+  const ej = useMemo(() => peleaEjemplo().luchadores!, []), [x, y] = luchadores ?? ej, suyo = !luchadores || ejemplo;
+  return <div class="ring"><Cartel A={{ l: x, misterio: !luchadores && !!d.a.trim(), ...(suyo ? { recorte: recorteDe('A') } : {}) }} B={{ l: y, misterio: !luchadores && !!d.b.trim(), ...(suyo ? { recorte: recorteDe('B') } : {}) }} titulo={titulo} /><Nombre l="A" valor={d.a} al={(a) => al({ a }, 'a')} alEnter={alEnter} /><Nombre l="B" valor={d.b} al={(b) => al({ b }, 'b')} alEnter={alEnter} /></div>;
 }
 export function OpcionesDuelo({ d, al }: { d: Borrador; al: (x: Partial<Borrador>, junta: string) => void }) {
   const a = d.ajustes, pon = (x: Partial<Ajustes>, junta = '') => al({ ajustes: { ...a, ...x } }, junta), [mas, ver] = useState(!!(d.propioA || d.propioB || a.lugar || a.extra));

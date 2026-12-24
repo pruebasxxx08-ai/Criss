@@ -12,6 +12,9 @@ const donde = new Map(Object.entries(direcciones).map(([k, u]) => [k.slice(k.las
 export const esDeMuestra = (id: string | undefined): boolean => !!id?.startsWith('p:');
 export const urlMuestra = (id: string): string | undefined => donde.get(id.slice(2));
 
+/** La figura recortada de cada luchador del ejemplo, para la portada. */
+export const recorteDe = (l: 'A' | 'B'): string | undefined => (donde.has(`busto-${l}.webp`) ? `p:busto-${l}.webp` : undefined);
+
 const piezas = (Object.values(fichas)[0]?.piezas ?? []).filter((x) => donde.has(x.archivo));
 /** La pieza real de una ficha (`A`, `B`) o de un plano (`ej09`), si la app la trae. */
 export function piezaDe(de: string, tipo: Recurso['tipo']): Recurso | undefined {

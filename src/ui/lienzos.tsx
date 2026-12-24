@@ -95,14 +95,19 @@ export interface Colores { a: string; b: string; at: string; bt: string; al: str
 export function coloresDe(a: string, b: string): Colores { const x = campoDe(a), y = campoDe(b); return { a: x, b: y, at: tinta(x), bt: tinta(y), al: legible(x, '#ffffff'), bl: legible(y, '#ffffff'), an: legible(x, '#1b1a1f'), bn: legible(y, '#1b1a1f') }; }
 
 // ---------- cartel ----------
-export interface LadoCartel { l: Pick<Luchador, 'aspecto' | 'nombre'>; /** Aún no se sabe cómo es: solo su silueta. */ misterio?: boolean; /** Su dibujo de verdad, si ya lo hay. */ foto?: string | undefined }
+export interface LadoCartel { l: Pick<Luchador, 'aspecto' | 'nombre'>; /** Aún no se sabe cómo es: solo su silueta. */ misterio?: boolean; /** Su dibujo de verdad, si ya lo hay. */ foto?: string | undefined; /** Su figura recortada, sin fondo: ocupa el sitio del boceto. */ recorte?: string | undefined }
 let taller: HTMLCanvasElement | null = null;
 function silueta(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, l: LadoCartel['l'], op: Parameters<typeof pintarLuchador>[6], color: string): void {
   const c = (taller ??= document.createElement('canvas')), W = Math.max(2, Math.ceil(w)), H = Math.max(2, Math.ceil(h)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const q = c.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H);
   pintarLuchador(q, 0, 0, W, H, l, op); q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over'; g.drawImage(c, x, y, w, h);
 }
+/** Lo mismo con una figura ya recortada: solo queda su contorno. */
+function sombra(g: CanvasRenderingContext2D, im: Imagen, x: number, y: number, w: number, h: number, color: string): void {
+  const c = (taller ??= document.createElement('canvas')), W = Math.max(2, Math.ceil(w)), H = Math.max(2, Math.ceil(h)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const q = c.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H);
+  q.drawImage(im.src, 0, 0, W, H); q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over'; g.drawImage(c, x, y, w, h);
+}
 /** El duelo: dos campos de color partidos en diagonal, con los dos luchadores frente a frente. */
-export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, A: LadoCartel, B: LadoCartel, fase: number, fotos: readonly [Imagen, Imagen] | null = null): void {
+export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, A: LadoCartel, B: LadoCartel, fase: number, fotos: readonly [Imagen, Imagen] | null = null, recortes: readonly [Imagen, Imagen] | null = null): void {
   const alto = H > W * 1.05, ca = campoDe(A.l.aspecto.aura), cb = campoDe(B.l.aspecto.aura), an = Math.max(5, Math.min(W, H) * 0.017), u: [number, number] = alto ? [0, H * 0.56] : [W * 0.5 + H * 0.17, 0], v: [number, number] = alto ? [W, H * 0.44] : [W * 0.5 - H * 0.17, H];
   const campo = (lado: 'A' | 'B') => { const q = new Path2D(); q.moveTo(...u); q.lineTo(...v); if (alto) { if (lado === 'A') { q.lineTo(W, 0); q.lineTo(0, 0); } else { q.lineTo(W, H); q.lineTo(0, H); } } else if (lado === 'A') { q.lineTo(0, H); q.lineTo(0, 0); } else { q.lineTo(W, H); q.lineTo(W, 0); } q.closePath(); return q; };
   for (const [s, k, c] of [['A', A, ca], ['B', B, cb]] as const) {
@@ -114,6 +119,12 @@ export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, 
     // Rayos de tinta y de luz detrás de cada uno.
     const n = 34, R = Math.hypot(W, H); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (s === 'A' ? 0.05 : 0.11) + Math.floor(fase / 3) * 0.9, r0 = Math.min(W, H) * (0.34 + 0.16 * Math.abs(Math.sin(i * 12.9 + Math.floor(fase / 3)))), an2 = 0.012 + 0.03 * Math.abs(Math.sin(i * 7.3)); g.fillStyle = i % 3 ? mix(c, '#ffffff', 0.34) : mix(c, '#14121c', 0.2); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a - an2) * R, cy + Math.sin(a - an2) * R); g.lineTo(cx + Math.cos(a + an2) * R, cy + Math.sin(a + an2) * R); g.fill(); }
     const w = alto ? W * 0.86 : Math.min(W * 0.58, H * 1.15), h = alto ? H * 0.54 : H * 1.02, x = alto ? (s === 'A' ? -W * 0.06 : W * 0.2) : s === 'A' ? W * 0.27 - w / 2 : W * 0.73 - w / 2, y = alto ? (s === 'A' ? H * 0.115 : H * 0.49) : H * 0.02, op = { giro: 62, busto: true, fase, pose: 'guardia', expr: 'furia', espejo: s === 'B' } as const;
+    const im = recortes?.[s === 'A' ? 0 : 1];
+    if (im) {
+      // Apoyado en el borde de su mitad y con un vaivén mínimo, como si respirara.
+      const e = alto ? Math.max(W * 0.8, H * 0.46) / im.w : Math.min((W * 0.56) / im.w, (H * 1.02) / im.h), iw = im.w * e, ih = im.h * e, ix = alto ? (s === 'A' ? W * 0.42 : W * 0.56) - iw / 2 : cx - iw / 2, iy = (alto ? (s === 'A' ? H * 0.54 : H) - ih * (s === 'A' ? 0.9 : 0.86) : H - ih * 0.97) + Math.sin(fase * 0.13 + (s === 'A' ? 0 : 2)) * H * 0.004;
+      if (k.misterio) sombra(g, im, ix, iy, iw, ih, mix(c, '#14121c', 0.86)); else g.drawImage(im.src, ix, iy, iw, ih); g.restore(); continue;
+    }
     if (k.misterio) { silueta(g, x, y, w, h, k.l, op, mix(c, '#14121c', 0.86)); } else pintarLuchador(g, x, y, w, h, k.l, op); g.restore();
   }
   g.lineCap = 'butt'; g.strokeStyle = '#14121c'; g.lineWidth = an * 1.9; g.beginPath(); const d = alto ? [W, -0.12 * H] : [-0.34 * H, H], m = Math.hypot(d[0]!, d[1]!), ex = (d[0]! / m) * an * 6, ey = (d[1]! / m) * an * 6; g.moveTo(u[0] - ex, u[1] - ey); g.lineTo(v[0] + ex, v[1] + ey); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = an; g.stroke();
@@ -128,8 +139,10 @@ function useMini(id: string | undefined): Imagen | null {
   }, [id]);
   return im;
 }
+/** Los dos o ninguno: un cartel con un dibujo y un boceto se vería roto. */
+function usePar(a: string | undefined, b: string | undefined): readonly [Imagen, Imagen] | null { const x = useMini(a), y = useMini(b); return useMemo(() => (x && y ? [x, y] as const : null), [x, y]); }
 export function Cartel({ A, B, fijo, clase = '', titulo }: { A: LadoCartel; B: LadoCartel; fijo?: boolean; clase?: string; titulo: string }) {
-  const fa = useMini(A.foto), fb = useMini(B.foto), fotos = useMemo(() => (fa && fb ? [fa, fb] as const : null), [fa, fb]);
-  const r = useLienzo((g, w, h, ms) => pintarCartel(g, w, h, A, B, ms === null ? 0 : (ms / 1000) * 24, fotos), [A.l, B.l, A.misterio, B.misterio, fotos], { ...(fijo !== undefined ? { fijo } : {}), prioridad: 1, tope: 1500 });
+  const fotos = usePar(A.foto, B.foto), recortes = usePar(A.recorte, B.recorte);
+  const r = useLienzo((g, w, h, ms) => pintarCartel(g, w, h, A, B, ms === null ? 0 : (ms / 1000) * 24, fotos, recortes), [A.l, B.l, A.misterio, B.misterio, fotos, recortes], { ...(fijo !== undefined ? { fijo } : {}), prioridad: 1, tope: 1500 });
   return <canvas ref={r} class={`dibujo ${clase}`} role="img" aria-label={titulo} />;
 }

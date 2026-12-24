@@ -15,7 +15,7 @@ export function EstacionDuelo() {
   const p = proyecto.value, [aviso, avisa] = useState(''), [seguro, pregunta] = useState(false), d: Borrador = { a: p.a, b: p.b, propioA: p.propioA, propioB: p.propioB, ajustes: p.ajustes };
   const al = (x: Partial<Borrador>, junta: string) => { editar((q) => { Object.assign(q, x); }, junta && `duelo-${junta}`); if (aviso) avisa(''); }, ir = () => { const f = falta(p); if (f) { avisa(f); return; } if (p.planos.length) pregunta(true); else void fabricar(); };
   return <><Cab acciones={<Boton tono="principal" icono="rayo" disabled={!!obra.value} onClick={ir}>{p.planos.length ? 'Armar otra vez' : 'Armar la pelea'}</Boton>}>Cambia lo que quieras. Los nombres deciden el poder y la forma de pelear de cada uno.</Cab>
-    {aviso ? <p class="falta" role="alert">{aviso}</p> : null}<Obra /><div class="ancho"><Ring d={d} al={al} alEnter={ir} luchadores={p.luchadores} titulo={`${p.a || 'Primer luchador'} contra ${p.b || 'segundo luchador'}`} /></div><OpcionesDuelo d={d} al={al} />
+    {aviso ? <p class="falta" role="alert">{aviso}</p> : null}<Obra /><div class="ancho"><Ring d={d} al={al} alEnter={ir} ejemplo={p.ejemplo} luchadores={p.luchadores} titulo={`${p.a || 'Primer luchador'} contra ${p.b || 'segundo luchador'}`} /></div><OpcionesDuelo d={d} al={al} />
     {p.poder ? <Siguiente /> : null}
     {seguro ? <Confirmar titulo="Armar la pelea otra vez" texto="Se escriben de nuevo el poder, los luchadores y el guion. Las imágenes y los videos de esta versión dejan de verse. Puedes volver atrás con Deshacer." si="Armar otra vez" alNo={() => pregunta(false)} alSi={() => { pregunta(false); void fabricar(); }} /> : null}</>;
 }
