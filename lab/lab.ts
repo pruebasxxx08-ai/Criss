@@ -99,3 +99,13 @@ const letras = () => Promise.all([document.fonts.load('40px "Dela Gothic One"', 
   const ts = tramos(p), c = document.createElement('canvas'); c.width = cols * W; c.height = Math.ceil(lista.length / cols) * H; document.body.replaceChildren(c); const g = c.getContext('2d')!, uno = document.createElement('canvas'); uno.width = W - 4; uno.height = H - 4; const q = uno.getContext('2d')!; const t0 = performance.now();
   lista.forEach((f, i) => { const t = tramoEn(ts, f)!; pintar(q, uno.width, uno.height, p, t, localDe(t, f), im); g.drawImage(uno, (i % cols) * W, Math.floor(i / cols) * H); }); return { largo: largoDe(ts), ms: +((performance.now() - t0) / lista.length).toFixed(1), inicios: ts.map((t) => t.desde) };
 };
+
+// ---------- exportar ----------
+import { exportarFotogramas, exportarGIF, exportarMP4, exportarTodo, guionTexto, ordenesTexto } from '../src/montaje/exportar';
+const b64 = async (b: Blob) => { const u = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+(window as never as Record<string, unknown>).saca = async (que: 'mp4' | 'gif' | 'fotos' | 'todo' | 'guion', corto = 720, sem: number | 'ej' = 'ej', formato: '16:9' | '9:16' = '16:9', cuantos = 0) => {
+  const p = sem === 'ej' ? peleaEjemplo() : local(sem, formato); p.ajustes.formato = formato; if (cuantos) p.planos = p.planos.slice(0, cuantos); const t0 = performance.now(), dichos: string[] = [], di = (t: string) => { dichos.push(t); };
+  if (que === 'guion') return { guion: guionTexto(p), ordenes: ordenesTexto(p) };
+  const r = que === 'mp4' ? (await exportarMP4(p, corto, di)) : null, b = r ? r.blob : que === 'gif' ? await exportarGIF(p, p.planos[6]!, di) : que === 'fotos' ? await exportarFotogramas(p, p.planos[4]!, di) : await exportarTodo(p, di);
+  return { ms: Math.round(performance.now() - t0), kb: Math.round(b.size / 1024), tipo: b.type, info: r ? { w: r.ancho, h: r.alto, dur: r.dur, sonido: r.sonido } : null, dichos: dichos.length, ultimo: dichos[dichos.length - 1], datos: await b64(b) };
+};

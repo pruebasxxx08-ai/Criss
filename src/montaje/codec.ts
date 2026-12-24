@@ -17,7 +17,7 @@ export const prepararAAC = (): Promise<boolean> => (aacListo ??= (async () => {
   try { const { registerAacEncoder } = await import('@mediabunny/aac-encoder'); registerAacEncoder(); return await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000 }); } catch { return false; }
 })());
 
-export interface Escritor { lienzo: HTMLCanvasElement; g: CanvasRenderingContext2D; fotograma(i: number): Promise<void>; sonido(b: AudioBuffer): Promise<void>; cerrar(): Promise<Blob>; tirar(): Promise<void> }
+export interface Escritor { /** Falso si se pidió sonido pero el navegador no puede codificarlo. */ conSonido: boolean; lienzo: HTMLCanvasElement; g: CanvasRenderingContext2D; fotograma(i: number): Promise<void>; sonido(b: AudioBuffer): Promise<void>; cerrar(): Promise<Blob>; tirar(): Promise<void> }
 export async function abrirEscritor(ancho: number, alto: number, fps: number, conSonido: boolean): Promise<Escritor> {
   const w = par(ancho), h = par(alto), codec = await codecVideo(w, h); if (!codec) throw errorPropio('Este navegador no puede crear videos. Abre la app en Chrome, Edge o Safari al día.', 'sin_codec');
   const lienzo = document.createElement('canvas'); lienzo.width = w; lienzo.height = h; const g = lienzo.getContext('2d', { alpha: false })!, target = new BufferTarget(), out = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target });
@@ -25,7 +25,7 @@ export async function abrirEscritor(ancho: number, alto: number, fps: number, co
   let a: AudioBufferSource | null = null; if (conSonido && (await prepararAAC())) { a = new AudioBufferSource({ codec: 'aac', bitrate: 192_000 }); out.addAudioTrack(a); }
   await out.start(); let vivo = true;
   return {
-    lienzo, g, fotograma: (i) => v.add(i / fps, 1 / fps), sonido: async (b) => { await a?.add(b); },
+    conSonido: !!a, lienzo, g, fotograma: (i) => v.add(i / fps, 1 / fps), sonido: async (b) => { await a?.add(b); },
     cerrar: async () => { await out.finalize(); vivo = false; return new Blob([target.buffer!], { type: 'video/mp4' }); }, tirar: async () => { if (vivo) { vivo = false; await out.cancel().catch(() => undefined); } },
   };
 }
