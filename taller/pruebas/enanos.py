@@ -166,7 +166,7 @@ def fabricar(raiz):
     r = str
     mitades = lambda q: {'alto': [[r(raiz / 'anime'), rf'(?i)high[^/]*{q}\.gguf$']], 'bajo': [[r(raiz / 'anime'), rf'(?i)low[^/]*{q}\.gguf$']]}
     cat = {'dibujo': {'base': r(kb), 'pasos': 2, 'capas': [1, 2, 3], 'tronco': [[r(raiz / 'klein-gguf'), r'Q8_0\.gguf$']], 'texto': [[r(raiz / 'qwen'), r'Q8_0\.gguf$']], 'estilo': {'archivo': [[r(raiz / 'estilo'), r'\.safetensors$']], 'antes': 'anime_style, ', 'peso': 1.0}}, 'video': {'base': r(vb), 'texto': [[r(raiz / 't5'), r'Q8_0\.gguf$']]},
-           'mezcla': {'nombre': 'enano mezclado', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ', 'alto': [[r(raiz / 'anime'), r'(?i)high[^/]*Q4_0\.gguf$']], 'bajo': mitades('Q8_0')['bajo'], 'prisa': {'bajo': [[r(raiz / 'prisa'), r'low_noise_model\.safetensors$']]}},
+           'mezcla': {'nombre': 'enano mezclado', 'cortes': {'borrador': [1, .9375, .8333, .45, 0], 'normal': [1, .9375, .8333, .5, .2, 0]}, 'antes': 'Japanese anime style, ', 'alto': [[r(raiz / 'anime'), r'(?i)high[^/]*Q4_0\.gguf$']], 'bajo': mitades('Q8_0')['bajo'], 'prisa': {'bajo': [[r(raiz / 'prisa'), r'low_noise_model\.safetensors$']]}},
            'animegen': {'nombre': 'enano de 4 pasos', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ', **mitades('Q8_0'), 'prisa': {'alto': [[r(raiz / 'prisa'), r'high_noise_model\.safetensors$']], 'bajo': [[r(raiz / 'prisa'), r'low_noise_model\.safetensors$']]}},
            'anisora': {'nombre': 'enano de 8 pasos', 'pasos': 8, 'desplazo': 5.0, 'despues': ' motion score: {fuerza}.', **mitades('Q8_0')}, 'wan': {'nombre': 'enano rápido', 'pasos': 4, 'desplazo': 5.0, **mitades('Q4_0')}, 'lupa': r(raiz / 'lupa.pth')}
     (raiz / 'catalogo.json').write_text(json.dumps(cat, indent=1))

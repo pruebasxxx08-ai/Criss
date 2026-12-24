@@ -33,7 +33,10 @@ CATALOGO = {
     # movimiento y «bajo» dibuja las líneas. `prisa` es el ajuste que deja trabajar en 4 pasos a la mitad que no lo trae dentro;
     # `antes` y `despues` van alrededor de la orden de movimiento.
     'mezcla': {  # la buena: probada con el mismo dibujo y la misma orden, es la que se mueve desde el primer fotograma
-        'nombre': 'Wan 2.2 con el trazo de AnimeGen', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ',
+        'nombre': 'Wan 2.2 con el trazo de AnimeGen', 'antes': 'Japanese anime style, ',
+        # Ruido que queda tras cada paso. Los dos primeros ponen el movimiento y los demás, la línea. Comparados con el mismo arranque:
+        # con dos de línea, lo que se mueve rápido sale punteado; con tres, el último cerca del final, queda el trazo limpio.
+        'cortes': {'borrador': (1, .9375, .8333, .45, 0), 'normal': (1, .9375, .8333, .5, .2, 0)},
         'alto': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)high_noise.*_1030-{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
         'bajo': [('NullpoLab/AnimeGen-I2V-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q5_K_M')],
         'prisa': {'bajo': [('lightx2v/Wan2.2-Distill-Loras', r'i2v[^/]*low_noise_lora[^/]*4step_1022\.safetensors$')]},
@@ -661,8 +664,11 @@ def etapa_textos(o):
     soltar()
 
 
-def horario(pasos, desplazo):
+def horario(receta, calidad='normal'):
     """Cuánto ruido queda en cada paso, de 1 a 0."""
+    if c := receta.get('cortes'):
+        return [float(v) for v in c.get(calidad, c['normal'])]
+    pasos, desplazo = receta['pasos'], receta['desplazo']
     s = [1 - i / pasos for i in range(pasos + 1)]
     return [desplazo * v / (1 + (desplazo - 1) * v) for v in s]
 
@@ -688,7 +694,7 @@ class Animador:
         self.disp, self.tipo, self.gigas = tarjeta()
         self.receta = receta(o.p['motor'], o.paso)
         self.medida = tuple(o.formato[o.p['calidad']])
-        self.s = horario(self.receta['pasos'], self.receta['desplazo'])
+        self.s = horario(self.receta, o.p['calidad'])
         self.corte = next((i for i, v in enumerate(self.s) if v < FRONTERA), len(self.s) - 1)
         self.vae = AutoencoderKLWan.from_pretrained(self.c['video']['base'], subfolder='vae', torch_dtype=torch.float16 if self.disp == 'cuda' else torch.float32).to(self.disp).eval()
         v = lambda q: torch.tensor(q, dtype=torch.float32, device=self.disp).view(1, -1, 1, 1, 1)
@@ -911,7 +917,7 @@ def etapa_clips(o, parte=(0, 1), tanda=6):
     a = Animador(o)
     if a.gigas >= 30:
         tanda = len(pend)
-    avance = Avance(pend, a.receta['pasos'])
+    avance = Avance(pend, len(a.s) - 1)
     for i in range(0, len(pend), tanda):
         a.tanda(pend[i:i + tanda], avance)
 

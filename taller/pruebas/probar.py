@@ -221,9 +221,14 @@ def lectores_iguales_que_los_originales():
 
 @prueba
 def horarios():
-    s = taller.horario(8, 5.0)
+    s = taller.horario({'pasos': 8, 'desplazo': 5.0})
     assert len(s) == 9 and s[0] == 1 and s[-1] == 0 and sum(1 for v in s if v >= taller.FRONTERA) == 3
-    assert sum(1 for v in taller.horario(4, 5.0) if v >= taller.FRONTERA) == 2
+    for nombre in taller.MOTORES['anime']:
+        for calidad in ('borrador', 'normal', 'alta'):
+            s, r = taller.horario(taller.CATALOGO[nombre], calidad), taller.CATALOGO[nombre]
+            assert s[0] == 1 and s[-1] == 0 and all(a > b for a, b in zip(s, s[1:])), (nombre, s)
+            assert sum(1 for v in s if v >= taller.FRONTERA) == (3 if r.get('pasos') == 8 else 2), (nombre, s)
+    assert [len(taller.horario(taller.CATALOGO['mezcla'], q)) - 1 for q in ('borrador', 'normal', 'alta')] == [4, 5, 5]
 
 
 @prueba
@@ -246,8 +251,8 @@ def igual_que_la_tuberia_oficial():
         texto = torch.load(o.paso / f'texto-{taller.huella(taller.orden_de(x, a.receta))}.pt', weights_only=True)
         troncos = [taller.tronco_video(taller.elegir(cat('mezcla', q)), 'cpu', torch.float32) for q in ('alto', 'bajo')]
         taller.ajustar(troncos[1], taller.elegir(cat('mezcla', 'prisa', 'bajo')), taller.CAPAS_VIDEO, 'cpu', torch.float32)
-        tubo = WanImageToVideoPipeline(tokenizer=None, text_encoder=None, vae=a.vae, scheduler=FlowMatchEulerDiscreteScheduler(shift=5.0), transformer=troncos[0], transformer_2=troncos[1], boundary_ratio=.9)
-        tubo.scheduler.set_timesteps = lambda n, device=None, _f=tubo.scheduler.set_timesteps: _f(sigmas=[1 - i / n for i in range(n)], device=device)
+        tubo = WanImageToVideoPipeline(tokenizer=None, text_encoder=None, vae=a.vae, scheduler=FlowMatchEulerDiscreteScheduler(shift=1.0), transformer=troncos[0], transformer_2=troncos[1], boundary_ratio=.9)
+        tubo.scheduler.set_timesteps = lambda n, device=None, _f=tubo.scheduler.set_timesteps: _f(sigmas=a.s[:-1], device=device)
         tubo.set_progress_bar_config(disable=True)
         b = tubo(image=Image.open(o.dibujo(1)), prompt_embeds=torch.nn.functional.pad(texto, (0, 0, 0, 512 - len(texto)))[None], height=64, width=96, num_frames=33, num_inference_steps=n, guidance_scale=1.0, latents=ruido, output_type='latent').frames
     parecidos(z, b, 1e-4)

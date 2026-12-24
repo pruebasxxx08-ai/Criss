@@ -41,9 +41,9 @@ export interface Pedido { orden: Orden; texto: string; /** Dibujos tuyos que via
 const yaEsta = (r: Recurso | undefined, nombre: string, adjuntos: Pedido['adjuntos']): { usa?: string; trae?: true } => {
   if (!r) return {}; if (r.origen === 'taller' && r.tarea) return { usa: r.tarea }; const b = r.blob; if (!b) return {}; adjuntos.push({ nombre, blob: b }); return { trae: true };
 };
-const PIXELES: Record<Calidad, number> = { borrador: 0.58, normal: 1, alta: 1.45 };
+const PIXELES: Record<Calidad, number> = { borrador: 0.58, normal: 1, alta: 1.45 }, PASOS: Record<Calidad, number> = { borrador: 4, normal: 5, alta: 5 };
 /** Minutos aproximados en la tarjeta gratuita de Google. Son una cuenta a ojo: el taller mide el tiempo de verdad mientras trabaja. */
-export const minutosDe = (fichas: number, dibujos: number, cuadros: number, clips: number, op: OpTaller): number => 4 + (fichas + dibujos ? 3 : 0) + (fichas + dibujos) * 0.4 + (clips ? 8 + (cuadros / 33) * PIXELES[op.calidad] * 2.6 : 0);
+export const minutosDe = (fichas: number, dibujos: number, cuadros: number, clips: number, op: OpTaller): number => 4 + (fichas + dibujos ? 3 : 0) + (fichas + dibujos) * 0.4 + (clips ? 8 + (cuadros / 33) * PIXELES[op.calidad] * PASOS[op.calidad] * 0.65 : 0);
 
 export function armarPedido(p: Proyecto, op: OpTaller): Pedido {
   const ls = p.luchadores; if (!ls || !p.escenario || !p.planos.length) throw errorPropio('Primero hace falta el guion.');

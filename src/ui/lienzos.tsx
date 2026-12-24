@@ -59,7 +59,7 @@ export function Cine({ p, clase = '', titulo, quieto = 0 }: { p: Proyecto; clase
   useEffect(() => () => { sala.current?.cerrar(); sala.current = null; }, []);
   const r = useLienzo((g, w, h, ms) => {
     const f = ms === null ? quieto : Math.floor((ms / 1000) * 24 + quieto) % n, t = tramoEn(ts, f); if (!t) return; const q = localDe(t, f), s = (sala.current ??= new Proyector(() => avisa((x) => x + 1))), im = s.imagen(t, q, ms !== null);
-    s.adelanta(ts, t.i, f); s.parar(ms === null ? null : archivoDe(t)); if (im !== undefined) pintar(g, w, h, p, im ? t : { ...t, fuente: 'boceto' }, q, im);
+    if (ms === null) s.parar(); else { s.adelanta(ts, t.i, f); s.parar(archivoDe(t)); } if (im !== undefined) pintar(g, w, h, p, im ? t : { ...t, fuente: 'boceto' }, q, im);
   }, [p, llegan], { prioridad: 0.5, tope: 960 }), [w, h] = medidas(p, 16); return <canvas ref={r} class={`dibujo ${clase}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={titulo} />;
 }
 /** Un luchador suelto, de cuerpo entero o de cara. */
