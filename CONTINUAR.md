@@ -47,11 +47,17 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 
 ### Lo que falta, por orden
 
-1. [ ] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos.
-2. [ ] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
-3. [ ] Guion y montaje con el ritmo de arriba.
-4. [ ] Permiso de red para huggingface.co: confirmar nombres y licencias y sacar muestras reales.
-5. [ ] Pruebas, versión nueva en el mismo artefacto y aviso al dueño con los pasos para el celular.
+1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
+2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
+3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
+4. [x] Versión nueva en el mismo artefacto (24 de diciembre), con las 66 pruebas de navegador y las 94 internas pasando.
+5. [ ] Permiso de red para huggingface.co: confirmar nombres de archivos y licencias, y sacar muestras reales en este equipo.
+6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
+7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
+
+**Sin probar todavía:** los modelos de verdad, Colab y Kaggle de verdad, Claude dentro de la app y su Kling. No decirle que eso funciona hasta verlo.
+
+Otro animador que mirar cuando haya acceso: `aidealab/AnimeGen-I2V` (anime, sobre Wan 2.2 I2V A14B, licencia Apache 2.0 según las búsquedas; 4 pasos con Lightning, desplazamiento 3). No se encontró en formato GGUF.
 
 ## Mensaje para pegar en la sesión nueva
 
