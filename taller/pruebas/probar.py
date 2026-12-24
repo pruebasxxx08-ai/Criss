@@ -340,6 +340,39 @@ def solo_dibujos_y_vertical():
 
 
 @prueba
+def un_dibujo_que_se_desborda_se_repite():
+    """A media precisión un número puede salirse de la escala. El dibujo se repite con la completa y sale igual que hecho así desde el principio."""
+    import torch
+    from PIL import Image, ImageChops
+    bien = carpeta('entera', pedido(solo='dibujos'))
+    taller.etapa_dibujos(taller.Obra(bien))
+    c, dicho, hechos = carpeta('desborda', pedido(solo='dibujos')), [], []
+    antes = taller.tarjeta, taller.tronco_dibujo, taller.di
+
+    def tronco(ruta, base, disp, calculo):
+        m = antes[1](ruta, base, disp, calculo)
+        hechos.append(calculo)
+        if calculo != torch.float32:  # el segundo dibujo se sale de la escala
+            veces = [0]
+
+            def rompe(_, __, s):
+                veces[0] += 1
+                return (s[0] * float('nan'), *s[1:]) if veces[0] > cat('dibujo', 'pasos') else s
+            m.register_forward_hook(rompe)
+        return m
+    taller.tarjeta, taller.tronco_dibujo, taller.di = lambda: ('cpu', torch.bfloat16, 0), tronco, lambda **d: dicho.append(d)
+    try:
+        taller.etapa_dibujos(taller.Obra(c))
+    finally:
+        taller.tarjeta, taller.tronco_dibujo, taller.di = antes
+    assert hechos == [torch.bfloat16, torch.float32], hechos
+    assert [d['t'] for d in dicho if 'precisión' in d['t']] == ['Repitiendo un dibujo con más precisión']
+    a, b = taller.Obra(bien), taller.Obra(c)
+    assert not b.dibujos_pendientes() and not b.fichas_pendientes()
+    assert ImageChops.difference(Image.open(a.ficha('B')).convert('RGB'), Image.open(b.ficha('B')).convert('RGB')).getextrema() == ((0, 0),) * 3, 'el dibujo repetido no es el mismo'
+
+
+@prueba
 def de_cerca_solo_la_cabeza():
     """Un plano de ojos copia la cabeza de la ficha; los demás, la ficha entera."""
     from PIL import Image

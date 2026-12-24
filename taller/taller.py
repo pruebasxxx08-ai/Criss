@@ -565,24 +565,39 @@ def etapa_dibujos(o):
     ordenes = {('f', f['l']): antes + f['en'] for f in fichas} | {('p', x['n']): antes + x['img'] for x in planos}
     largo = 512
     with torch.inference_mode():
-        textos = {k: Flux2KleinPipeline._get_qwen3_prompt_embeds(lector, tok, t, dtype=torch.float32, max_sequence_length=largo, hidden_states_layers=tuple(c.get('capas', (9, 18, 27)))).to('cpu', tipo) for k, t in ordenes.items()}
+        textos = {k: Flux2KleinPipeline._get_qwen3_prompt_embeds(lector, tok, t, dtype=torch.float32, max_sequence_length=largo, hidden_states_layers=tuple(c.get('capas', (9, 18, 27)))).to('cpu') for k, t in ordenes.items()}
+        textos = {k: q if torch.isfinite(q := t.to(tipo)).all() else t for k, t in textos.items()}
     del lector
     soltar()
     vae = AutoencoderKLFlux2.from_pretrained(c['base'], subfolder='vae', torch_dtype=torch.float32).to(disp)
-    tronco = tronco_dibujo(ruta_tronco, c['base'], disp, tipo)
-    if estilo:
-        ajustar(tronco, estilo, CAPAS_DIBUJO, disp, tipo, c['estilo']['peso'])
-    tubo = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(c['base'], subfolder='scheduler'), vae=vae, text_encoder=None, tokenizer=None, transformer=tronco, is_distilled=True)
-    tubo.set_progress_bar_config(disable=True)
+
+    def preparar(calculo):
+        tronco = tronco_dibujo(ruta_tronco, c['base'], disp, calculo)
+        if estilo:
+            ajustar(tronco, estilo, CAPAS_DIBUJO, disp, calculo, c['estilo']['peso'])
+        t = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(c['base'], subfolder='scheduler'), vae=vae, text_encoder=None, tokenizer=None, transformer=tronco, is_distilled=True)
+        t.set_progress_bar_config(disable=True)
+        return t
+
+    calculo, tubo = tipo, preparar(tipo)
     w, h = o.formato['dibujo']
 
     def dibujar(clave, semilla, refs, w=w, h=h):
-        with torch.inference_mode():
-            z = tubo(prompt_embeds=textos[clave].to(disp), image=refs or None, width=w, height=h, num_inference_steps=c['pasos'], guidance_scale=1.0, generator=torch.Generator('cpu').manual_seed(semilla), output_type='latent').images
-            px = vae.decode(z.to(disp, torch.float32), return_dict=False)[0]
-        if not torch.isfinite(px).all():
-            raise Aviso('El dibujo salió vacío. Vuelve a ejecutar el cuaderno.')
-        return tubo.image_processor.postprocess(px, output_type='pil')[0]
+        nonlocal calculo, tubo
+        while True:
+            with torch.inference_mode():
+                z = tubo(prompt_embeds=textos[clave].to(disp, calculo), image=refs or None, width=w, height=h, num_inference_steps=c['pasos'], guidance_scale=1.0, generator=torch.Generator('cpu').manual_seed(semilla), output_type='latent').images
+                px = vae.decode(z.to(disp, torch.float32), return_dict=False)[0]
+            if torch.isfinite(px).all():
+                return tubo.image_processor.postprocess(px, output_type='pil')[0]
+            if calculo == torch.float32:
+                raise Aviso('El dibujo salió vacío. Vuelve a ejecutar el cuaderno.')
+            # A media precisión algún número se salió de la escala: este dibujo y los que siguen van con la completa.
+            di(e='paso', t='Repitiendo un dibujo con más precisión')
+            tubo, z, px = None, None, None
+            soltar()
+            calculo = torch.float32
+            tubo = preparar(calculo)
 
     hechos = 0
     for f in fichas:
