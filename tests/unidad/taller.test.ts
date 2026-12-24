@@ -47,6 +47,16 @@ describe('el pedido al taller gratis', () => {
     expect([x!.usa, y!.usa, z!.usa]).toEqual(['c000000000', undefined, 'c000000002']); expect(y!.s).not.toBe(semilla(b.id)); expect(z!.sv).toBe(semilla(`v${c.id}`, 2)); expect(z!.s).toBe(semilla(c.id));
     const solo = armarPedido(p, { ...TODO, que: 'dibujos' }); expect([solo.orden.solo, solo.orden.planos.length, solo.clips]).toEqual(['dibujos', 1, 0]);
   });
+  it('la prueba es una escena corta y seguida, con un golpe y los dos luchadores', () => {
+    for (const p of [guionEjemplo(), pelea(60), pelea(30)]) {
+      const q = armarPedido(p, { ...TODO, que: 'prueba' }), todo = armarPedido(p, TODO), n = q.orden.planos.map((x) => x.n); expect(q.clips).toBe(3); expect(q.fichas).toBe(2); expect(q.orden.solo).toBeUndefined();
+      const entre = todo.orden.planos.filter((x) => x.n >= n[0]! && x.n <= n.at(-1)!).map((x) => x.n); expect(n, 'hay huecos en la escena').toEqual(entre); expect(q.orden.planos[0]!.f).toBeGreaterThan(0); expect(q.orden.planos.at(-1)!.f).toBeGreaterThan(0);
+      const xs = n.map((i) => p.planos[i - 1]!); expect(xs.some((x) => x.golpe >= 0)).toBe(true); expect(new Set(xs.flatMap(enPantalla)).size).toBe(2); expect(q.minutos).toBeLessThan(50); expect(q.minutos).toBeLessThan(todo.minutos / 2);
+      // Lo que hizo la prueba no se repite: el pedido entero lleva las mismas órdenes y semillas.
+      for (const x of q.orden.planos) expect(todo.orden.planos.find((y) => y.n === x.n)).toEqual(x); expect(todo.orden.fichas).toEqual(q.orden.fichas);
+    }
+    const p = pelea(30); for (const x of p.planos.slice(2)) { x.imagen = pieza('cccccccccc'); if (conClip(x)) x.video = pieza('dddddddddd', 'video'); } expect(pendientes(p, 'prueba')).toEqual(pendientes(p));
+  });
   it('de tinta se dice la forma de cada luchador, nunca sus colores', () => {
     expect(soloForma('Tall woman, light warm skin, short asymmetrical teal hair with one thin braid, calm violet eyes, sleeveless ivory long coat with indigo trim open at the front, dark-red boots, bronze buckle, carries a long glaive with a curved pale steel blade, pale cyan lightning around her')).toBe('Tall woman, short asymmetrical hair with one thin braid, sleeveless long coat, boots, carries a long glaive with a curved blade');
     const p = pelea(60), q = armarPedido(p, TODO); let n = 0;

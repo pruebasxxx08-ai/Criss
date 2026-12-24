@@ -13,7 +13,7 @@ import { Duracion, EditorPlano } from './guion';
 import { Boceto, Foto } from './lienzos';
 import { Boton, Campo, Deslizador, Icono, Interruptor, Lista, Opciones, Progreso, Varias } from './piezas';
 import { Mando, Pantalla, alternar, useVisor } from './reproductor';
-import { abierto, irA } from './ruta';
+import { abierto, desdePlano, irA } from './ruta';
 import { Cab } from './taller';
 import { Tira, dibujoDe, quedan } from './tira';
 import { CAMARA, EFECTO, MARCA, MUSICA, SONIDO } from './textos';
@@ -112,6 +112,8 @@ function PanelSacar({ p, t, f }: { p: Proyecto; t: Tramo; f: number }) {
 // ---------- estación ----------
 export function EstacionMontaje() {
   const p = proyecto.value, v = useVisor(), ts = useMemo(() => tramos(p), [p]), total = largoDe(ts), f = Math.min(v.cuadro.value, Math.max(0, total - 1)), t = tramoEn(ts, f), [ficha, ver] = useState<'plano' | 'pelicula' | 'sacar'>('plano'), [bucle, repite] = useState(false), [dibuja, pon] = useState(false), [l, lapiz] = useState<Lapiz>({ color: '#ffffff', grosor: 0.008, veces: 2 }), [aparte, separa] = useState<{ id: string; f: number } | null>(null), marco = useRef<HTMLDivElement>(null), toca = v.tocando.value;
+  // Si vienes de traer algo del taller, la pantalla se abre justo ahí.
+  useEffect(() => { const q = desdePlano.value && ts.find((x) => x.plano.id === desdePlano.value); desdePlano.value = ''; if (q) v.ir(q.desde); }, [desdePlano.value]);
   const reales = t ? quedan(t.plano) : [], local = t ? (aparte && aparte.id === t.plano.id && !toca ? aparte.f : reales[Math.min(reales.length - 1, f - t.desde)] ?? 0) : 0;
   const elige = (n: number) => { if (!t) return; if (v.tocando.value) v.parar(); const k = reales.indexOf(n); if (k >= 0) { separa(null); v.ir(t.desde + k); } else { separa({ id: t.plano.id, f: n }); v.ir(t.desde + Math.max(0, reales.filter((q) => q < n).length - 1)); } };
   const salta = (d: number) => { if (!t) return; separa(null); const n = ts[t.i + d]; if (d < 0 && f - t.desde > 6) v.ir(t.desde); else if (n) v.ir(n.desde); else if (d > 0) v.ir(total - 1); else v.ir(0); }, paso = (d: number) => { separa(null); v.paso(d); }, rango = (): [number, number] | null => (bucle && t ? [t.desde, t.desde + t.largo] : null), dale = () => { separa(null); alternar(v, rango(), bucle); };

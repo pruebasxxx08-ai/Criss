@@ -61,6 +61,12 @@ Con dos pasos de línea, la mano, la trenza y las puntas del pelo salían con un
 
 Está en `cortes` de la receta `mezcla`. La cuenta de minutos de la app (`PASOS` en `src/motores/gratis.ts`) ya lo incluye.
 
+### La prueba rápida y las órdenes de movimiento
+
+- El panel del taller ofrece tres pedidos: la pelea entera, una **prueba de 3 clips** y solo dibujos. La prueba (`trozoDePrueba` en `src/motores/gratis.ts`) es el trozo seguido más corto con tres clips, un golpe y los dos luchadores. Lo que hace no se repite después: el pedido entero lleva las mismas órdenes y semillas.
+- Al traer algo a medias, «Ver la pelea» abre el montaje en el primer plano que llegó (`desdePlano`).
+- El animador dibuja las comparaciones tal cual. Con «a curtain of steam» cayó una cortina sobre la bota del plano 2, y el final «hair, cloth, water…» le puso una falda. Ahora `vivo` nombra solo lo que se ve y `literal` quita las comparaciones. El guionista también tiene la regla.
+
 ### La memoria en la tarjeta gratuita
 
 La T4 deja unos 14,7 GiB. La mitad «bajo» con su ajuste ocupa 9,7, así que quedan unos 4,6 para trabajar. Medido con un bloque del ancho del de verdad, 81 fotogramas:

@@ -16,7 +16,7 @@ import { paradaDe } from '../montaje/linea';
 import { CUADERNO } from './cuaderno';
 
 export type Calidad = 'borrador' | 'normal' | 'alta';
-export interface OpTaller { que: 'todo' | 'dibujos'; calidad: Calidad }
+export interface OpTaller { que: 'todo' | 'prueba' | 'dibujos'; calidad: Calidad }
 export const COLAB = `https://colab.research.google.com/github/${CUADERNO.repo}/blob/${CUADERNO.version}/${CUADERNO.ruta}`;
 export const KAGGLE = `https://www.kaggle.com/kernels/welcome?src=${encodeURIComponent(`https://github.com/${CUADERNO.repo}/blob/${CUADERNO.version}/${CUADERNO.ruta}`)}`;
 
@@ -31,7 +31,20 @@ export function medidaClip(x: Plano): { f: number; fps: number } {
 /** Número estable para cada pieza: el mismo pedido da los mismos dibujos, y otra versión da otros. */
 export const semilla = (de: string, v = 0): number => { let h = 2166136261; for (const c of `${de}:${v}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h ^ (h >>> 15)) & 0x7fffffff; };
 export interface Falta { x: Plano; n: number; dibujo: boolean; clip: boolean }
-export const pendientes = (p: Proyecto, que: OpTaller['que'] = 'todo'): Falta[] => p.planos.map((x, i) => ({ x, n: i + 1, dibujo: conDibujo(x) && (!x.imagen || x.rehacer === 'imagen'), clip: que === 'todo' && conClip(x) && (!x.video || !!x.rehacer) })).filter((q) => q.dibujo || q.clip);
+export function pendientes(p: Proyecto, que: OpTaller['que'] = 'todo'): Falta[] {
+  const l = p.planos.map((x, i) => ({ x, n: i + 1, dibujo: conDibujo(x) && (!x.imagen || x.rehacer === 'imagen'), clip: que !== 'dibujos' && conClip(x) && (!x.video || !!x.rehacer) })).filter((q) => q.dibujo || q.clip);
+  return que === 'prueba' ? trozoDePrueba(l) : l;
+}
+/** La prueba: el trozo seguido más corto con tres clips, un golpe y los dos luchadores. Así se ve una escena y no planos sueltos. */
+export function trozoDePrueba(l: Falta[]): Falta[] {
+  let mejor = l, marca = Infinity;
+  for (let i = 0; i < l.length; i++) {
+    if (!l[i]!.clip) continue; let j = i, c = 0, f = 0; for (; j < l.length && c < 3; j++) if (l[j]!.clip) { c++; f += medidaClip(l[j]!.x).f; } if (c < 3) break;
+    const t = l.slice(i, j), pega = t.some((q) => q.clip && q.x.golpe >= 0 && RAPIDAS.has(q.x.accion)), dos = new Set(t.flatMap((q) => enPantalla(q.x))).size > 1, nota = f + t.length * 4 + (pega ? 0 : 400) + (dos ? 0 : 200);
+    if (nota < marca) { marca = nota; mejor = t; }
+  }
+  return mejor;
+}
 
 interface FichaPedida { l: 'A' | 'B'; en: string; s: number; usa?: string; trae?: true }
 interface PlanoPedido { n: number; id: string; img: string; ref: ('A' | 'B')[]; /** El dibujante copia solo la cabeza de la ficha. */ cara?: true; s: number; sv?: number; vid?: string; f?: number; fps?: number; usa?: string; trae?: true }
@@ -95,7 +108,7 @@ export function leerManifiesto(t: string): Manifiesto {
   const piezas = o.piezas.map((q): Pieza => { const x = obj(q); return { tipo: x.tipo === 'ficha' ? 'ficha' : x.tipo === 'clip' ? 'clip' : 'dibujo', archivo: texto(x.archivo, 80), h: texto(x.h, 40), id: texto(x.id, 60), n: numero(x.n, 0, 999, 0), l: x.l === 'A' || x.l === 'B' ? x.l : '', fps: numero(x.fps, 1, 60, 16), mia: x.trae === true, ...('golpe' in x ? { golpe: numero(x.golpe, 0, 60, 0) || null } : {}) }; }).filter((x) => x.archivo);
   return { id: texto(o.id, 60), titulo: texto(o.titulo, 90, 'otra pelea'), piezas, faltan: Array.isArray(o.faltan) ? o.faltan.length : 0 };
 }
-export interface Traido { fichas: number; dibujos: number; clips: number; repetidas: number; faltan: number; mal: number }
+export interface Traido { fichas: number; dibujos: number; clips: number; repetidas: number; faltan: number; mal: number; /** El primer plano que llegó, para ir a verlo. */ desde: string }
 export const trayendo = signal<{ id: string; van: number; de: number } | null>(null);
 const llega = (x: { rehacer?: 'imagen' | 'video' }, que: 'imagen' | 'video'): void => { if (x.rehacer === que) delete x.rehacer; };
 
@@ -106,7 +119,7 @@ export async function traerDelTaller(f: Blob, senal?: AbortSignal): Promise<Trai
   const suyos = new Set(p.planos.map((x) => x.id)), plano = (q: Pieza): Plano | undefined => (suyos.has(q.id) ? p.planos.find((x) => x.id === q.id) : undefined);
   if (m.id !== id && !m.piezas.some((q) => plano(q))) throw errorPropio(`Ese resultado es de la pelea «${m.titulo}». Ábrela en Mis peleas y tráelo desde allí.`, 'zip');
   const tengo = (q: Pieza): boolean => { const l = q.tipo === 'ficha' ? p.luchadores?.[q.l === 'B' ? 1 : 0].fichas : q.tipo === 'clip' ? plano(q)?.videos : plano(q)?.imagenes; return !!q.h && !!l?.some((r) => r.tarea === q.h && r.origen === 'taller'); };
-  const r: Traido = { fichas: 0, dibujos: 0, clips: 0, repetidas: 0, faltan: m.faltan, mal: 0 }, orden = { ficha: 0, dibujo: 1, clip: 2 } as const;
+  const r: Traido = { fichas: 0, dibujos: 0, clips: 0, repetidas: 0, faltan: m.faltan, mal: 0, desde: '' }, orden = { ficha: 0, dibujo: 1, clip: 2 } as const;
   const lista = m.piezas.filter((q) => { if (q.mia || (q.tipo === 'ficha' ? !q.l || !p.luchadores : !plano(q))) return false; if (tengo(q)) { r.repetidas++; return false; } return true; }).sort((a, b) => orden[a.tipo] - orden[b.tipo] || a.n - b.n);
   const libre = await espacio(); if (libre && f.size > libre.total - libre.usado) throw errorPropio(`No hay sitio: el resultado ocupa ${megas(f.size)} y en tu cuenta quedan ${megas(Math.max(0, libre.total - libre.usado))}. Borra una pelea antigua y vuelve a traerlo.`, 'sin_sitio');
   trayendo.value = { id, van: 0, de: lista.length };
@@ -123,7 +136,7 @@ export async function traerDelTaller(f: Blob, senal?: AbortSignal): Promise<Trai
           // Un dibujo nuevo deja viejo al clip que salió del anterior: sigue en Versiones, pero ya no es el elegido.
           if (x.imagen && x.video) delete x.video; x.imagenes.push(c); x.imagen = c; if (x.fuente !== 'auto') x.fuente = 'auto'; delete x.revision; llega(x, 'imagen');
         });
-        if (q.tipo === 'ficha') r.fichas++; else if (video) r.clips++; else r.dibujos++;
+        if (q.tipo === 'ficha') r.fichas++; else { r.desde ||= q.id; if (video) r.clips++; else r.dibujos++; }
       } catch (e) { if (/quota/.test(String((e as { code?: string }).code))) throw e; r.mal++; }
     }
   } finally { trayendo.value = null; }
