@@ -1,10 +1,11 @@
 // Guarda peleas y archivos. Usa la base de datos de claude.ai; si no existe, el navegador; si tampoco, la memoria.
 import { type Assets, type Db, errorPropio, usar } from './plataforma';
-import type { Proyecto, Recurso } from './tipos';
+import type { Aspecto, Proyecto, Recurso } from './tipos';
 import { espera, uid } from './util';
-import { obj, validarProyecto } from './validar';
+import { obj, validarAspecto, validarProyecto } from './validar';
 
-export interface Ficha { id: string; titulo: string; a: string; b: string; actualizado: number; planos: number; ejemplo?: boolean }
+export interface Cara { nombre: string; aspecto: Aspecto }
+export interface Ficha { id: string; titulo: string; a: string; b: string; actualizado: number; planos: number; ejemplo?: boolean; /** Los dos luchadores, para dibujar el cartel de la lista. */ caras?: [Cara, Cara] }
 export type Donde = 'cuenta' | 'navegador' | 'memoria';
 const memoria = { peleas: new Map<string, string>(), archivos: new Map<string, Blob>() };
 
@@ -42,11 +43,12 @@ const partir = (p: Proyecto): { cuerpo: string; trazos: string } => {
   const c = { ...p, planos: p.planos.map((x) => { if (Object.keys(x.trazos).length) tr[x.id] = x.trazos; return { ...x, trazos: {} }; }) };
   return { cuerpo: JSON.stringify(c), trazos: Object.keys(tr).length ? JSON.stringify(tr) : '' };
 };
-const ficha = (p: Proyecto): Ficha => ({ id: p.id, titulo: p.titulo || [p.a, p.b].filter(Boolean).join(' contra ') || 'Pelea sin nombre', a: p.a, b: p.b, actualizado: p.actualizado, planos: p.planos.length, ...(p.ejemplo ? { ejemplo: true } : {}) });
+export const fichaDe = (p: Proyecto): Ficha => ({ id: p.id, titulo: p.titulo || [p.a, p.b].filter(Boolean).join(' contra ') || 'Pelea sin nombre', a: p.a, b: p.b, actualizado: p.actualizado, planos: p.planos.length, ...(p.ejemplo ? { ejemplo: true } : {}), ...(p.luchadores ? { caras: p.luchadores.map((l) => ({ nombre: l.nombre, aspecto: l.aspecto })) as [Cara, Cara] } : {}) });
+const carasDe = (v: unknown): Pick<Ficha, 'caras'> => { const l = Array.isArray(v) ? v.map(obj) : []; return l.length === 2 ? { caras: l.map((x, i) => ({ nombre: String(x.nombre ?? '').slice(0, 40), aspecto: validarAspecto(x.aspecto, i) })) as [Cara, Cara] } : {}; };
 const bytes = (s: string): number => new TextEncoder().encode(s).length;
 
 export async function guardarPelea(p: Proyecto): Promise<Donde> {
-  await conectar(); const { cuerpo, trazos } = partir(p), f = ficha(p);
+  await conectar(); const { cuerpo, trazos } = partir(p), f = fichaDe(p);
   if (db) {
     if (bytes(cuerpo) > TOPE) throw errorPropio('Esta pelea es demasiado larga para guardarla entera. Quita planos o acorta textos.', 'too_large');
     await db.doc(`peleas/${p.id}`).set({ ...f, json: cuerpo });
@@ -72,8 +74,8 @@ export async function leerPelea(id: string): Promise<Proyecto | null> {
 export async function listarPeleas(): Promise<Ficha[]> {
   await conectar(); let r: unknown[];
   if (db) r = (await db.collection('peleas').get()).docs.map((d) => d.data());
-  else { r = (await local<unknown[]>('peleas', 'readonly', (s) => s.getAll()).catch(() => undefined)) ?? []; if (!r.length) r = [...memoria.peleas.values()].map((j) => ficha(JSON.parse(j) as Proyecto)); }
-  return r.map(obj).filter((x) => typeof x.id === 'string' && x.id).map((x) => ({ id: String(x.id), titulo: String(x.titulo ?? 'Pelea'), a: String(x.a ?? ''), b: String(x.b ?? ''), actualizado: Number(x.actualizado) || 0, planos: Number(x.planos) || 0, ...(x.ejemplo === true ? { ejemplo: true } : {}) })).sort((x, y) => y.actualizado - x.actualizado);
+  else { r = (await local<unknown[]>('peleas', 'readonly', (s) => s.getAll()).catch(() => undefined)) ?? []; if (!r.length) r = [...memoria.peleas.values()].map((j) => fichaDe(JSON.parse(j) as Proyecto)); }
+  return r.map(obj).filter((x) => typeof x.id === 'string' && x.id).map((x) => ({ id: String(x.id), titulo: String(x.titulo ?? 'Pelea'), a: String(x.a ?? ''), b: String(x.b ?? ''), actualizado: Number(x.actualizado) || 0, planos: Number(x.planos) || 0, ...(x.ejemplo === true ? { ejemplo: true } : {}), ...carasDe(x.caras) })).sort((x, y) => y.actualizado - x.actualizado);
 }
 export const recursosDe = (p: Proyecto): Recurso[] => [...(p.luchadores ?? []).flatMap((l) => [...l.fichas, ...(l.ficha ? [l.ficha] : [])]), ...p.planos.flatMap((x) => [...x.imagenes, ...x.videos, ...(x.imagen ? [x.imagen] : []), ...(x.video ? [x.video] : [])])];
 export const blobsDe = (p: Proyecto): string[] => [...new Set(recursosDe(p).flatMap((r) => [r.blob, r.portada]).filter((x): x is string => !!x))];

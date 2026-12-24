@@ -15,7 +15,7 @@ export const numActos = (s: number): number => (s <= 35 ? 3 : s <= 75 ? 4 : 5);
 
 const datosDe = (p: Proyecto, l: 'A' | 'B'): string => {
   const f = (p.poder as Poder)[l === 'A' ? 'a' : 'b'], propio = l === 'A' ? p.propioA : p.propioB, nombre = l === 'A' ? p.a : p.b;
-  return `Luchador ${l}\n- Tipo de combatiente: ${f.arquetipo}\n- Nivel: ${f.nivel} (${f.rango} de 100). Fuerza ${f.ejes.fuerza}, velocidad ${f.ejes.velocidad}, resistencia ${f.ejes.resistencia}, técnica ${f.ejes.tecnica}, energía ${f.ejes.energia}, estrategia ${f.ejes.estrategia}.${propio ? `\n- Lo creó la persona que usa la app: se llama «${nombre}» y es así: «${propio}». Respeta su nombre, su aspecto y su forma de pelear.` : ''}`;
+  return `Luchador ${l}\n- Tipo de combatiente: ${f.arquetipo}\n- Nivel: ${f.nivel} (${f.rango} de 100). Fuerza ${f.ejes.fuerza}, velocidad ${f.ejes.velocidad}, resistencia ${f.ejes.resistencia}, técnica ${f.ejes.tecnica}, energía ${f.ejes.energia}, estrategia ${f.ejes.estrategia}.${propio ? `\n- Lo creó la persona que usa la app: se llama «${nombre}» y es así: «${propio}». Respeta su nombre, su aspecto y su forma de pelear. Si ese nombre o ese aspecto son de un personaje conocido, trátalo como a los demás: nombre y aspecto nuevos, con la misma forma de pelear.` : ''}`;
 };
 
 export function promptReparto(p: Proyecto): string {
@@ -58,7 +58,6 @@ Textos en español salvo los campos que terminan en "en". Colores en hexadecimal
 export function validarReparto(v: unknown, p: Proyecto): Reparto {
   const o = obj(v), a = validarLuchador(o.a ?? o.A, 'A', p.a), b = validarLuchador(o.b ?? o.B, 'B', p.b);
   if (!a.aspectoEn || !b.aspectoEn) throw new Error('falta el aspecto');
-  if (p.propioA && p.a) a.nombre = p.a.slice(0, 40); if (p.propioB && p.b) b.nombre = p.b.slice(0, 40);
   const n = numActos(p.ajustes.segundos), actos = lista(o.actos).map((x) => texto(typeof x === 'string' ? x : obj(x).texto ?? obj(x).descripcion, 240)).filter(Boolean).slice(0, n);
   while (actos.length < n) actos.push(actos.length === n - 1 ? 'El golpe que decide la pelea y el silencio de después.' : 'El combate sube de nivel y el lugar empieza a romperse.');
   return { titulo: texto(o.titulo, 70, `${a.nombre} contra ${b.nombre}`), sinopsis: texto(o.sinopsis, 500), luchadores: [a, b], escenario: validarEscenario(o.escenario), actos };

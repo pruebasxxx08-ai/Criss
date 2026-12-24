@@ -146,7 +146,7 @@ export function dibujarFondo(T: Trazo, V: Vista, lugar: Lugar, fase: number): vo
       for (const k of [0.3, 0.55, 0.78]) { const p = perfil(46, (a) => esc(a) * k + nz(a, 30, 5) * 0.4, 60); if (p.a.length) T.raya(poli(p.a, false), 1.6 * px, mezcla(l1, tin('#4a3f52'), 0.32)); }
       grua(T, V, Math.PI + 0.46, 38, 21, leja('#4d4a5c', 0.3), 1, px); grua(T, V, Math.PI - 0.62, 52, 24, leja('#4d4a5c', 0.48), -1, px); grua(T, V, 0.4, 44, 22, leja('#4d4a5c', 0.35), 1, px);
       const l2 = leja('#8a7466', 0.12), e2 = (a: number) => Math.max(0, Math.floor((nz(a, 4.2, 7) - 0.02) * 6) * 1.5) + nz(a, 40, 8) * 0.15; capa(24, e2, l2, { linea: 2, n: 130 });
-      suelo(mezcla(tin('#3d6470'), L.cielo[1], 0.32), mezcla(L.cielo[2], tin('#6f97a0'), 0.25)); reflejos(T, V, L, fase, sm, hz, px);
+      suelo(mezcla(mezcla(tin('#2f6f80'), '#1f6476', 0.45), L.cielo[1], 0.1), mezcla(L.cielo[2], '#4f93a3', 0.5)); reflejos(T, V, L, fase, sm, hz, px);
       for (let i = 0; i < 7; i++) caja(rnds(i, sm, 61) * 13, -5 - rnd(i, sm, 62) * 12, 1 + rnd(i, 63) * 2.2, 0.3 + rnd(i, 64) * 1.4, 1 + rnd(i, 65), '#a3978a', (F, s) => { T.raya(poli([enF(F, 0.2, 1), enF(F, 0.3, 0.5), enF(F, 0.22, 0)], false), wl(s) * 0.7, mezcla(tin('#a3978a'), T.tinta, 0.4)); });
       rocas(6, '#8d8078', 6, 13, 0.7); break;
     }

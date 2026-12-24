@@ -20,13 +20,13 @@ export const kling = signal<{ fase: FaseKling; cuenta: Cuenta | null; texto: str
 export const ayudas = signal({ puente: false, alojar: false });
 
 // ---------- preferencias y precios ----------
-export interface Gustos { imagen: string; video: string; calImagen: string; calVideo: string; sonido: boolean; guia: boolean; traer: boolean; precios: Record<string, number> }
-export const gustos = signal<Gustos>({ imagen: '', video: '', calImagen: '', calVideo: '', sonido: true, guia: true, traer: true, precios: {} });
+export interface Gustos { imagen: string; video: string; calImagen: string; calVideo: string; sonido: boolean; guia: boolean; traer: boolean; /** Ya entraste antes: la app vuelve a entrar sola. */ entrar: boolean; precios: Record<string, number> }
+export const gustos = signal<Gustos>({ imagen: '', video: '', calImagen: '', calVideo: '', sonido: true, guia: true, traer: true, entrar: false, precios: {} });
 let leidos = false;
 export async function cargarGustos(): Promise<void> {
   const o = await leerAjustes(), t = (k: string) => (typeof o[k] === 'string' ? (o[k] as string).slice(0, 80) : ''), pr: Record<string, number> = {};
   for (const [k, v] of Object.entries(obj(o.precios))) { const n = numero(v, 0, 1e5, 0); if (n > 0) pr[k] = n; }
-  gustos.value = { imagen: t('imagen'), video: t('video'), calImagen: t('calImagen'), calVideo: t('calVideo'), sonido: o.sonido !== false, guia: o.guia !== false, traer: o.traer !== false, precios: pr }; leidos = true;
+  gustos.value = { imagen: t('imagen'), video: t('video'), calImagen: t('calImagen'), calVideo: t('calVideo'), sonido: o.sonido !== false, guia: o.guia !== false, traer: o.traer !== false, entrar: o.entrar === true, precios: pr }; leidos = true;
 }
 export const cambiarGusto = (x: Partial<Gustos>): void => { gustos.value = { ...gustos.value, ...x }; };
 let espGustos: ReturnType<typeof setTimeout> | null = null;
@@ -42,7 +42,7 @@ export function conectarKling(entrar: boolean): Promise<void> {
       if (!s) { kling.value = { fase: 'sin', cuenta: null, texto: '' }; return; }
       if (s.estado === 'caducada') { kling.value = { fase: 'caducada', cuenta: null, texto: 'Tu sesión de Kling caducó.' }; return; }
       if (!entrar) { if (kling.value.fase !== 'lista') kling.value = { fase: 'detectada', cuenta: null, texto: '' }; return; }
-      const cuenta = await abrirCuenta(s.servidor); kling.value = { fase: 'lista', cuenta, texto: '' }; vigilar();
+      const cuenta = await abrirCuenta(s.servidor); kling.value = { fase: 'lista', cuenta, texto: '' }; if (!gustos.value.entrar) cambiarGusto({ entrar: true }); vigilar();
     } catch (e) { const f = fallo(e, 'conector', 'Kling'); kling.value = { fase: f.codigo === 'needs_reauth' ? 'caducada' : f.codigo === 'server_not_connected' || f.codigo === 'server_not_found' ? 'sin' : f.codigo === 'capability_disabled' ? 'sin' : 'error', cuenta: null, texto: f.texto }; }
   })().finally(() => { conectando = null; }));
 }

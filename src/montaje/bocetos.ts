@@ -21,12 +21,12 @@ export const lienzo = (w: number, h: number): [HTMLCanvasElement, CanvasRenderin
 export async function fotoBoceto(p: Proyecto, x: Plano): Promise<Blob> { const [w, h] = medidas(p, 1280), [c, g] = lienzo(w, h); pintarBoceto(g, w, h, p, x, clave(x), 'color'); return aBlob(c); }
 
 /** Dibuja un luchador suelto en un cuadro. `giro` en grados: 0 de frente, 90 de perfil, 180 de espaldas. */
-export function pintarLuchador(g: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, l: Pick<Luchador, 'aspecto' | 'nombre'>, op: { giro?: number; pose?: keyof typeof POSES; modo?: Modo; fase?: number; cara?: boolean; halo?: boolean; expr?: keyof typeof EXPR; espejo?: boolean } = {}): void {
+export function pintarLuchador(g: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, l: Pick<Luchador, 'aspecto' | 'nombre'>, op: { giro?: number; pose?: keyof typeof POSES; modo?: Modo; fase?: number; cara?: boolean; /** De la cintura para arriba. */ busto?: boolean; halo?: boolean; expr?: keyof typeof EXPR; espejo?: boolean } = {}): void {
   const { ctx, b } = cuerpoDe(l.aspecto), f = op.fase ?? 0, s = solve(ctx, POSES[op.pose ?? 'firme_viento'], { p: [0, 0, 0], q: qeuler(op.giro ?? 35, 0, 0) }), alto = 1.95 * b.scale;
   g.save(); g.translate(x0, y0); g.beginPath(); g.rect(0, 0, w, h); g.clip(); if (op.espejo) { g.translate(w, 0); g.scale(-1, 1); }
   // La focal se calcula para que el cuerpo (o la cara) llene el cuadro sin salirse.
-  const cab = s.pos[Bn.head] ?? [0, 1.6, 0], D = op.cara ? 3 : 7.2, F = op.cara ? Math.min(h / (0.78 * b.scale), w / (0.72 * b.scale)) * D : Math.min((h * 0.9) / alto, (w * 0.94) / (alto * 0.56)) * D, fov = (Math.atan(Math.min(h, w * 0.8) / 2 / F) * 360) / Math.PI;
-  const V = new Vista(w, h, op.cara ? { ojo: [0, cab[1] + 0.02 * b.scale, D], mira: [0, cab[1] + 0.02 * b.scale, 0], fov, giro: 0 } : { ojo: [0, alto * 0.5, D], mira: [0, alto * 0.485, 0], fov, giro: 0 });
+  const cab = s.pos[Bn.head] ?? [0, 1.6, 0], cerca = !!(op.cara || op.busto), D = cerca ? 3 : 7.2, F = cerca ? (op.busto ? Math.min(h / (1.12 * b.scale), w / (0.95 * b.scale)) : Math.min(h / (0.78 * b.scale), w / (0.72 * b.scale))) * D : Math.min((h * 0.9) / alto, (w * 0.94) / (alto * 0.56)) * D, fov = (Math.atan(Math.min(h, w * 0.8) / 2 / F) * 360) / Math.PI;
+  const V = new Vista(w, h, cerca ? { ojo: [cab[0], cab[1] + (op.busto ? -0.2 : 0.02) * b.scale, D], mira: [cab[0], cab[1] + (op.busto ? -0.2 : 0.02) * b.scale, 0], fov, giro: 0 } : { ojo: [0, alto * 0.5, D], mira: [0, alto * 0.485, 0], fov, giro: 0 });
   const T = new Trazo(g, op.modo ?? 'color', (F / D) / 330, [-0.5, -0.86], '#14121c', Math.floor(f / 4));
   dibujarFigura(T, V, { asp: l.aspecto, semilla: semillaDe(l.nombre), s, sL: POSES[op.pose ?? 'firme_viento'].sL, sR: POSES[op.pose ?? 'firme_viento'].sR, expr: EXPR[op.expr ?? 'calma'], viento: [-0.1 + Math.sin(f * 0.1) * 0.03, 0.01, 0.03], fase: f, herido: 0, ...(op.halo ? { halo: l.aspecto.aura } : {}) }); g.restore();
 }
