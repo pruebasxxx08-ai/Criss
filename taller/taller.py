@@ -29,8 +29,8 @@ CATALOGO = {
     },
     'anime': {
         'pasos': 8, 'desplazo': 5.0,
-        'alto': [('QuantStack/Index-Anisora-V3.2-GGUF', rf'(?i)high[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q4_0', 'Q3_K_M')],
-        'bajo': [('QuantStack/Index-Anisora-V3.2-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q4_0', 'Q3_K_M')],
+        'alto': [('youcef079/Index-Anisora-V3.2-GGUF', rf'(?i)high[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q4_0', 'Q3_K_M')],
+        'bajo': [('youcef079/Index-Anisora-V3.2-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q4_0', 'Q3_K_M')],
     },
     'rapido': {
         'pasos': 4, 'desplazo': 5.0,
