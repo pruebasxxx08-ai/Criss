@@ -62,6 +62,8 @@ CATALOGO = {
 }
 # Qué recetas prueba cada opción de la app, por orden: se usa la primera cuyos archivos sigan en su sitio.
 MOTORES = {'anime': ('mezcla', 'wan', 'animegen', 'anisora'), 'rapido': ('wan', 'mezcla')}
+PESO_VIDEO = 30  # gigas libres que hacen falta para bajar el modelo que anima
+AL_DIA = 480  # cada cuántos segundos, como mucho, se rehace el ZIP mientras salen clips
 ANIMADO = 2  # sube cuando cambia la forma de animar: así no se reaprovechan clips hechos con la anterior
 FRONTERA = 0.9  # por encima de este ruido trabaja la mitad «alto»; por debajo, la mitad «bajo»
 MEDIDAS = {
@@ -289,6 +291,23 @@ def bajar(que, paso=None):
             elegir(q)
 
 
+def sitio_libre():
+    """Gigas libres donde se guardan los modelos."""
+    a = Path(os.environ.get('HF_HOME') or Path.home() / '.cache/huggingface')
+    while not a.exists():
+        a = a.parent
+    return shutil.disk_usage(a).free / 1e9
+
+
+def tirar_dibujante():
+    """Borra los modelos que dibujan cuando ya no hacen falta y el disco va justo. Si hicieran falta otra vez, se bajan de nuevo."""
+    from huggingface_hub.constants import HF_HUB_CACHE
+    c = catalogo()['dibujo']
+    for repo in {c['base'], *(r for q in (c['tronco'], c['texto'], (c.get('estilo') or {}).get('archivo', ())) for r, _ in q)}:
+        if not Path(repo).is_dir():
+            shutil.rmtree(Path(HF_HUB_CACHE) / f"models--{repo.replace('/', '--')}", ignore_errors=True)
+
+
 # ---------- cargar modelos comprimidos ----------
 def tensores_gguf(ruta):
     """Los pesos de un GGUF sin copiarlos a la memoria: cada uno apunta a su sitio en el disco."""
@@ -425,17 +444,23 @@ def ajustar(modelo, ruta, cambios, disp, calculo, peso=1.0):
     return modelo
 
 
+def peso_de(capa, calculo):
+    """El peso de una capa listo para multiplicar: abierto si viene comprimido y con sus ajustes sumados."""
+    from diffusers.quantizers.gguf.utils import GGUFParameter, dequantize_gguf_tensor
+    w = capa.weight
+    if isinstance(w, GGUFParameter):
+        w = dequantize_gguf_tensor(w)
+        if ajustes := getattr(capa, 'ajustes', None):
+            w = w.float()
+            for abajo, arriba, fuerza in ajustes:
+                w.addmm_(arriba.float(), abajo.float(), alpha=fuerza)
+    return w.to(calculo), None if capa.bias is None else capa.bias.to(calculo)
+
+
 def con_ajustes(capa, calculo):
     """La cuenta de una capa comprimida con sus ajustes sumados al peso."""
     from torch.nn import functional as F
-    from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
-
-    def pasa(x):
-        w = dequantize_gguf_tensor(capa.weight).float()
-        for abajo, arriba, fuerza in capa.ajustes:
-            w.addmm_(arriba.float(), abajo.float(), alpha=fuerza)
-        return F.linear(x.to(calculo), w.to(calculo), None if capa.bias is None else capa.bias.to(calculo))
-    return pasa
+    return lambda x: F.linear(x.to(calculo), *peso_de(capa, calculo))
 
 
 def tronco_dibujo(ruta, base, disp, calculo):
@@ -673,14 +698,68 @@ def horario(receta, calidad='normal'):
     return [desplazo * v / (1 + (desplazo - 1) * v) for v in s]
 
 
-def ahorrar(modelo, trozo=8192):
-    """Reparte en trozos la parte que más memoria pide. Da el mismo resultado, algo más despacio."""
-    import torch
+def ahorrar(modelo, trozo=4096):
+    """Cambia la cuenta de cada bloque del animador por la misma hecha a trozos y sobre la marcha. Da el mismo resultado con menos de
+    la mitad de memoria: así caben en la tarjeta gratuita los planos largos y la calidad alta."""
     for b in modelo.blocks:
-        f = b.ffn
-        if not hasattr(f, '_entera'):
-            f._entera = f.forward
-            f.forward = lambda x, *a, _f=f, **k: torch.cat([_f._entera(q) for q in x.split(trozo, 1)], 1)
+        b.forward = a_trozos(b, trozo)
+
+
+def a_trozos(b, trozo):
+    import torch
+    from torch.nn import functional as F
+    propia, cruzada = b.attn1, b.attn2
+    mirar = lambda q, k, v: F.scaled_dot_product_attention(q, k, v).transpose(1, 2).flatten(2)
+    cabezas = lambda x, a: x.unflatten(2, (a.heads, -1)).transpose(1, 2)
+
+    def pasa(h, texto, tiempo, giro):
+        partes = [slice(i, i + trozo) for i in range(0, h.shape[1], trozo)]
+        mueve, escala, cuanto, mueve2, escala2, cuanto2 = (b.scale_shift_table + tiempo.float()).chunk(6, dim=1)
+
+        def normal(q, norma):
+            for s in partes:
+                q[:, s] = norma(q[:, s])
+            return q
+
+        def girar(q, norma):
+            """La norma y la vuelta que dice en qué sitio y momento está cada trozo."""
+            for s in partes:
+                t = norma(q[:, s]).unflatten(2, (propia.heads, -1))
+                a, d = t[..., 0::2], t[..., 1::2]
+                co, se = giro[0][:, s, :, 0::2], giro[1][:, s, :, 1::2]
+                q[:, s] = torch.stack([a * co - d * se, a * se + d * co], -1).flatten(3).flatten(2).type_as(q)
+            return q
+
+        # 1. Cada punto mira a todos los demás, en el espacio y en el tiempo.
+        x = torch.empty_like(h)
+        for s in partes:
+            x[:, s] = (b.norm1(h[:, s].float()) * (1 + escala) + mueve).type_as(h)
+        q, k, v = girar(propia.to_q(x), propia.norm_q), girar(propia.to_k(x), propia.norm_k), propia.to_v(x)
+        del x
+        r = mirar(cabezas(q, propia), cabezas(k, propia), cabezas(v, propia))
+        del q, k, v
+        r = propia.to_out[0](r)
+        for s in partes:
+            h[:, s] = (h[:, s].float() + r[:, s] * cuanto).type_as(h)
+        del r
+        # 2. Lee la orden.
+        x = torch.empty_like(h)
+        for s in partes:
+            x[:, s] = b.norm2(h[:, s].float()).type_as(h)
+        q = normal(cruzada.to_q(x), cruzada.norm_q)
+        del x
+        r = mirar(cabezas(q, cruzada), cabezas(cruzada.norm_k(cruzada.to_k(texto)), cruzada), cabezas(cruzada.to_v(texto), cruzada))
+        del q
+        h += cruzada.to_out[0](r)
+        del r
+        # 3. Piensa cada punto por su cuenta. Los pesos se abren una vez para todos los trozos.
+        sube, baja = (peso_de(c, h.dtype) for c in (b.ffn.net[0].proj, b.ffn.net[2]))
+        for s in partes:
+            t = h[:, s].float()
+            y = F.linear(F.gelu(F.linear((b.norm3(t) * (1 + escala2) + mueve2).type_as(h), *sube), approximate='tanh'), *baja)
+            h[:, s] = (t + y.float() * cuanto2).type_as(h)
+        return h
+    return pasa
 
 
 class Animador:
@@ -709,13 +788,12 @@ class Animador:
             self.m = self.guardados[cual]
         else:
             if self.gigas < 30:  # en la tarjeta gratuita solo cabe una
-                self.m = None
-                self.guardados.clear()
-                soltar()
+                self.despejar()
             di(e='paso', t='Cargando al animador' + (' (1 de 2)' if cual == 'alto' else ' (2 de 2)'))
             self.m = tronco_video(elegir(self.receta[cual]), self.disp, self.tipo)
             if prisa := (self.receta.get('prisa') or {}).get(cual):
                 ajustar(self.m, elegir(prisa), CAPAS_VIDEO, self.disp, self.tipo)
+            ahorrar(self.m)
             self.guardados[cual] = self.m
         self.cargado = cual
         return self.m
@@ -723,10 +801,15 @@ class Animador:
     def con_todo(self, cual):
         """Vuelve a cargar esa mitad para que calcule con la precisión completa."""
         import torch
-        self.tipo, self.m, self.cargado = torch.float32, None, ''
+        self.tipo = torch.float32
+        self.despejar()
+        self.mitad(cual)
+
+    def despejar(self):
+        """Saca al animador de la tarjeta."""
+        self.m, self.cargado = None, ''
         self.guardados.clear()
         soltar()
-        self.mitad(cual)
 
     def con_vae(self, fn):
         """Pasa de imagen a cuentas o al revés. Si a media precisión algo se desborda, repite solo eso con la completa."""
@@ -762,61 +845,75 @@ class Animador:
         return z
 
     def con_red(self, fn):
-        """Si falta memoria, afloja y repite; si aun así no cabe, lo dice."""
+        """Si falta memoria, afloja y repite una vez."""
         import torch
         try:
             return fn()
         except torch.cuda.OutOfMemoryError:
             pass
         soltar()
-        if self.m is not None:
-            ahorrar(self.m, 4096)
         self.vae.enable_tiling()
-        try:
-            return fn()
-        except torch.cuda.OutOfMemoryError:
-            raise Aviso('Este plano no cabe en la tarjeta. Hazlo más corto o baja la calidad.') from None
+        return fn()
+
+    def cada(self, planos, avance, fn):
+        """Hace algo con cada plano. El que no cabe en la tarjeta se queda con su dibujo y no para a los demás."""
+        import torch
+        for x in list(planos):
+            try:
+                fn(x)
+            except torch.cuda.OutOfMemoryError:
+                planos.remove(x)
+                avance.fuera(x)
+                di(e='aviso', t=f"El plano {x['n']} no cabe en la tarjeta y se queda con su dibujo. Hazlo más corto o baja la calidad.")
+            soltar()
 
     def tanda(self, planos, avance):
         import torch
-        conds, latentes = {}, {}
+        planos, conds, latentes = list(planos), {}, {}
+
+        def preparar(x):
+            conds[x['n']] = self.con_red(lambda: self.condicion(x)).cpu()
+
+        def mover(x, cual, desde, hasta):
+            n, (w, h) = x['n'], self.medida
+            ruido = torch.randn((1, 16, (x['f'] - 1) // 4 + 1, h // 8, w // 8), generator=torch.Generator('cpu').manual_seed(x['sv'])) if cual == 'alto' else latentes[n]
+
+            def una():
+                avance.plano(x, cual, desde)
+                return self.pasos(x, ruido.to(self.disp), conds[n].to(self.disp), desde, hasta, avance.paso).cpu()
+            r = self.con_red(una)
+            if not torch.isfinite(r).all() and self.tipo != torch.float32:
+                # A media precisión algún número se salió de la escala: este plano y los que siguen van con la completa.
+                di(e='paso', t='Repitiendo un plano con más precisión')
+                self.con_todo(cual)
+                r = self.con_red(una)
+            latentes[n] = r
+
+        def terminar(x):
+            t0, z = time.time(), latentes[x['n']].to(self.disp)
+            px = self.con_red(lambda: self.con_vae(lambda t: self.vae.decode((z * self.desvio + self.media).to(t), return_dict=False)[0].cpu().float()))
+            if not torch.isfinite(px).all():
+                di(e='aviso', t=f"El plano {x['n']} salió vacío y se queda con su dibujo.")
+                return
+            self.escribir(x, igualar(px[0].clamp(-1, 1) / 2 + 0.5, imagen(self.o.dibujo(x['n']), self.medida)))
+            avance.clip(x, self.o.clip(x['n']), time.time() - t0)
+
         with torch.inference_mode():
-            for x in planos:
-                conds[x['n']] = self.con_red(lambda: self.condicion(x)).cpu()
+            self.cada(planos, avance, preparar)
             for cual, desde, hasta in (('alto', 0, self.corte), ('bajo', self.corte, len(self.s) - 1)):
-                if desde == hasta:
-                    continue
-                self.mitad(cual)
-                for x in planos:
-                    n, (w, h) = x['n'], self.medida
-                    ruido = torch.randn((1, 16, (x['f'] - 1) // 4 + 1, h // 8, w // 8), generator=torch.Generator('cpu').manual_seed(x['sv'])) if cual == 'alto' else latentes[n]
-                    if (x['f'] - 1) // 4 * (h // 16) * (w // 16) > 20_000 and 0 < self.gigas < 20:
-                        ahorrar(self.m)
-                    avance.plano(x, cual)
-                    mover = lambda: self.con_red(lambda: self.pasos(x, ruido.to(self.disp), conds[n].to(self.disp), desde, hasta, avance.paso)).cpu()
-                    latentes[n] = mover()
-                    if not torch.isfinite(latentes[n]).all() and self.tipo != torch.float32:
-                        # A media precisión algún número se salió de la escala: este plano y los que siguen van con la completa.
-                        di(e='paso', t='Repitiendo un plano con más precisión')
-                        avance.hecho -= avance.ahora * (hasta - desde)
-                        self.con_todo(cual)
-                        latentes[n] = mover()
-            for x in planos:
-                t0 = time.time()
-                z = latentes[x['n']].to(self.disp)
-                px = self.con_red(lambda: self.con_vae(lambda t: self.vae.decode((z * self.desvio + self.media).to(t), return_dict=False)[0].float()))
-                if not torch.isfinite(px).all():
-                    di(e='aviso', t=f"El plano {x['n']} salió vacío y se queda con su dibujo.")
-                    continue
-                self.escribir(x, igualar(px[0].clamp(-1, 1) / 2 + 0.5, imagen(self.o.dibujo(x['n']), self.medida)))
-                avance.clip(x, self.o.clip(x['n']), time.time() - t0)
+                if desde < hasta and planos:
+                    self.mitad(cual)
+                    self.cada(planos, avance, lambda x: mover(x, cual, desde, hasta))
+            if self.gigas < 30:
+                self.despejar()  # la tanda siguiente empieza por la otra mitad: mientras, todo el sitio es para pasar a imagen
+            self.cada(planos, avance, terminar)
 
     def escribir(self, x, px):
         """Agranda los fotogramas y los guarda en MP4, con cortes frecuentes para que la app salte a cualquiera."""
         import torch
         px = px.permute(1, 0, 2, 3)
-        trozos = [self.lupa(px[i:i + 4]) for i in range(0, len(px), 4)]
-        todo = (torch.cat(trozos).clamp(0, 1) * 255).round().to(torch.uint8).permute(0, 2, 3, 1).contiguous().cpu().numpy()
+        trozos = [(self.lupa(px[i:i + 4]).clamp(0, 1) * 255).round().to(torch.uint8).permute(0, 2, 3, 1).cpu() for i in range(0, len(px), 4)]
+        todo = torch.cat(trozos).contiguous().numpy()
         guardar(self.o.clip(x['n']), lambda t: a_mp4(t, todo, x['fps']))
 
 
@@ -890,22 +987,28 @@ class Avance:
     """Cuenta los pasos hechos y calcula lo que falta, según lo que tarda de verdad esta tarjeta."""
 
     def __init__(self, planos, pasos):
-        self.peso = {x['n']: x['f'] for x in planos}
-        self.total = sum(self.peso.values()) * pasos or 1
-        self.hecho, self.ahora, self.t = 0, 0, time.time()
+        self.peso, self.pasos = {x['n']: x['f'] for x in planos}, pasos
+        self.dados, self.n, self.t = dict.fromkeys(self.peso, 0), None, time.time()
 
-    def plano(self, x, cual):
-        self.ahora = self.peso[x['n']]
+    def k(self):
+        return min(1.0, sum(self.dados[n] * f for n, f in self.peso.items()) / (sum(self.peso.values()) * self.pasos or 1))
+
+    def plano(self, x, cual, desde):
+        """Empieza un plano, o lo repite: se cuenta desde el paso en que está."""
+        self.n, self.dados[x['n']] = x['n'], desde
         self.nombre = f"Animando el plano {x['n']}" + (': el movimiento' if cual == 'alto' else ': los detalles')
-        di(e='avance', t=self.nombre, k=self.hecho / self.total)
+        di(e='avance', t=self.nombre, k=self.k())
 
     def paso(self):
-        self.hecho += self.ahora
-        k = self.hecho / self.total
+        self.dados[self.n] += 1
+        k = self.k()
         di(e='avance', t=self.nombre, k=k, quedan=(time.time() - self.t) * (1 - k) / k)
 
+    def fuera(self, x):
+        self.peso.pop(x['n'], None)
+
     def clip(self, x, archivo, seg):
-        di(e='pieza', tipo='clip', archivo=str(archivo), t=f"Clip del plano {x['n']}", k=self.hecho / self.total, seg=seg)
+        di(e='pieza', tipo='clip', archivo=str(archivo), t=f"Clip del plano {x['n']}", k=self.k(), seg=seg)
 
 
 def etapa_clips(o, parte=(0, 1), tanda=6):
@@ -1077,10 +1180,16 @@ def fabricar(carpeta, panel=None):
     peso_d, peso_c = total_d * 0.35, total_c * 6.0
     base = (total_d - len(o.fichas_pendientes()) - len(o.dibujos_pendientes())) * 0.35
 
+    ultimo, cerrojo = [time.time()], threading.Lock()
+
     def avisa(suma, parte, cuanto):
         def f(d):
             k = d.get('k')
             jefe.panel(**{**d, 'k': None if k is None else (suma + cuanto(k)) / max(1e-6, peso_d + peso_c), 'parte': parte})
+            if d.get('tipo') == 'clip' and time.time() - ultimo[0] > AL_DIA:  # si la sesión se corta, en su Drive queda un ZIP casi al día
+                with cerrojo:
+                    empaquetar(o, zip_)
+                    ultimo[0] = time.time()
         return f
     adelanto = None
     try:
@@ -1088,7 +1197,7 @@ def fabricar(carpeta, panel=None):
             pend = len(o.fichas_pendientes()) + len(o.dibujos_pendientes())
             jefe.panel(e='paso', t='Bajando el modelo que dibuja (unos 9 GB)', k=base / max(1e-6, peso_d + peso_c))
             jefe.etapa('bajar', 'dibujo')
-            if o.clips_pendientes():
+            if o.clips_pendientes() and sitio_libre() > PESO_VIDEO:
                 adelanto = threading.Thread(target=lambda: jefe.lanzar('bajar', motor), daemon=True)
                 adelanto.start()
             jefe.etapa('etapa', 'dibujos', al_aviso=avisa(base, 0, lambda k: k * pend * 0.35))
@@ -1097,6 +1206,8 @@ def fabricar(carpeta, panel=None):
             jefe.panel(e='paso', t='Bajando el modelo que anima (unos 26 GB). Tarda unos minutos')
             if adelanto:
                 adelanto.join()
+            elif sitio_libre() < PESO_VIDEO:
+                tirar_dibujante()
             jefe.etapa('bajar', motor)
             jefe.etapa('etapa', 'textos', al_aviso=avisa(peso_d, 0, lambda k: 0))
             hechos, fallos, k_de = (total_c - len(o.clips_pendientes())) * 6.0, [], [0.0] * n
@@ -1261,10 +1372,12 @@ def cuaderno(pedido='', drive=True):
         panel = Panel(p['titulo'])
         try:
             zip_, m = fabricar(carpeta, panel)
-        except KeyboardInterrupt:
-            zip_ = next(iter(carpeta.glob('*.zip')), None)
-            panel(e='fin', t='Lo detuviste. Lo que ya estaba hecho está guardado: al ejecutar otra vez, sigue por ahí.')
-            if zip_:
+        except (KeyboardInterrupt, Exception) as e:
+            hay, quien = any((carpeta / 'piezas').glob('*-*.*')), 'Lo detuviste.' if isinstance(e, KeyboardInterrupt) else 'Se paró antes de acabar.'
+            panel(e='fin', t=f"{quien} {'Lo que ya estaba hecho está guardado: al ejecutar otra vez, sigue por ahí.' if hay else ''}")
+            if not isinstance(e, KeyboardInterrupt):
+                aviso(str(e) if isinstance(e, Aviso) else f'Algo se rompió. Vuelve a ejecutar.\n{type(e).__name__}: {str(e)[:400]}')
+            if hay and (zip_ := next(iter(carpeta.glob('[!.]*.zip')), None)):
                 entregar(sitio, zip_)
             return
         n = len(m['faltan'])

@@ -104,6 +104,43 @@ def animador_igual_que_el_original():
 
 
 @prueba
+def el_animador_pide_menos_memoria():
+    """Hecho a trozos, un bloque del ancho del de verdad pide menos de la mitad que el de la biblioteca."""
+    import torch, weakref
+    from diffusers import WanTransformer3DModel
+    from torch.utils._python_dispatch import TorchDispatchMode
+
+    class Mide(TorchDispatchMode):
+        def __init__(s, m):
+            super().__init__()
+            s.vistos, s.vivos, s.pico = {p.untyped_storage()._cdata: 0 for p in m.parameters()}, 0, 0
+
+        def __torch_dispatch__(s, f, t, a=(), k=None):
+            r = f(*a, **(k or {}))
+            for x in r if isinstance(r, (tuple, list)) else [r]:
+                if isinstance(x, torch.Tensor) and (st := x.untyped_storage())._cdata not in s.vistos:
+                    c, n = st._cdata, st.nbytes()
+                    s.vistos[c] = n; s.vivos += n; s.pico = max(s.pico, s.vivos)
+
+                    def fuera(c=c, n=n):
+                        s.vivos -= n; s.vistos.pop(c, None)
+                    weakref.finalize(st, fuera)
+            return r
+    m = WanTransformer3DModel(num_attention_heads=12, attention_head_dim=128, in_channels=36, out_channels=16, text_dim=64, freq_dim=64, ffn_dim=4096, num_layers=1).to(torch.bfloat16).eval()
+    x = {'hidden_states': torch.randn(1, 36, 7, 24, 32).bfloat16(), 'timestep': torch.tensor([937.5]), 'encoder_hidden_states': torch.randn(1, 64, 64).bfloat16(), 'return_dict': False}
+    salidas, picos = [], []
+    with torch.inference_mode():
+        for i in range(2):
+            if i:
+                taller.ahorrar(m, 128)
+            with (q := Mide(m)):
+                salidas.append(m(**x)[0])
+            picos.append(q.pico)
+    parecidos(salidas[1].float(), salidas[0].float(), 1e-3)
+    assert picos[1] < picos[0] * .56, f'pide {picos[1] / picos[0]:.2f} de lo de antes'
+
+
+@prueba
 def ajuste_de_4_pasos():
     """El ajuste puesto al lado de las capas da lo mismo que metido dentro de los pesos."""
     import torch
@@ -509,6 +546,93 @@ def avisos_claros():
         os.environ['TALLER_CATALOGO'] = antes; taller.time.sleep = dormir
     r = subprocess.run([sys.executable, str(AQUI.parent / 'taller.py'), 'etapa', 'dibujos', '--carpeta', str(c)], capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != 'TALLER_SIN_TARJETA'})
     assert r.returncode == 3 and 'No hay tarjeta gráfica' in r.stdout, r.stdout + r.stderr
+
+
+@prueba
+def un_plano_que_no_cabe():
+    """Si un plano no cabe en la tarjeta, se queda con su dibujo, se avisa y los demás salen."""
+    import contextlib, io, numpy as np, torch
+    from PIL import Image
+    p = pedido(fichas=[]); p['planos'] = [{**p['planos'][0], 'n': n, 'id': f'x{n}', 's': n, 'f': 9} for n in (1, 2, 3)]
+    c = carpeta('no-cabe', p); o = taller.Obra(c)
+    for x in o.p['planos']:
+        Image.fromarray(np.random.default_rng(x['n']).integers(0, 255, (64, 96, 3), dtype=np.uint8)).save(o.dibujo(x['n']), 'WEBP')
+    taller.etapa_textos(o)
+    de_verdad, veces = taller.Animador.pasos, []
+
+    def pasos(a, x, *k):
+        if x['n'] == 2:
+            veces.append(1)
+            raise torch.cuda.OutOfMemoryError('sin sitio')
+        return de_verdad(a, x, *k)
+    taller.Animador.pasos, dicho = pasos, io.StringIO()
+    try:
+        with contextlib.redirect_stdout(dicho):
+            taller.etapa_clips(o)
+    finally:
+        taller.Animador.pasos = de_verdad
+    dicho = [json.loads(l[2:]) for l in dicho.getvalue().splitlines() if l.startswith('@@')]
+    assert [o.clip(n).exists() for n in (1, 2, 3)] == [True, False, True] and len(veces) == 2, veces
+    assert [d['t'] for d in dicho if d['e'] == 'aviso'] == ['El plano 2 no cabe en la tarjeta y se queda con su dibujo. Hazlo más corto o baja la calidad.']
+    ks = [d['k'] for d in dicho if 'k' in d]
+    assert ks[-1] == 1 and all(0 <= k <= 1 for k in ks), ks
+
+
+@prueba
+def lo_hecho_llega_siempre():
+    """Si el trabajo se rompe a medias, el cuaderno lo dice claro y entrega el ZIP con lo que haya."""
+    from PIL import Image
+    raiz, entregas, avisos, dichos = RAIZ / 'cortes', [], [], []
+    shutil.rmtree(raiz, ignore_errors=True)
+    antes = {k: getattr(taller, k) for k in ('donde', 'tarjetas', 'instalar', 'fabricar', 'entregar', 'aviso', 'Panel')}
+
+    def rompe(falla, hace):
+        def f(carpeta, panel):
+            o = taller.Obra(carpeta)
+            if hace:
+                Image.new('RGB', (128, 64), 'navy').save(o.dibujo(1), 'WEBP')
+            try:
+                raise falla
+            finally:
+                taller.empaquetar(o, Path(carpeta) / 'marea.zip')
+        return f
+    taller.donde, taller.tarjetas, taller.instalar = lambda drive: ('otro', raiz), lambda: 1, lambda: None
+    taller.entregar, taller.aviso, taller.Panel = lambda sitio, z: entregas.append(z), avisos.append, lambda titulo: lambda **d: dichos.append(d['t'])
+    paso = os.environ.pop('TALLER_PASO', None)
+    try:
+        for falla, hace, dice in ((taller.Aviso('No encuentro uno de los modelos.'), False, 'No encuentro'), (OSError('Transport endpoint is not connected'), True, 'Algo se rompió. Vuelve a ejecutar.\nOSError: Transport'), (KeyboardInterrupt(), True, None)):
+            entregas.clear(); avisos.clear()
+            taller.fabricar = rompe(falla, hace)
+            taller.cuaderno(taller.escribir_pedido(pedido()))
+            assert len(entregas) == hace and (not avisos if dice is None else dice in avisos[0]), (entregas, avisos)
+            assert ('ya estaba hecho está guardado' in dichos[-1]) == hace and dichos[-1].startswith('Lo detuviste.' if dice is None else 'Se paró antes de acabar.'), dichos
+            if hace:
+                with zipfile.ZipFile(entregas[0]) as z:
+                    assert 'dibujos/01.webp' in z.namelist()
+    finally:
+        os.environ.pop('TALLER_PASO', None)
+        if paso:
+            os.environ['TALLER_PASO'] = paso
+        for k, v in antes.items():
+            setattr(taller, k, v)
+
+
+@prueba
+def disco_justo():
+    """Con poco sitio se borran solo los modelos que dibujan."""
+    from huggingface_hub import constants
+    d, antes, extra = RAIZ / 'disco', constants.HF_HUB_CACHE, os.environ.pop('TALLER_CATALOGO')
+    shutil.rmtree(d, ignore_errors=True)
+    dibujan, animan = ['black-forest-labs--FLUX.2-klein-4B', 'unsloth--FLUX.2-klein-4B-GGUF', 'unsloth--Qwen3-4B-GGUF', 'Sawata97--flux2_4b_koni_animestyle'], ['Wan-AI--Wan2.2-I2V-A14B-Diffusers', 'NullpoLab--AnimeGen-I2V-GGUF']
+    for x in dibujan + animan:
+        (d / f'models--{x}').mkdir(parents=True)
+    constants.HF_HUB_CACHE = str(d)
+    try:
+        taller.tirar_dibujante()
+    finally:
+        constants.HF_HUB_CACHE = antes; os.environ['TALLER_CATALOGO'] = extra
+    assert sorted(a.name for a in d.iterdir()) == sorted(f'models--{x}' for x in animan)
+    assert taller.sitio_libre() > 0
 
 
 if __name__ == '__main__':
