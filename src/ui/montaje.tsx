@@ -75,6 +75,11 @@ function PanelPelicula({ p }: { p: Proyecto }) {
 type Trabajo = 'mp4' | 'gif' | 'fotos' | 'uno' | 'todo';
 /** Lo último que se sacó. Se conserva al cambiar de pestaña. */
 let ultimo: { firma: string; m: Pelicula; url: string } | null = null;
+/** Lleva a la vista lo que acaba de salir. Si la pestaña no está abierta, lo dice con un aviso. */
+function ensenar(texto: string): void {
+  if (document.getElementById('ficha-sacar')?.getAttribute('aria-selected') !== 'true') { avisar(texto, 'bien'); return; }
+  requestAnimationFrame(() => requestAnimationFrame(() => { const e = [...document.querySelectorAll('.montaje .hecho')].at(-1); e?.scrollIntoView({ block: 'nearest' }); e?.querySelector('button')?.scrollIntoView({ block: 'nearest' }); }));
+}
 /** El trabajo de salida vive fuera del panel: sigue aunque cambies de pestaña o de estación. */
 const saliendo = signal<{ que: Trabajo; texto: string; k: number } | null>(null), queja = signal(''); let freno: AbortController | null = null;
 const avisaSalida = (e: BeforeUnloadEvent): void => e.preventDefault();
@@ -85,10 +90,10 @@ async function entrega(b: Blob, a: string): Promise<void> { queja.value = ''; co
 async function sacar(que: Trabajo, p: Proyecto, t: Tramo, f: number, corto: number, son: boolean): Promise<void> {
   if (saliendo.value) return; const k = (freno = new AbortController()), av = (texto: string, z: number) => { if (!k.signal.aborted) saliendo.value = { que, texto, k: z }; }, n = nombreArchivo(p.titulo || 'pelea'); queja.value = ''; if (que !== 'mp4') listo.value = null; av('Preparando', 0);
   try {
-    if (que === 'mp4') { const m = await exportarMP4(p, corto, av, k.signal, son); if (ultimo) URL.revokeObjectURL(ultimo.url); ultimo = { firma: `${p.id}|${p.actualizado}`, m, url: URL.createObjectURL(m.blob) }; avisar('Tu video está listo. Lo tienes en Montaje, pestaña Sacar.', 'bien'); return; }
+    if (que === 'mp4') { const m = await exportarMP4(p, corto, av, k.signal, son); if (ultimo) URL.revokeObjectURL(ultimo.url); ultimo = { firma: `${p.id}|${p.actualizado}`, m, url: URL.createObjectURL(m.blob) }; ensenar('Tu video está listo. Lo tienes en Montaje, pestaña Sacar.'); return; }
     const num = String(t.i + 1).padStart(2, '0'), [b, a] = que === 'gif' ? [await exportarGIF(p, t.plano, av, k.signal), `${n}-plano-${num}.gif`] : que === 'fotos' ? [await exportarFotogramas(p, t.plano, av, k.signal), `${n}-plano-${num}-fotogramas.zip`] : que === 'uno' ? [await fotograma(p, t, f - t.desde), `${n}-${String(f + 1).padStart(4, '0')}.png`] : [await exportarTodo(p, av, k.signal), `${n}.zip`];
     // El navegador solo deja guardar justo después de un toque: si el archivo tardó en hacerse, se queda aquí con su botón.
-    if (navigator.userActivation && !navigator.userActivation.isActive) { listo.value = { b, a }; avisar(`${a} está listo. Pulsa Guardar en Montaje, pestaña Sacar.`, 'bien'); } else await entrega(b, a);
+    if (navigator.userActivation && !navigator.userActivation.isActive) { listo.value = { b, a }; ensenar(`${a} está listo. Pulsa Guardar en Montaje, pestaña Sacar.`); } else await entrega(b, a);
   } catch (e) { if (!esCancelado(e)) queja.value = fallo(e, 'archivo').texto; } finally { saliendo.value = null; }
 }
 function PanelSacar({ p, t, f }: { p: Proyecto; t: Tramo; f: number }) {
@@ -99,8 +104,8 @@ function PanelSacar({ p, t, f }: { p: Proyecto; t: Tramo; f: number }) {
     {va ? <div class="obra"><div class="fila"><span class="giro" aria-hidden="true" /><p aria-live="off">{va.texto}</p><Boton chico onClick={() => freno?.abort()}>Cancelar</Boton></div><Progreso k={va.k} titulo="Avance de la exportación" />{va.que === 'mp4' ? <small>Deja esta pestaña abierta y a la vista hasta que termine.</small> : null}</div> : <Boton tono="principal" icono="pelicula" disabled={!puede} onClick={() => void saca('mp4')}>{`Crear el video de ${segundos(dura)}`}</Boton>}
     {bocetos && !va ? <p class="gris">{bocetos === p.planos.length ? 'Todos los planos están en boceto. Puedes sacarlo así o dibujarlos antes.' : `${plural(bocetos, 'plano sigue', 'planos siguen')} en boceto.`} <button type="button" class="enlace" onClick={() => irA(4)}>Ir a los dibujos</button></p> : null}
     {error ? <p class="falta" role="alert">{error}</p> : null}
-    {hecho ? <div class="hecho"><video src={hecho.url} controls playsInline aria-label="Tu video terminado" /><p>{`${hecho.m.ancho} × ${hecho.m.alto}, ${segundos(hecho.m.dur)}, ${megas(hecho.m.blob.size)}${hecho.m.sonido ? '' : ', sin sonido'}`}{hecho.firma === `${p.id}|${p.actualizado}` ? '' : '. Es de antes de tus últimos cambios.'}</p>{hecho.m.faltan.length ? <p class="falta">{`No pude abrir el archivo ${hecho.m.faltan.length === 1 ? 'del plano' : 'de los planos'} ${hecho.m.faltan.join(', ')}. Vuelve a subirlo si lo quieres en el video.`}</p> : null}<Boton tono="principal" icono="bajar" onClick={() => void descargar(hecho.m.blob, `${n}.mp4`).then((r) => { if (r.bien) avisar(r.texto, 'bien'); else falla(r.texto); })}>Guardar el MP4</Boton></div> : null}
-    {listo.value && !va ? <div class="hecho"><p>{`${listo.value.a}, ${megas(listo.value.b.size)}`}</p><Boton tono="principal" icono="bajar" onClick={() => { const q = listo.value; if (q) void entrega(q.b, q.a); }}>Guardar</Boton></div> : null}
+    {hecho ? <div class="hecho"><video src={hecho.url} style={{ aspectRatio: `${hecho.m.ancho} / ${hecho.m.alto}` }} controls playsInline aria-label="Tu video terminado" /><p role="status">{`${hecho.m.ancho} × ${hecho.m.alto}, ${segundos(hecho.m.dur)}, ${megas(hecho.m.blob.size)}${hecho.m.sonido ? '' : ', sin sonido'}`}{hecho.firma === `${p.id}|${p.actualizado}` ? '' : '. Es de antes de tus últimos cambios.'}</p>{hecho.m.faltan.length ? <p class="falta">{`No pude abrir el archivo ${hecho.m.faltan.length === 1 ? 'del plano' : 'de los planos'} ${hecho.m.faltan.join(', ')}. Vuelve a subirlo si lo quieres en el video.`}</p> : null}<Boton tono="principal" icono="bajar" onClick={() => void descargar(hecho.m.blob, `${n}.mp4`).then((r) => { if (r.bien) avisar(r.texto, 'bien'); else falla(r.texto); })}>Guardar el MP4</Boton></div> : null}
+    {listo.value && !va ? <div class="hecho"><p role="status">{`${listo.value.a}, ${megas(listo.value.b.size)}`}</p><Boton tono="principal" icono="bajar" onClick={() => { const q = listo.value; if (q) void entrega(q.b, q.a); }}>Guardar</Boton></div> : null}
     <h3>Otras salidas</h3><div class="salidas">{([['uno', 'imagen', 'Este fotograma', 'PNG a 1080'], ['gif', 'repetir', 'Este plano en GIF', 'Para mandarlo por mensaje'], ['fotos', 'pelicula', 'Los fotogramas de este plano', 'ZIP para retocarlos en otro programa'], ['todo', 'bajar', 'Toda la pelea', 'ZIP con guion, órdenes, dibujos y videos']] as const).map(([k, ic, a, b]) => <button key={k} type="button" disabled={!!va} onClick={() => void saca(k)}><Icono n={ic} /><span><b>{a}</b><small>{b}</small></span></button>)}</div></>;
 }
 

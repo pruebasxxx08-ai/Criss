@@ -4,7 +4,7 @@ Todo lo que hace falta para seguir este proyecto en otra sesión. Se actualiza a
 
 ## Mensaje para pegar en la sesión nueva
 
-> Sigue con el **Generador de peleas anime**. El trabajo está en el repositorio `criss`, rama `claude/stoic-keller-v8eaqm`. Baja esa rama, lee `CONTINUAR.md` entero y sigue por «Lo que falta», en orden, sin preguntarme lo que ya está decidido ahí. Háblame en español sencillo. Cuando la app esté publicada, dame el link.
+> Sigue con el **Generador de peleas anime**. El trabajo está en el repositorio `criss`, rama `claude/stoic-keller-v8eaqm`. Baja esa rama, lee `CONTINUAR.md` entero y sigue por «Lo que falta», sin preguntarme lo que ya está decidido ahí. Háblame en español sencillo.
 
 Las dos sesiones no deben trabajar a la vez en la misma rama: antes de abrir la nueva, para la anterior.
 
@@ -24,7 +24,7 @@ Lo que pidió el dueño: que sea una fábrica paso por paso, con su propia IA pa
 
 ## Decisiones que ya están tomadas
 
-- **Los luchadores que dibuja la app son originales.** Los nombres escritos solo los lee el juez, para saber nivel y forma de pelear. A las órdenes de reparto, guion, imagen y video pasan el arquetipo, el nivel y los ejes, nunca el nombre. Si el usuario describe un personaje suyo, ese sí pasa. Está comprobado con pruebas (`tests/e2e/casos/1-guion.mjs`). Lo mismo vale para ejemplos, pruebas y capturas: nada de personajes conocidos ni copias con pequeños cambios.
+- **Los luchadores que dibuja la app son originales.** Los nombres escritos solo los lee el juez, para saber nivel y forma de pelear. A las órdenes de reparto, guion, imagen y video pasan el arquetipo, el nivel y los ejes, nunca el nombre. Si el usuario describe un personaje suyo, ese sí pasa. Si el juez deja escapar un nombre, `src/ia/nombres.ts` lo quita antes de cada orden. Está comprobado con pruebas (`tests/e2e/casos/1-guion.mjs` y `tests/unidad/textos.test.ts`). Lo mismo vale para ejemplos, pruebas y capturas: nada de personajes conocidos ni copias con pequeños cambios.
 - **La IA de la app se llama el Dibujante.** No es un modelo entrenado desde cero, que no era viable: es Claude con instrucciones de anime que escribe cada dibujo, repite a los personajes igual y revisa resultados. Kling es quien dibuja y anima.
 - **Nada gasta créditos sin un clic.** Un clic es un envío. Si no se sabe si Kling lo aceptó, la tarea queda «sin confirmar» y no se repite sola.
 - **La app sirve sin Kling**: planos en boceto, copiar órdenes, subir archivos hechos fuera.
@@ -33,25 +33,24 @@ Lo que pidió el dueño: que sea una fábrica paso por paso, con su propia IA pa
 
 ## Cómo está
 
+La app está terminada y subida a claude.ai en privado, con el título «Generador de peleas anime». El dueño la encuentra en su lista de artefactos. El enlace no se escribe aquí porque este repositorio es público.
+
 | Parte | Estado |
 |---|---|
-| Estaciones 1 a 3 | Hechas. 13 de 13 pruebas bien |
-| Personajes, imágenes y videos con Kling simulado | Hechas. 17 de 19 pruebas bien |
-| Montaje, sonido y exportación | Hechos y usados a mano. Faltan pruebas automáticas |
-| Guardado, varias peleas, abrir sin cuenta | Hecho. Faltan pruebas |
-| Kling de verdad | **Sin probar**: hace falta que el dueño lo conecte |
-| Publicación | Sin hacer |
+| Las siete estaciones, guardado y exportación | Hechas |
+| Pruebas de las piezas internas (`npm test`) | 68 de 68 bien |
+| Pruebas en navegador (`npm run test:e2e`) | 61 de 61 bien, con Claude y Kling simulados |
+| Sonido y golpes en un MP4 exportado | A 1 milésima de segundo de su fotograma |
+| En una copia del visor de claude.ai | Abre sin errores, guarda, recarga y saca MP4 a 720p y 1080p |
+| Claude de verdad dentro de la página | **Sin probar**: pide permiso la primera vez que se arma una pelea |
+| Kling de verdad | **Sin probar**: el dueño todavía no lo ha conectado |
 
-## Lo que falta, en orden
+## Lo que falta
 
-1. Arreglar las dos pruebas de Kling que fallan: el texto de una tarea sin confirmar se queda sin ancho junto a sus dos botones (`.dos-botones` en `estaciones.css`), y el selector de las dos fichas.
-2. Escribir y pasar `tests/e2e/casos/3-montaje.mjs` (reproducir, fotograma a fotograma, marcas, dibujar encima, deshacer), `4-guardar.mjs` (varias peleas, borrar, cuenta lenta o caída, sin almacén, pelea larga comprimida, importar por número) y `5-sacar.mjs` (MP4 con imágenes y clip reales, GIF, ZIP, cambiar de pestaña).
-3. Medir en un MP4 exportado que los golpes suenan en su fotograma.
-4. Pruebas unitarias con vitest: `json`, `validar`, `plantillas`, `almacen`, `kling` (sobre todo `duration`), `linea`, `importar`.
-5. Mirar lo que nadie ha mirado: formato vertical dentro de las estaciones, tema oscuro, 360, 400 y 720 px.
-6. README en español.
-7. Publicar `dist/` en privado, declarar permisos, abrirla y dar el link.
-8. Con Kling conectado: comprobar nombres de herramientas y casillas con la cuenta real y hacer una ficha, un dibujo y un video.
+1. Con Kling conectado: abrir la app, comprobar que lee sus modelos y créditos, y hacer una ficha, un dibujo y un video. Mirar que los nombres de argumentos y casillas de la cuenta real coinciden con lo que espera `src/motores/kling.ts`, y que Kling acepta el boceto que aloja Picsart.
+2. Mirar con el dueño la primera pelea escrita por Claude y ajustar las instrucciones de `src/ia/` a su gusto.
+
+Para subir una versión nueva: `npm run build`, publicar `dist/` sobre el mismo artefacto (no crear otro) y quitar los archivos de `assets/` que ya no se usan. Los permisos se conservan.
 
 ## Arrancar y probar
 
@@ -59,7 +58,7 @@ Lo que pidió el dueño: que sea una fábrica paso por paso, con su propia IA pa
 npm ci
 npm run dev -- --port 5199        # app en http://127.0.0.1:5199/
 npm run build                     # tsc y vite, deja dist/
-npm run test:e2e                  # todas, unos 60 s; antes hace falta build
+npm run test:e2e                  # todas, menos de 3 minutos; antes hace falta build
 npm run test:e2e -- kling:        # solo las que contienen ese texto; con -v da detalles
 npm test                          # vitest
 ```
@@ -82,7 +81,7 @@ Las pruebas de punta a punta abren Chromium con un claude.ai simulado (`tests/e2
 ```json
 {"sample":{"images":true,"webSearch":true},"db":{},"assets":{},"downloads":true,"ui":{"claims":"all"},
  "mcp":{"servers":[
-  {"server":"Kling AI","tools":["who_am_i","query_membership_and_credits","text_to_image","image_to_image","text_to_video","image_to_video","omni_ref_video","query_tasks"]},
+  {"server":"Kling AI","tools":["who_am_i","query_membership_and_credits","text_to_image","image_to_image","text_to_video","image_to_video","query_tasks"]},
   {"server":"kling-ai","tools":["(las mismas)"]},{"server":"Kling","tools":["(las mismas)"]},
   {"server":"Cardboard","tools":["list_projects","create_project","download_media","grab_frame","job_status"]},
   {"server":"Picsart Media Studio","tools":["picsart_upload_urls"]}]}}
