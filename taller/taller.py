@@ -1141,16 +1141,24 @@ class Capataz:
         self.vivos.remove(pr)
         return cod, fallo[0], '\n'.join(cola[-12:])
 
-    def etapa(self, *args, intentos=3, **k):
-        for i in range(intentos):
+    def etapa(self, *args, **k):
+        """Repite lo que se corta. Al bajar modelos espera más: si el sitio está saturado, se le pasa en unos minutos."""
+        baja = args[0] == 'bajar'
+        esperas = (5, 40, 120, 240) if baja else (4, 4)
+        for i in range(len(esperas) + 1):
             cod, fallo, cola = self.lanzar(*args, **k)
             if not cod:
+                if baja and i > 1:
+                    self.panel(e='aviso', t='Ya responde. Sigo.')
                 return
-            if fallo and i == intentos - 1 or fallo and 'No hay tarjeta' in fallo:
+            ultima = i == len(esperas)
+            if fallo and (ultima or 'No hay tarjeta' in fallo):
                 raise Aviso(fallo)
-            if i == intentos - 1:
+            if ultima:
                 raise Aviso(f'Algo se rompió en la etapa «{args[1] if len(args) > 1 else args[0]}». Vuelve a ejecutar: sigue por donde iba.\n{cola[-900:]}')
-            time.sleep(4)
+            if baja and i:
+                self.panel(e='aviso', t='El sitio de donde se bajan los modelos no responde. Espero un poco y lo intento otra vez. No cierres esto.')
+            time.sleep(esperas[i])
 
     def parar(self):
         for pr in list(self.vivos):

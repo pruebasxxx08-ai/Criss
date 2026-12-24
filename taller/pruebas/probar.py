@@ -618,6 +618,30 @@ def lo_hecho_llega_siempre():
 
 
 @prueba
+def el_sitio_de_los_modelos_tarda():
+    """Si el sitio de los modelos está saturado, espera cada vez más, lo dice y sigue. Las demás etapas repiten enseguida."""
+    c = carpeta('tarda', pedido()); dichos, dormidas, van = [], [], []
+    jefe = taller.Capataz(c, lambda **d: dichos.append(d['t']))
+    dormir, taller.time.sleep = taller.time.sleep, dormidas.append
+    try:
+        jefe.lanzar = lambda *a, **k: (van.append(1), (0 if len(van) == 4 else 1, None, 'HTTP 429'))[1]
+        jefe.etapa('bajar', 'dibujo')
+        assert dormidas == [5, 40, 120] and 'no responde' in dichos[0] and dichos[-1] == 'Ya responde. Sigo.', (dormidas, dichos)
+        dichos.clear(); dormidas.clear()
+        jefe.lanzar = lambda *a, **k: (1, None, 'se rompió esto')
+        for args, veces in ((('etapa', 'clips'), 2), (('bajar', 'anime'), 4)):
+            dormidas.clear()
+            try:
+                jefe.etapa(*args)
+            except taller.Aviso as e:
+                assert 'Vuelve a ejecutar' in str(e) and 'se rompió esto' in str(e) and len(dormidas) == veces, (e, dormidas)
+            else:
+                raise AssertionError('no avisó')
+    finally:
+        taller.time.sleep = dormir; jefe.registro.close()
+
+
+@prueba
 def disco_justo():
     """Con poco sitio se borran solo los modelos que dibujan."""
     from huggingface_hub import constants
