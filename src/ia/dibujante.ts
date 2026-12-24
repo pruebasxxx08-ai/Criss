@@ -33,6 +33,8 @@ export function enPantalla(x: Plano): ('A' | 'B')[] {
   const s = SOLO[x.accion]; if (!s) return ['A', 'B'];
   return [s === 'quien' ? x.quien : x.quien === 'A' ? 'B' : 'A'];
 }
+/** El boceto dibuja a quien sale normalmente en esa acción. Si el texto enseña a uno solo, el boceto de los dos llevaría la contraria. */
+export const cuadraBoceto = (x: Plano): boolean => enPantalla(x).length === enPantalla({ ...x, imagenEn: '' }).length;
 const SIN = 'Clean picture: no text, no captions, no logo, no panels, no border.';
 /** Cuánto del personaje entra en el cuadro. Decide qué se describe de él y qué parte de su ficha se copia:
  *  con la ficha entera delante, un plano de ojos acaba con el cuerpo dibujado encima. */
@@ -83,6 +85,23 @@ const QUIETAS: ReadonlySet<Accion> = new Set<Accion>(['paisaje', 'presentacion',
 /** Orden para el dibujo de un plano. `refs` dice qué imágenes acompañan a la orden y en qué orden. */
 export type Ref = 'A' | 'B' | 'cara A' | 'cara B' | 'anterior' | 'boceto';
 const PAPEL: Record<Ref, string> = { A: 'the character sheet of fighter A', B: 'the character sheet of fighter B', 'cara A': 'the face of fighter A', 'cara B': 'the face of fighter B', anterior: 'the previous shot: keep its light and place', boceto: 'a rough pose sketch: copy only its composition, camera angle and poses, never its drawing style or flat colors' };
+/** Detalles tan pequeños que en un plano con los dos solo gastan palabras. */
+const MENUDO = /\b(scars?|buckle|earrings?|freckles|rings?|lips|nails)\b/i;
+/** Un golpe entre dos. Si la orden empieza por el estilo y los presenta como «fighter A» y «fighter B», el modelo los pone de frente
+ *  juntando los puños, pida lo que pida. La acción va primero, cada uno por su aspecto, y el estilo al final. */
+function ordenDeDos(p: Proyecto, x: Plano, refs: Ref[], marco: string, que: string): string {
+  const ls = p.luchadores!, e = p.escenario!, n = porAspecto(ls), quieta = QUIETAS.has(x.accion), memoria = x.tono === 'recuerdo', [marca, ...trazo] = memoria ? [RECUERDO] : ESTILO[p.ajustes.estilo].en.split(/(?<=\.) /);
+  const foto = (r: Ref): number => refs.indexOf(r) + 1, el = (l: 'A' | 'B'): string => `the ${n[l].breve}`, arman = (['A', 'B'] as const).filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna');
+  return [
+    `${marca} ${marco}${mayus(punto(nombrar(ls, que)))}`,
+    quieta ? '' : 'Both bodies are caught in the middle of the movement, twisted and off balance, never standing face to face.',
+    ...(['A', 'B'] as const).map((l) => { const i = foto(l) || foto(`cara ${l}`); return `${mayus(el(l))}${i ? ` is the one in image ${i}` : ''}: ${punto(trozos(ls[l === 'A' ? 0 : 1].aspectoEn).filter((t) => !MENUDO.test(t)).join(', '))}`; }),
+    foto('A') || foto('B') ? 'Copy face, hair, outfit and colors exactly from the character sheets.' : '',
+    `${x.accion === 'aire' ? '' : `${mayus(el('A'))} is on the left, ${el('B')} on the right. `}Exactly two people, each with two arms and two legs. ${!arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each one has exactly one weapon, no loose blades.' : `Only one weapon in the picture, in the hands of ${el(arman[0]!)}. The hands of ${el(arman[0] === 'A' ? 'B' : 'A')} are empty.`}`,
+    memoria ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], ...refs.filter((r) => r === 'anterior' || r === 'boceto').map((r) => `Image ${foto(r)} is ${PAPEL[r]}.`),
+    quieta ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Strong foreshortening, clear silhouettes, motion lines and debris flying toward the viewer.', trazo.join(' '), SIN,
+  ].filter(Boolean).join('\n');
+}
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'cartel') return '';
   if (x.accion === 'impacto') {
@@ -91,13 +110,14 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   }
   const ls = p.luchadores!, e = p.escenario!, s = ESTILO[p.ajustes.estilo], v = vistaDe(x), que = x.imagenEn || x.descripcion, cerca = v !== 'cuerpo';
   const en = enPantalla(x), marco = /^\W*(extreme |low |tight |very )*(macro|close)/i.test(que) ? '' : `${v === 'pieza' ? 'Extreme macro close-up of one detail' : (en.length > 1 && ENC_DOS[x.encuadre]) || ENC[x.encuadre]}. `;
-  // Sin esta línea aparecen cuchillas sueltas, armas repetidas y una espada en la mano de quien pelea a puño.
-  const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each fighter has exactly one weapon, no loose blades.' : `Exactly one weapon, held by fighter ${arman[0]}${en.length > 1 ? `; the hands of fighter ${arman[0] === 'A' ? 'B' : 'A'} are empty` : ''}, no loose blades.`;
+  if (en.length === 2) return ordenDeDos(p, x, refs, marco, que);
+  // Sin esta línea aparecen cuchillas sueltas y armas repetidas.
+  const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : `Exactly one weapon, held by fighter ${arman[0]}, no loose blades.`;
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
     x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
     ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
-    cerca || !en.length ? '' : en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side. Exactly two people, each with two arms and two legs.' : 'Only this one fighter is in the frame, with two arms and two legs.', armas,
+    cerca || !en.length ? '' : 'Only this one fighter is in the frame, with two arms and two legs.', armas,
     cerca ? `Background: soft blur${x.tono === 'recuerdo' ? '.' : `${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.`}` : x.tono === 'recuerdo' ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
     v === 'pieza' ? '' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');
@@ -120,13 +140,24 @@ export function corto(l: Luchador): string {
   return !pelo ? quien : /^bald$/i.test(pelo) ? `bald ${quien}` : `${quien} with ${/\b(head|ponytail|mane|braid|bun|mohawk)$/i.test(pelo) && !/^(a|an|one|two) /i.test(pelo) ? 'a ' : ''}${pelo}`;
 }
 const mayus = (t: string): string => t.replace(/^[a-z]/, (c) => c.toUpperCase());
+/** El nombre de cada uno cuando salen los dos: largo la primera vez y breve después. Si el breve no los distingue, siempre el largo. */
+function porAspecto(ls: [Luchador, Luchador]): Record<'A' | 'B', { largo: string; breve: string }> {
+  let [a, b] = ls.map(corto) as [string, string]; if (a === b) { a += ' on the left'; b += ' on the right'; }
+  const [x, y] = [a, b].map((t) => t.split(' with ')[0]!) as [string, string], iguales = x === y;
+  return { A: { largo: a, breve: iguales ? a : x }, B: { largo: b, breve: iguales ? b : y } };
+}
+/** Cambia «fighter A» y «fighter B» por cómo se ven: ni el dibujante ni el animador saben quién es A. */
+export function nombrar(ls: [Luchador, Luchador], t: string): string {
+  const n = porAspecto(ls), visto = new Set<string>();
+  return t.replace(/\b(?:the )?fighter ([AB])\b/gi, (_, l: string) => { const k = l.toUpperCase() as 'A' | 'B', r = visto.has(k) ? n[k].breve : n[k].largo; visto.add(k); return `the ${r}`; });
+}
 /** Golpes que tocan a alguien. El resto de momentos fuertes (una carga, un rayo, una caída) estalla sin que nadie pegue. */
 const TOCAN = new Set<Plano['accion']>(['choque', 'punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'aire']);
 /** Orden de movimiento para el taller gratis. El animador obedece a frases completas, con quién se mueve y qué hace su cuerpo;
  *  lo que hable de mantener la pose o de «igual en cada fotograma» lo toma al pie de la letra y deja la imagen congelada. */
 export function ordenMovimiento(p: Proyecto, x: Plano): string {
-  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0, ls = p.luchadores!, visto = new Set<string>(), cuando = g < 0.45 ? 'early' : 'past the middle';
-  const que = mayus(punto(x.videoEn || x.imagenEn || x.descripcion)).replace(/\b(the )?fighter ([AB])\b/gi, (_, _the, l: string) => { const k = l.toUpperCase(), c = corto(ls[k === 'A' ? 0 : 1]); if (visto.has(k)) return `the ${c.split(' with ')[0]}`; visto.add(k); return `the ${c}`; });
+  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0, ls = p.luchadores!, cuando = g < 0.45 ? 'early' : 'past the middle';
+  const que = mayus(punto(nombrar(ls, x.videoEn || x.imagenEn || x.descripcion)));
   const ritmo = quieto ? 'Hair, cloth, water and light never stop moving.'
     : g < 0 ? 'Fast, powerful motion from start to end, smear frames, speed lines.'
     : `${x.accion === 'esquiva' ? 'Quick wind-up, then the blow cuts the air and misses' : TOCAN.has(x.accion) ? `Quick wind-up, then the hit lands ${cuando} with a white flash, a hard recoil and flying debris` : `It builds up fast and bursts ${cuando} with a flash of light and flying debris`}. Smear frames, speed lines.`;

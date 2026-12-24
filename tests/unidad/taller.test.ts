@@ -10,7 +10,7 @@ import { poderLocal, repartoLocal, guionLocal, hacerPlano } from '../../src/ia/p
 import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
 import { esDeMuestra, urlMuestra } from '../../src/nucleo/muestra';
 import { type Pulso, golpeEn } from '../../src/montaje/compas';
-import { corto, enPantalla, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
+import { corto, cuadraBoceto, enPantalla, nombrar, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
@@ -58,9 +58,10 @@ describe('el pedido al taller gratis', () => {
     expect(n).toBeGreaterThan(1);
   });
   it('un impacto se dibuja con tinta y sin fichas, y los colores del plano llegan al dibujante', () => { const p = pelea(60), q = armarPedido(p, TODO), de = (id: string) => q.orden.planos.find((x) => x.id === id)!; for (const x of p.planos) { if (x.accion === 'cartel') { expect(de(x.id)).toBeUndefined(); continue; } const o = de(x.id); if (x.accion === 'impacto') { expect(o.ref).toEqual([]); expect(o.f).toBeUndefined(); expect(o.img).toMatch(/impact frame/); } if (x.tono === 'dorado') expect(o.img).toContain('golden sun'); if (x.accion === 'detalle') expect(o.img).toContain('No face'); } expect(p.planos.filter((x) => x.accion === 'impacto').length).toBeGreaterThan(1); });
-  it('en un golpe salen los dos, aunque el texto llame rival a uno', () => {
+  it('un golpe se cuenta con los dos o con uno solo, y entonces nadie más se nombra', () => {
     const p = pelea(60), fuera = new Set(['paisaje', 'presentacion', 'mirada', 'detalle', 'carga', 'carrera', 'vuelo', 'caida', 'dialogo', 'cartel', 'energia', 'tecnica', 'impacto']);
-    for (const accion of ACCIONES) for (let i = 0; i < 3; i++) { const x = hacerPlano(p, accion, 'B', 0, {}, i); expect(x.imagenEn, accion).not.toMatch(/\brival\b/); if (!fuera.has(accion)) expect(enPantalla(x), accion).toEqual(['A', 'B']); if (accion === 'vuelo' || accion === 'caida') expect(enPantalla(x), accion).toEqual(['A']); }
+    for (const accion of ACCIONES) { const tomas = new Set<string>(); for (let i = 0; i < 3; i++) { const x = hacerPlano(p, accion, 'B', 0, {}, i), en = enPantalla(x); expect(x.imagenEn, accion).not.toMatch(/\b(rival|opponent|enemy)\b/); if (!fuera.has(accion)) { tomas.add(en.join('')); if (en.length === 1) { expect(x.videoEn, accion).not.toMatch(new RegExp(`fighter ${en[0] === 'A' ? 'B' : 'A'}\\b`)); expect(vistaDe(x), accion).toBe('cuerpo'); expect(ordenImagen(p, x, [en[0]!])).toContain('Only this one fighter is in the frame'); expect(cuadraBoceto(x)).toBe(false); } else expect(cuadraBoceto(x), accion).toBe(true); } if (accion === 'vuelo' || accion === 'caida') expect(en, accion).toEqual(['A']); }
+      if (accion === 'punetazo' || accion === 'patada' || accion === 'rafaga' || accion === 'tajo') expect([...tomas].sort(), accion).toEqual(['A', 'AB', 'B']); if (accion === 'gancho' || accion === 'esquiva') expect([...tomas].sort(), accion).toEqual(['A', 'B']); if (accion === 'choque' || accion === 'guardia' || accion === 'explosion') expect([...tomas], accion).toEqual(['AB']); }
     const de = (accion: Plano['accion'], imagenEn: string) => enPantalla({ ...validarPlano({ accion, quien: 'A' }), imagenEn });
     expect(de('punetazo', 'fighter A hits the jaw of the rival')).toEqual(['A', 'B']); expect(de('mirada', 'the eyes of fighter A locked on the rival')).toEqual(['A']); expect(de('energia', 'fighter A lifts one hand')).toEqual(['A']); expect(de('dialogo', 'fighter A speaks to the rival')).toEqual(['A']);
   });
@@ -68,7 +69,7 @@ describe('el pedido al taller gratis', () => {
     const p = guionEjemplo(), q = armarPedido(p, TODO), vistos = { ojos: 0, cara: 0, pieza: 0 };
     p.planos.forEach((x, i) => {
       const o = q.orden.planos.find((y) => y.n === i + 1), v = vistaDe(x); if (!o || x.accion === 'impacto') return;
-      if (v === 'cuerpo') { expect(o.cara).toBeUndefined(); if (o.ref.length) expect(o.img).toContain('character sheet of fighter'); else expect(o.img).not.toMatch(/Fighter [AB]:|two arms|small figures/); expect(o.img.includes('Place:')).toBe(x.tono !== 'recuerdo'); return; }
+      if (v === 'cuerpo') { expect(o.cara).toBeUndefined(); if (o.ref.length === 2) { expect(o.img).toMatch(/The woman is the one in image 1: [^]*The man is the one in image 2: /); expect(o.img).not.toMatch(/fighter [AB]\b/i); expect(o.img.indexOf('The woman is')).toBeGreaterThan(60); } else if (o.ref.length) expect(o.img).toContain('character sheet of fighter'); else expect(o.img).not.toMatch(/Fighter [AB]:|two arms|small figures/); expect(o.img.includes('Place:')).toBe(x.tono !== 'recuerdo'); return; }
       vistos[v]++; expect(o.img.match(/close-up/gi), o.img).toHaveLength(1); expect(o.img).not.toMatch(v === 'cara' ? /character sheet|Place:|cranes/i : /character sheet|quarry|Place:/i);
       if (v === 'pieza') { expect(o.ref).toEqual([]); expect(o.cara).toBeUndefined(); expect(o.img).not.toMatch(/trousers|buckle|hair/); return; }
       expect(o.ref).toHaveLength(1); expect(o.cara).toBe(true); expect(o.img).toContain(`the face of fighter ${o.ref[0]}`); expect(o.img).not.toMatch(/boots|coat|trousers|glaive|buckle/); expect(o.img).toMatch(o.ref[0] === 'A' ? /teal hair/ : /red beard/);
@@ -77,7 +78,15 @@ describe('el pedido al taller gratis', () => {
     const de = (id: string) => q.orden.planos.find((x) => x.id === id)!; expect(de('ej24').ref).toEqual([]); expect(de('ej44').ref).toEqual([]); expect(de('ej03').ref).toEqual(['A', 'B']); expect(de('ej27').ref).toEqual(['B']);
     expect(de('ej44').vid).toMatch(/Very slow push-in.*never stop moving/); expect(de('ej28').vid).toContain('misses'); expect(de('ej28').vid).not.toContain('white flash'); expect(de('ej12').vid).toContain('the hit lands'); expect(de('ej26').vid).not.toContain('hit');
     const hueco = q.orden.planos.find((x) => x.id === 'ej29')!; expect(hueco.img).toContain('Fighter B: brown skin'); expect(hueco.img).not.toContain('Fighter A');
-    const dos = validarPlano({ accion: 'punetazo', encuadre: 'primer', imagen: 'the fist of fighter A meets the guard of fighter B' }); expect(vistaDe(dos)).toBe('cuerpo'); expect(ordenImagen(p, dos, ['A', 'B'])).toMatch(/Tight close shot of the two fighters[^]*character sheet of fighter A[^]*character sheet of fighter B/);
+    const dos = validarPlano({ accion: 'punetazo', encuadre: 'primer', imagen: 'the fist of fighter A meets the guard of fighter B' }); expect(vistaDe(dos)).toBe('cuerpo'); expect(ordenImagen(p, dos, ['A', 'B'])).toMatch(/Tight close shot of the two fighters, cropped at the chest\. The fist of the woman with short[^]* teal hair meets the guard of the man with a shaved head\.[^]*never standing face to face[^]*The woman is the one in image 1[^]*The man is the one in image 2/);
+  });
+  it('con los dos en el cuadro cada uno se nombra por lo que lo distingue', () => {
+    const p = guionEjemplo(), [a, b] = p.luchadores!, x = validarPlano({ accion: 'patada', imagen: 'fighter A kicks fighter B, fighter A lands' }), con = (u: string, v: string) => { a.aspectoEn = u; b.aspectoEn = v; return nombrar([a, b], x.imagenEn); };
+    expect(con('adult woman, short teal hair, long coat', 'huge man, bald, red beard')).toBe('the woman with short teal hair kicks the bald man, the woman lands');
+    expect(con('adult woman, short teal hair, long coat', 'adult woman, long red hair, red dress')).toBe('the woman with short teal hair kicks the woman with long red hair, the woman with short teal hair lands');
+    expect(con('adult man, short black hair, coat', 'adult man, short black hair, armor')).toBe('the man with short black hair on the left kicks the man with short black hair on the right, the man with short black hair on the left lands');
+    a.aspecto.arma = b.aspecto.arma = 'ninguna'; expect(ordenImagen(p, x, ['A', 'B'])).toContain('Bare hands, no weapons.'); a.aspecto.arma = 'katana'; expect(ordenImagen(p, x, ['A', 'B'])).toMatch(/Only one weapon in the picture, in the hands of the man with short black hair on the left\. The hands of the man with short black hair on the right are empty\./);
+    expect(ordenImagen(p, x, ['A', 'B', 'anterior'])).toContain('Image 3 is the previous shot'); expect(ordenImagen(p, x)).not.toMatch(/image \d/i);
   });
   it('cada orden de movimiento dice quién se mueve, y nada que congele la imagen', () => {
     for (const p of [guionEjemplo(), pelea(60), pelea(90)]) for (const o of armarPedido(p, TODO).orden.planos) {

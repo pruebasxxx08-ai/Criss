@@ -2,7 +2,7 @@
 // Reglas: cada envío sale de un botón, nunca se repite solo y siempre queda anotado antes de gastar.
 import { effect, signal } from '@preact/signals';
 import { type Luchador, type Plano, type Proyecto, type Recurso, type TareaGen, FPS } from '../nucleo/tipos';
-import { type Ref, enPantalla, ordenFicha, ordenImagen, ordenVideo } from '../ia/dibujante';
+import { type Ref, cuadraBoceto, enPantalla, ordenFicha, ordenImagen, ordenVideo } from '../ia/dibujante';
 import { errorPropio, fallo } from '../nucleo/plataforma';
 import { avisar, editarEn, editarLuchador, editarPlano, guardarYa, hacerMia, plano, proyecto } from '../nucleo/estado';
 import { guardarAjustes, guardarArchivo, leerAjustes, leerArchivo, leerPelea } from '../nucleo/almacen';
@@ -127,7 +127,7 @@ export async function pedirFicha(l: 'A' | 'B'): Promise<void> {
 async function referencias(p: Proyecto, x: Plano): Promise<{ urls: string[]; papeles: Ref[] }> {
   const urls: string[] = [], papeles: Ref[] = [];
   for (const l of enPantalla(x)) { const f = p.luchadores![l === 'A' ? 0 : 1].ficha; if (f) try { urls.push(await enlace(f)); papeles.push(l); } catch { /* queda la descripción escrita */ } }
-  if (gustos.value.guia && hayAlojador()) try { urls.push(await alojar(await fotoBoceto(p, x))); papeles.push('boceto'); } catch { /* el boceto es una ayuda, no un requisito */ }
+  if (gustos.value.guia && hayAlojador() && cuadraBoceto(x)) try { urls.push(await alojar(await fotoBoceto(p, x))); papeles.push('boceto'); } catch { /* el boceto es una ayuda, no un requisito */ }
   return { urls, papeles };
 }
 export async function pedirImagen(id: string, parado?: () => boolean): Promise<void> {
