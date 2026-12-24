@@ -93,11 +93,24 @@ export function ordenVideo(p: Proyecto, x: Plano, seg: number, op: { sonido: boo
   const son = op.sonido ? `Sound: ${x.sonidos.filter((q) => q !== 'silencio').map((q) => SON[q]).join(', ') || 'wind and cloth'}. No music, no voices, no narration.` : 'No sound.';
   return [`${s.video}. Start exactly from the first frame and keep the same characters, outfits, colors and line style.`, punto(x.videoEn || x.imagenEn || x.descripcion), `Camera: ${camara(x)}.`, ritmo, op.final ? 'End exactly on the last frame.' : 'One single shot, no cuts.', 'Snappy key poses, smear frames on fast moves, strong follow-through, speed lines. It must look drawn by hand, not like 3D.', son, 'No burned-in subtitles, no text, clean frame.'].join(' ');
 }
-/** Orden de movimiento para el taller gratis: corta y sin sonido. Lo que espera cada animador al principio o al final lo pone el propio taller. */
+/** Cómo nombra el animador a un luchador. No sabe quién es «A»: hay que decirle a quién se ve. */
+export function corto(l: Luchador): string {
+  const quien = /\b(woman|girl|lady)\b/i.test(l.aspectoEn) ? 'woman' : /\b(man|boy|guy)\b/i.test(l.aspectoEn) ? 'man' : 'fighter';
+  const pelo = trozos(l.aspectoEn).find((t) => /\b(hair|bald|shaved|ponytail|mane|braids?|bun|mohawk)\b/i.test(t) && !/\bbeard\b/i.test(t))?.replace(/ (with|on|tied|falling|over) .*$/i, '');
+  return !pelo ? quien : /^bald$/i.test(pelo) ? `bald ${quien}` : `${quien} with ${/\b(head|ponytail|mane|braid|bun|mohawk)$/i.test(pelo) && !/^(a|an|one|two) /i.test(pelo) ? 'a ' : ''}${pelo}`;
+}
+const mayus = (t: string): string => t.replace(/^[a-z]/, (c) => c.toUpperCase());
+/** Golpes que tocan a alguien. El resto de momentos fuertes (una carga, un rayo, una caída) estalla sin que nadie pegue. */
+const TOCAN = new Set<Plano['accion']>(['choque', 'punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'aire']);
+/** Orden de movimiento para el taller gratis. El animador obedece a frases completas, con quién se mueve y qué hace su cuerpo;
+ *  lo que hable de mantener la pose o de «igual en cada fotograma» lo toma al pie de la letra y deja la imagen congelada. */
 export function ordenMovimiento(p: Proyecto, x: Plano): string {
-  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0;
-  const ritmo = quieto ? 'Calm, subtle motion: hair, cloth, water and light keep moving while the pose holds.' : g < 0 ? 'One continuous fast action, snappy key poses, smear frames, speed lines.' : `Quick wind-up, then ${x.accion === 'esquiva' ? 'the blow cuts the air and misses' : `the hit lands ${g < 0.45 ? 'early' : 'past the middle'} with a white flash and a hard recoil with flying debris`}. Snappy key poses, smear frames, speed lines.`;
-  return [`${ESTILO[p.ajustes.estilo].video}. ${punto(x.videoEn || x.imagenEn || x.descripcion)}`, `Camera: ${camara(x)}.`, ritmo, `Same ${enPantalla(x).length ? 'characters, outfits and' : 'place and'} colors in every frame. One single shot.`].join(' ');
+  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0, ls = p.luchadores!, visto = new Set<string>(), cuando = g < 0.45 ? 'early' : 'past the middle';
+  const que = mayus(punto(x.videoEn || x.imagenEn || x.descripcion)).replace(/\b(the )?fighter ([AB])\b/gi, (_, _the, l: string) => { const k = l.toUpperCase(), c = corto(ls[k === 'A' ? 0 : 1]); if (visto.has(k)) return `the ${c.split(' with ')[0]}`; visto.add(k); return `the ${c}`; });
+  const ritmo = quieto ? 'Hair, cloth, water and light never stop moving.'
+    : g < 0 ? 'Fast, powerful motion from start to end, smear frames, speed lines.'
+    : `${x.accion === 'esquiva' ? 'Quick wind-up, then the blow cuts the air and misses' : TOCAN.has(x.accion) ? `Quick wind-up, then the hit lands ${cuando} with a white flash, a hard recoil and flying debris` : `It builds up fast and bursts ${cuando} with a flash of light and flying debris`}. Smear frames, speed lines.`;
+  return `${mayus(que)} ${mayus(camara(x))}. ${ritmo}`;
 }
 
 export interface Revision { nota: number; texto: string; arreglo: string }

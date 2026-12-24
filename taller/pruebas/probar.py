@@ -116,9 +116,13 @@ def ajuste_de_4_pasos():
         ruta, prisa = taller.elegir(cat('animegen', cual)), taller.elegir(cat('animegen', 'prisa', cual))
         a, pesos = load_file(prisa), {k: dequantize_gguf_tensor(v).clone().float() for k, v in taller.tensores_gguf(ruta).items()}
         antes = {k: v.clone() for k, v in pesos.items()}
-        for k in [k for k in a if k.endswith('lora_down.weight')]:
-            capa = k.removeprefix('diffusion_model.').removesuffix('.lora_down.weight')
-            pesos[f'{capa}.weight'] += a[k.replace('down', 'up')] @ a[k] * (a[k.replace('lora_down.weight', 'alpha')].item() / a[k].shape[0])
+        for k in [k for k in a if '_img.' not in k and 'img_emb' not in k]:
+            capa, _, clase = k.removeprefix('diffusion_model.').partition('.lora_down') if 'lora_down' in k else k.removeprefix('diffusion_model.').rpartition('.')
+            if 'lora_down' in k:
+                al = k.replace('lora_down.weight', 'alpha')
+                pesos[f'{capa}.weight'] += a[k.replace('down', 'up')] @ a[k] * (a[al].item() / a[k].shape[0] if al in a else 1)
+            elif clase in ('diff', 'diff_b', 'diff_m'):
+                pesos[capa + {'diff': '.weight', 'diff_b': '.bias', 'diff_m': '.modulation'}[clase]] += a[k].reshape(pesos[capa + {'diff': '.weight', 'diff_b': '.bias', 'diff_m': '.modulation'}[clase]].shape)
         salidas = []
         for p in (pesos, antes):
             m = WanTransformer3DModel(num_attention_heads=2, attention_head_dim=32, in_channels=36, out_channels=16, text_dim=64, freq_dim=64, ffn_dim=128, num_layers=2).eval()
@@ -163,11 +167,11 @@ def ajuste_de_estilo():
 @prueba
 def receta_de_repuesto():
     """Si un animador ya no está en internet, se usa el siguiente, y todas las etapas el mismo."""
-    malo = json.loads(Path(os.environ['TALLER_CATALOGO']).read_text()); malo['animegen']['bajo'] = [[str(E / 'anime'), 'no-existe']]
+    malo = json.loads(Path(os.environ['TALLER_CATALOGO']).read_text()); malo['mezcla']['alto'] = malo['wan']['bajo'] = malo['animegen']['prisa']['alto'] = [[str(E / 'anime'), 'no-existe']]
     (RAIZ / 'repuesto.json').write_text(json.dumps(malo))
     antes, paso = os.environ['TALLER_CATALOGO'], RAIZ / 'repuesto'
     shutil.rmtree(paso, ignore_errors=True); paso.mkdir()
-    assert taller.receta('anime')['pasos'] == 4
+    assert taller.receta('anime')['nombre'] == 'enano mezclado'
     os.environ['TALLER_CATALOGO'] = str(RAIZ / 'repuesto.json')
     try:
         assert taller.receta('anime', paso)['pasos'] == 8
@@ -240,7 +244,8 @@ def igual_que_la_tuberia_oficial():
         n = len(a.s) - 1
         a.mitad('bajo'); z = a.pasos(x, z, cond, a.corte, n, lambda: None)
         texto = torch.load(o.paso / f'texto-{taller.huella(taller.orden_de(x, a.receta))}.pt', weights_only=True)
-        troncos = [taller.ajustar(taller.tronco_video(taller.elegir(cat('animegen', q)), 'cpu', torch.float32), taller.elegir(cat('animegen', 'prisa', q)), taller.CAPAS_VIDEO, 'cpu', torch.float32) for q in ('alto', 'bajo')]
+        troncos = [taller.tronco_video(taller.elegir(cat('mezcla', q)), 'cpu', torch.float32) for q in ('alto', 'bajo')]
+        taller.ajustar(troncos[1], taller.elegir(cat('mezcla', 'prisa', 'bajo')), taller.CAPAS_VIDEO, 'cpu', torch.float32)
         tubo = WanImageToVideoPipeline(tokenizer=None, text_encoder=None, vae=a.vae, scheduler=FlowMatchEulerDiscreteScheduler(shift=5.0), transformer=troncos[0], transformer_2=troncos[1], boundary_ratio=.9)
         tubo.scheduler.set_timesteps = lambda n, device=None, _f=tubo.scheduler.set_timesteps: _f(sigmas=[1 - i / n for i in range(n)], device=device)
         tubo.set_progress_bar_config(disable=True)

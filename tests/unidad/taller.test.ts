@@ -10,7 +10,7 @@ import { poderLocal, repartoLocal, guionLocal } from '../../src/ia/plantillas';
 import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
 import { esDeMuestra, urlMuestra } from '../../src/nucleo/muestra';
 import { type Pulso, golpeEn } from '../../src/montaje/compas';
-import { ordenImagen, vistaDe } from '../../src/ia/dibujante';
+import { corto, ordenImagen, vistaDe } from '../../src/ia/dibujante';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
@@ -59,9 +59,18 @@ describe('el pedido al taller gratis', () => {
     });
     expect(Math.min(...Object.values(vistos))).toBeGreaterThan(2);
     const de = (id: string) => q.orden.planos.find((x) => x.id === id)!; expect(de('ej24').ref).toEqual([]); expect(de('ej44').ref).toEqual([]); expect(de('ej03').ref).toEqual(['A', 'B']); expect(de('ej27').ref).toEqual(['B']);
-    expect(de('ej44').vid).toMatch(/very slow push-in.*Calm, subtle motion.*Same place/); expect(de('ej28').vid).toContain('misses'); expect(de('ej28').vid).not.toContain('white flash'); expect(de('ej12').vid).toContain('the hit lands');
+    expect(de('ej44').vid).toMatch(/Very slow push-in.*never stop moving/); expect(de('ej28').vid).toContain('misses'); expect(de('ej28').vid).not.toContain('white flash'); expect(de('ej12').vid).toContain('the hit lands'); expect(de('ej26').vid).not.toContain('hit');
     const hueco = q.orden.planos.find((x) => x.id === 'ej29')!; expect(hueco.img).toContain('Fighter B: brown skin'); expect(hueco.img).not.toContain('Fighter A');
     const dos = validarPlano({ accion: 'punetazo', encuadre: 'primer', imagen: 'the fist of fighter A meets the guard of fighter B' }); expect(vistaDe(dos)).toBe('cuerpo'); expect(ordenImagen(p, dos, ['A', 'B'])).toMatch(/Tight close shot of the two fighters[^]*character sheet of fighter A[^]*character sheet of fighter B/);
+  });
+  it('cada orden de movimiento dice quién se mueve, y nada que congele la imagen', () => {
+    for (const p of [guionEjemplo(), pelea(60), pelea(90)]) for (const o of armarPedido(p, TODO).orden.planos) {
+      if (!o.vid) continue; const x = p.planos.find((y) => y.id === o.id)!, ls = p.luchadores!;
+      expect(o.vid).toMatch(/^[A-Z]/); expect(o.vid).not.toMatch(/fighter [AB]\b|\b(still|frozen|freeze|motionless|holds? (the|a) pose|same (characters|place)|in every frame|animated on twos)\b/i); expect(o.vid.split(/\s+/).length, o.vid).toBeLessThan(110);
+      if (/fighter A/.test(x.videoEn)) expect(o.vid.toLowerCase()).toContain(corto(ls[0]).toLowerCase()); if (/fighter B/.test(x.videoEn)) expect(o.vid.toLowerCase()).toContain(corto(ls[1]).toLowerCase());
+    }
+    const con = (aspectoEn: string) => corto({ ...guionEjemplo().luchadores![0], aspectoEn });
+    expect(con('young woman, short asymmetrical teal hair with one long thin braid, amber eyes')).toBe('woman with short asymmetrical teal hair'); expect(con('huge man, bald, red beard')).toBe('bald man'); expect(con('tall man, shaved head with a scar')).toBe('man with a shaved head'); expect(con('a creature made of smoke')).toBe('fighter');
   });
   it('un dibujo tuyo viaja dentro del pedido', () => { const p = pelea(30); p.planos[1]!.imagen = { id: 'r1', tipo: 'imagen', origen: 'archivo', blob: 'n:mio', creado: 1 }; p.luchadores![0].ficha = { id: 'r2', tipo: 'imagen', origen: 'archivo', blob: 'n:ficha', creado: 1 }; const q = armarPedido(p, TODO); expect(q.adjuntos).toEqual([{ nombre: 'dibujos/02', blob: 'n:mio' }, { nombre: 'dibujos/ficha-A', blob: 'n:ficha' }]); expect(q.orden.planos[1]!.trae).toBe(true); expect(q.orden.planos[0]!.trae).toBeUndefined(); expect(q.fichas).toBe(1); });
   it('la versión que se repite sobrevive al guardado', () => { const p = pelea(30); Object.assign(p.planos[0]!, { rehacer: 'video', semillaVideo: 3, semilla: 2 }); Object.assign(p.luchadores![1], { rehacer: 'imagen', semilla: 1 }); const q = validarProyecto(JSON.parse(JSON.stringify(p))); expect(q).toEqual(p); });

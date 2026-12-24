@@ -29,13 +29,21 @@ CATALOGO = {
         'base': 'Wan-AI/Wan2.2-I2V-A14B-Diffusers',
         'texto': [('city96/umt5-xxl-encoder-gguf', r'(?i)Q8_0\.gguf$'), ('city96/umt5-xxl-encoder-gguf', r'(?i)Q[4-6]_K(_M|_S)?\.gguf$')],
     },
-    # Animadores. Todos parten del mismo modelo base y caben en una tarjeta de 16 GB, de mitad en mitad.
-    # `prisa` es el ajuste que les deja trabajar en 4 pasos; `antes` y `despues` van alrededor de la orden de movimiento.
+    # Animadores. Todos parten del mismo modelo base y caben en una tarjeta de 16 GB, de mitad en mitad: «alto» decide el
+    # movimiento y «bajo» dibuja las líneas. `prisa` es el ajuste que deja trabajar en 4 pasos a la mitad que no lo trae dentro;
+    # `antes` y `despues` van alrededor de la orden de movimiento.
+    'mezcla': {  # la buena: probada con el mismo dibujo y la misma orden, es la que se mueve desde el primer fotograma
+        'nombre': 'Wan 2.2 con el trazo de AnimeGen', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ',
+        'alto': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)high_noise.*_1030-{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
+        'bajo': [('NullpoLab/AnimeGen-I2V-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q5_K_M')],
+        'prisa': {'bajo': [('lightx2v/Wan2.2-Distill-Loras', r'i2v[^/]*low_noise_lora[^/]*4step_1022\.safetensors$')]},
+    },
     'animegen': {
         'nombre': 'AnimeGen I2V', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ',
         'alto': [('NullpoLab/AnimeGen-I2V-GGUF', rf'(?i)high[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q5_K_M')],
         'bajo': [('NullpoLab/AnimeGen-I2V-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q5_K_M')],
-        'prisa': {'alto': [('lightx2v/Wan2.2-Lightning', r'I2V-A14B-4steps[^/]*/high_noise_model\.safetensors$')], 'bajo': [('lightx2v/Wan2.2-Lightning', r'I2V-A14B-4steps[^/]*/low_noise_model\.safetensors$')]},
+        # Con este ajuste la figura se mueve, aunque tarda un segundo en arrancar; con el anterior (Wan2.2-Lightning) la imagen se quedaba quieta.
+        'prisa': {m: [('lightx2v/Wan2.2-Distill-Loras', rf'i2v[^/]*{n}_noise_lora[^/]*4step_1022\.safetensors$')] for m, n in (('alto', 'high'), ('bajo', 'low'))},
     },
     'anisora': {
         'nombre': 'AniSora V3.2', 'pasos': 8, 'desplazo': 5.0, 'despues': ' aesthetic score: 5.5. motion score: {fuerza}. There is no text in the video.',
@@ -50,7 +58,8 @@ CATALOGO = {
     'lupa': 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth',
 }
 # Qué recetas prueba cada opción de la app, por orden: se usa la primera cuyos archivos sigan en su sitio.
-MOTORES = {'anime': ('animegen', 'anisora', 'wan'), 'rapido': ('wan', 'animegen')}
+MOTORES = {'anime': ('mezcla', 'wan', 'animegen', 'anisora'), 'rapido': ('wan', 'mezcla')}
+ANIMADO = 2  # sube cuando cambia la forma de animar: así no se reaprovechan clips hechos con la anterior
 FRONTERA = 0.9  # por encima de este ruido trabaja la mitad «alto»; por debajo, la mitad «bajo»
 MEDIDAS = {
     '16:9': {'dibujo': (1280, 720), 'borrador': (640, 368), 'normal': (848, 480), 'alta': (1024, 576)},
@@ -158,7 +167,7 @@ class Obra:
         self.ya_dibujo = {x['n']: ya[f"dibujo-{x['usa']}"] for x in self.p['planos'] if f"dibujo-{x['usa']}" in ya}
         self.h_ficha = {f['l']: f['usa'] if f['l'] in self.ya_ficha else huella('ficha', f['en'], f['s'], self.apaisada, self._traido(f"ficha-{f['l']}") if f['trae'] else '') for f in self.p['fichas']}
         self.h_dibujo = {x['n']: x['usa'] if x['n'] in self.ya_dibujo else huella('dibujo', x['img'], x['s'], self.formato['dibujo'], [self.h_ficha.get(l, '') + ('c' if x['cara'] else '') for l in x['ref']], self._traido(f"{x['n']:02d}") if x['trae'] else '') for x in self.p['planos']}
-        self.h_clip = {x['n']: huella('clip', self.h_dibujo[x['n']], x['vid'], x['f'], x['fps'], x['sv'], self.p['motor'], self.formato[self.p['calidad']]) for x in self.p['planos'] if x['f']}
+        self.h_clip = {x['n']: huella('clip', ANIMADO, self.h_dibujo[x['n']], x['vid'], x['f'], x['fps'], x['sv'], self.p['motor'], self.formato[self.p['calidad']]) for x in self.p['planos'] if x['f']}
 
     def _traido(self, nombre):
         a = self.traido(nombre)
@@ -355,42 +364,75 @@ def tronco_video(ruta, disp, calculo):
     return volcar(m, convert_wan_transformer_to_diffusers(crudo), disp, calculo, fp32=m._keep_in_fp32_modules or ())
 
 
-CAPAS_VIDEO = [(r'\.self_attn\.([qkv])$', r'.attn1.to_\1'), (r'\.self_attn\.o$', '.attn1.to_out.0'), (r'\.cross_attn\.([qkv])$', r'.attn2.to_\1'), (r'\.cross_attn\.o$', '.attn2.to_out.0'), (r'\.ffn\.0$', '.ffn.net.0.proj'), (r'\.ffn\.2$', '.ffn.net.2')]
+CAPAS_VIDEO = [(r'\.self_attn\.([qkv])$', r'.attn1.to_\1'), (r'\.self_attn\.o$', '.attn1.to_out.0'), (r'\.cross_attn\.([qkv])$', r'.attn2.to_\1'), (r'\.cross_attn\.o$', '.attn2.to_out.0'), (r'\.ffn\.0$', '.ffn.net.0.proj'), (r'\.ffn\.2$', '.ffn.net.2'),
+               (r'\.self_attn\.norm_', '.attn1.norm_'), (r'\.cross_attn\.norm_', '.attn2.norm_'), (r'\.norm3$', '.norm2'), (r'^text_embedding\.0$', 'condition_embedder.text_embedder.linear_1'), (r'^text_embedding\.2$', 'condition_embedder.text_embedder.linear_2'),
+               (r'^time_embedding\.0$', 'condition_embedder.time_embedder.linear_1'), (r'^time_embedding\.2$', 'condition_embedder.time_embedder.linear_2'), (r'^time_projection\.1$', 'condition_embedder.time_proj'), (r'^head\.head$', 'proj_out'), (r'^head$', '')]
 CAPAS_DIBUJO = [(r'^single_blocks\.(\d+)\.linear1$', r'single_transformer_blocks.\1.attn.to_qkv_mlp_proj'), (r'^single_blocks\.(\d+)\.linear2$', r'single_transformer_blocks.\1.attn.to_out'), (r'^double_blocks\.', 'transformer_blocks.'),
                 (r'^(.+)\.img_attn\.qkv$', r'\1.attn.to_q|\1.attn.to_k|\1.attn.to_v'), (r'^(.+)\.txt_attn\.qkv$', r'\1.attn.add_q_proj|\1.attn.add_k_proj|\1.attn.add_v_proj'), (r'\.img_attn\.proj$', '.attn.to_out.0'), (r'\.txt_attn\.proj$', '.attn.to_add_out'),
                 (r'\.img_mlp\.0$', '.ff.linear_in'), (r'\.img_mlp\.2$', '.ff.linear_out'), (r'\.txt_mlp\.0$', '.ff_context.linear_in'), (r'\.txt_mlp\.2$', '.ff_context.linear_out')]
 
 
 def ajustar(modelo, ruta, cambios, disp, calculo, peso=1.0):
-    """Suma un ajuste (LoRA) al lado de cada capa: los pesos comprimidos no se tocan. `cambios` traduce los nombres; una barra
-    reparte una capa original entre varias de la biblioteca."""
+    """Mete un ajuste (LoRA) dentro de cada capa. Los pesos comprimidos no se tocan: el cambio se suma al abrirlos, antes de
+    redondear; sumado después, en 16 bits se perdía una parte. `cambios` traduce los nombres; una barra reparte una capa original
+    entre varias de la biblioteca. Además de las parejas de matrices, entiende los cambios directos (diff, diff_b y diff_m)."""
+    import torch
+    from torch import nn
+    from diffusers.quantizers.gguf.utils import GGUFParameter, dequantize_gguf_tensor
     from safetensors import safe_open
-    from torch.nn import functional as F
     puestas = 0
+
+    def cambiar(mod, hoja, cambio):
+        p = getattr(mod, hoja)
+        p, clase = (dequantize_gguf_tensor(p), torch.float32) if isinstance(p, GGUFParameter) else (p, p.dtype)
+        mod._parameters[hoja] = nn.Parameter((p.float() + cambio.to(p.device).float().reshape(p.shape)).to(clase), requires_grad=False)
+
     with safe_open(str(ruta), 'pt') as f:
         claves = set(f.keys())
         for k in sorted(claves):
-            m = re.fullmatch(r'(.+)\.(lora_down|lora_A)\.weight', k)
-            if not m:
+            m = re.fullmatch(r'(.+)\.(lora_down\.weight|lora_A\.weight|diff|diff_b|diff_m)', k)
+            if not m or re.search(r'\bimg_emb\.|cross_attn\.\w+_img\.', k):  # lo segundo son piezas de una versión anterior, que este modelo no tiene
                 continue
-            raiz = m[1]
+            raiz, clase = m[1], m[2]
             donde = re.sub(r'^(diffusion_model|transformer)\.', '', raiz)
             for de, a in cambios:
                 donde = re.sub(de, a, donde)
-            abajo, arriba = f.get_tensor(k), f.get_tensor(f"{raiz}.{'lora_up' if m[2] == 'lora_down' else 'lora_B'}.weight")
-            fuerza = peso * (float(f.get_tensor(f'{raiz}.alpha')) / abajo.shape[0] if f'{raiz}.alpha' in claves else 1.0)
-            abajo, destinos = abajo.to(disp, calculo), donde.split('|')
-            for d, trozo in zip(destinos, arriba.chunk(len(destinos))):
-                try:
-                    capa = modelo.get_submodule(d)
-                except AttributeError:
-                    raise Aviso(f'El ajuste no encaja con el modelo: no conozco {d}.') from None
-                trozo = (trozo.float() * fuerza).to(disp, calculo)
-                capa.register_forward_hook(lambda m, entra, sale, a=abajo, b=trozo: sale + F.linear(F.linear(entra[0].to(a.dtype), a), b).to(sale.dtype))
+            t, destinos = f.get_tensor(k), donde.split('|')
+            try:
+                capas = [modelo.get_submodule(d) for d in destinos]
+                if clase.startswith('diff'):
+                    cambiar(capas[0], {'diff': 'weight', 'diff_b': 'bias', 'diff_m': 'scale_shift_table'}[clase], t * peso)
+                    puestas += 1
+                    continue
+            except AttributeError:
+                raise Aviso(f'El ajuste no encaja con el modelo: no conozco {donde}.') from None
+            arriba = f.get_tensor(f"{raiz}.{'lora_up' if clase.startswith('lora_down') else 'lora_B'}.weight")
+            fuerza = peso * (float(f.get_tensor(f'{raiz}.alpha')) / t.shape[0] if f'{raiz}.alpha' in claves else 1.0)
+            ligero = torch.float16 if t.dtype == torch.float32 and calculo != torch.float32 else t.dtype  # a mitad de memoria en la tarjeta
+            t, arriba = t.to(disp, ligero), arriba.to(disp, ligero)
+            for capa, trozo in zip(capas, arriba.chunk(len(capas))):
+                if isinstance(capa.weight, GGUFParameter):
+                    capa.ajustes = [*getattr(capa, 'ajustes', []), (t, trozo, fuerza)]
+                    capa.forward = con_ajustes(capa, calculo)
+                else:
+                    cambiar(capa, 'weight', trozo.float() @ t.float() * fuerza)
                 puestas += 1
     if not puestas:
         raise Aviso('El ajuste llegó vacío.')
     return modelo
+
+
+def con_ajustes(capa, calculo):
+    """La cuenta de una capa comprimida con sus ajustes sumados al peso."""
+    from torch.nn import functional as F
+    from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+
+    def pasa(x):
+        w = dequantize_gguf_tensor(capa.weight).float()
+        for abajo, arriba, fuerza in capa.ajustes:
+            w.addmm_(arriba.float(), abajo.float(), alpha=fuerza)
+        return F.linear(x.to(calculo), w.to(calculo), None if capa.bias is None else capa.bias.to(calculo))
+    return pasa
 
 
 def tronco_dibujo(ruta, base, disp, calculo):
@@ -651,8 +693,8 @@ class Animador:
                 soltar()
             di(e='paso', t='Cargando al animador' + (' (1 de 2)' if cual == 'alto' else ' (2 de 2)'))
             self.m = tronco_video(elegir(self.receta[cual]), self.disp, self.tipo)
-            if self.receta.get('prisa'):
-                ajustar(self.m, elegir(self.receta['prisa'][cual]), CAPAS_VIDEO, self.disp, self.tipo)
+            if prisa := (self.receta.get('prisa') or {}).get(cual):
+                ajustar(self.m, elegir(prisa), CAPAS_VIDEO, self.disp, self.tipo)
             self.guardados[cual] = self.m
         self.cargado = cual
         return self.m

@@ -140,7 +140,17 @@ def fabricar(raiz):
             for capa, (sale, entra) in {**{f'{a}_attn.{p}': (64, 64) for a in ('self', 'cross') for p in 'qkvo'}, 'ffn.0': (128, 64), 'ffn.2': (64, 128)}.items():
                 n_ = f'diffusion_model.blocks.{i}.{capa}'
                 d |= {f'{n_}.lora_down.weight': torch.randn(4, entra) * .2, f'{n_}.lora_up.weight': torch.randn(sale, 4) * .2, f'{n_}.alpha': torch.tensor(8)}
-        save_file(d, str(raiz / 'prisa' / f'{cual}_noise_model.safetensors'))
+        if cual == 'low':  # la mitad «bajo» viene como el ajuste de octubre: sin alpha, con cambios directos y con piezas que sobran
+            d = {k: v for k, v in d.items() if not k.endswith('.alpha')}
+            p = 'diffusion_model.'
+            for capa, (sale, entra) in {'text_embedding.0': (64, 64), 'text_embedding.2': (64, 64), 'time_embedding.0': (64, 64), 'time_embedding.2': (64, 64), 'time_projection.1': (384, 64)}.items():
+                d |= {f'{p}{capa}.lora_down.weight': torch.randn(4, entra) * .1, f'{p}{capa}.lora_up.weight': torch.randn(sale, 4) * .1, f'{p}{capa}.diff_b': torch.randn(sale) * .05}
+            for i in range(2):
+                d |= {f'{p}blocks.{i}.{a}_attn.{x}.diff_b': torch.randn(64) * .05 for a in ('self', 'cross') for x in 'qkvo'} | {f'{p}blocks.{i}.{a}_attn.norm_{x}.diff': torch.randn(64) * .05 for a in ('self', 'cross') for x in 'qk'}
+                d |= {f'{p}blocks.{i}.norm3.diff': torch.randn(64) * .05, f'{p}blocks.{i}.norm3.diff_b': torch.randn(64) * .05, f'{p}blocks.{i}.diff_m': torch.randn(1, 6, 64) * .05, f'{p}blocks.{i}.ffn.0.diff_b': torch.randn(128) * .05, f'{p}blocks.{i}.ffn.2.diff_b': torch.randn(64) * .05}
+                d |= {f'{p}blocks.{i}.cross_attn.k_img.lora_down.weight': torch.randn(4, 64), f'{p}blocks.{i}.cross_attn.k_img.lora_up.weight': torch.randn(64, 4), f'{p}blocks.{i}.cross_attn.norm_k_img.diff': torch.randn(64)}
+            d |= {f'{p}head.diff_m': torch.randn(1, 2, 64) * .05, f'{p}head.head.diff': torch.randn(64, 64) * .05, f'{p}head.head.diff_b': torch.randn(64) * .05, f'{p}patch_embedding.diff': torch.randn(64, 36, 1, 2, 2) * .02, f'{p}patch_embedding.diff_b': torch.randn(64) * .05, f'{p}img_emb.proj.0.diff': torch.randn(64)}
+        save_file({k: v.contiguous() for k, v in d.items()}, str(raiz / 'prisa' / f'{cual}_noise_model.safetensors'))
     # El ajuste de estilo del dibujante: nombres del modelo original, con las tres entradas de atención en una sola capa.
     (raiz / 'estilo').mkdir(exist_ok=True)
     medidas = {'double_blocks.0.' + a: b for a, b in {'img_attn.qkv': (192, 64), 'txt_attn.qkv': (192, 64), 'img_attn.proj': (64, 64), 'txt_attn.proj': (64, 64), 'img_mlp.0': (384, 64), 'img_mlp.2': (64, 192), 'txt_mlp.0': (384, 64), 'txt_mlp.2': (64, 192)}.items()}
@@ -156,6 +166,7 @@ def fabricar(raiz):
     r = str
     mitades = lambda q: {'alto': [[r(raiz / 'anime'), rf'(?i)high[^/]*{q}\.gguf$']], 'bajo': [[r(raiz / 'anime'), rf'(?i)low[^/]*{q}\.gguf$']]}
     cat = {'dibujo': {'base': r(kb), 'pasos': 2, 'capas': [1, 2, 3], 'tronco': [[r(raiz / 'klein-gguf'), r'Q8_0\.gguf$']], 'texto': [[r(raiz / 'qwen'), r'Q8_0\.gguf$']], 'estilo': {'archivo': [[r(raiz / 'estilo'), r'\.safetensors$']], 'antes': 'anime_style, ', 'peso': 1.0}}, 'video': {'base': r(vb), 'texto': [[r(raiz / 't5'), r'Q8_0\.gguf$']]},
+           'mezcla': {'nombre': 'enano mezclado', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ', 'alto': [[r(raiz / 'anime'), r'(?i)high[^/]*Q4_0\.gguf$']], 'bajo': mitades('Q8_0')['bajo'], 'prisa': {'bajo': [[r(raiz / 'prisa'), r'low_noise_model\.safetensors$']]}},
            'animegen': {'nombre': 'enano de 4 pasos', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ', **mitades('Q8_0'), 'prisa': {'alto': [[r(raiz / 'prisa'), r'high_noise_model\.safetensors$']], 'bajo': [[r(raiz / 'prisa'), r'low_noise_model\.safetensors$']]}},
            'anisora': {'nombre': 'enano de 8 pasos', 'pasos': 8, 'desplazo': 5.0, 'despues': ' motion score: {fuerza}.', **mitades('Q8_0')}, 'wan': {'nombre': 'enano rápido', 'pasos': 4, 'desplazo': 5.0, **mitades('Q4_0')}, 'lupa': r(raiz / 'lupa.pth')}
     (raiz / 'catalogo.json').write_text(json.dumps(cat, indent=1))
