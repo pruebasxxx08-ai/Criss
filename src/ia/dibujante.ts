@@ -118,12 +118,17 @@ function ordenDeDos(p: Proyecto, x: Plano, refs: Ref[], marco: string, que: stri
     quieta ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Strong foreshortening, clear silhouettes, motion lines and debris flying toward the viewer.', trazo.join(' '), SIN,
   ].filter(Boolean).join('\n');
 }
-/** Cuando solo se ve a quien recibe el golpe, el puño o la pierna que entra es del otro: sin decir cómo es, sale con la piel de quien está en el cuadro. */
+/**
+ * Cuando solo se ve a quien recibe el golpe, el puño o la pierna que entra es del otro: sin decirlo sale con la piel
+ * de quien está en el cuadro. Va en singular y sin repetir «puños»: en plural aparecen tres.
+ */
 const ENTRA: ReadonlySet<Accion> = new Set<Accion>(['punetazo', 'patada', 'gancho', 'rafaga', 'bloqueo', 'esquiva']);
 function deQuienEntra(ls: [Luchador, Luchador], x: Plano, en: ('A' | 'B')[], que: string): string {
   if (en.length !== 1 || en[0] === x.quien || !ENTRA.has(x.accion) || !/\b(fists?|arms?|forearm|hand|elbow|legs?|knee|foot|boot|kick|punch|blows?)\b/i.test(que)) return '';
-  const pierna = /\b(legs?|knee|foot|boot|kick)\b/i.test(que), l = trozos(ls[x.quien === 'A' ? 0 : 1].aspectoEn).filter((t) => (pierna ? /\b(skin|boots?|shoes?|sandals|trousers|pants)\b/i : /\b(skin|fists?|hands?|forearms?|wrists?|gloves?|gauntlets?|sleeves?)\b/i).test(t) && !/\b(chest|waist|torso|carries|holds|wields|hair|face|bare-handed)\b/i.test(t));
-  return l.length ? `The fist, arm or leg that enters from the edge of the frame belongs to somebody else: ${l.join(', ')}.` : '';
+  const pierna = /\b(leg|knee|foot|boot|kick)\b/i.test(que), varios = /\b(fists|punches|blows|kicks)\b/i.test(que);
+  const l = trozos(ls[x.quien === 'A' ? 0 : 1].aspectoEn).filter((t) => (pierna ? /\b(skin|boots|shoes|sandals|trousers|pants)\b/i : /\b(skin|gloves?|gauntlets?|bracers?|sleeves?)\b/i).test(t) && !/\b(chest|waist|torso|carries|holds|wields|hair|face|sleeveless)\b/i.test(t)); if (!l.length) return '';
+  const que2 = pierna ? 'leg' : 'arm';
+  return varios ? `The ${que2}s that enter from the edge of the frame belong to somebody else: ${l.join(', ')}.` : `One single ${que2} enters from the edge of the frame and belongs to somebody else: ${l.join(', ')}. No other hands or arms from outside.`;
 }
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'cartel') return '';

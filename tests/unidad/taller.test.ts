@@ -91,10 +91,12 @@ describe('el pedido al taller gratis', () => {
     expect(de('two fists touch, cracks of light')).not.toMatch(/Fighter [AB] is/); expect(de('the body of fighter B bent in half around a blow')).toMatch(/Fighter B is/); expect(de('the body of fighter B bent in half around a blow')).not.toMatch(/Fighter A is/); expect(de('both fighters thrown apart')).toMatch(/Fighter A is[^]*Fighter B is/);
     for (const x of p.planos.filter((q) => q.accion === 'impacto')) expect(ordenImagen(p, x)).toMatch(/Violent diagonal composition/);
   });
-  it('el puño que entra al cuadro es del otro, con su piel', () => {
-    const p = guionEjemplo(), de = (id: string) => ordenImagen(p, p.planos.find((x) => x.id === id)!, ['A']), entra = /^The fist, arm or leg that enters.*$/m;
-    expect(entra.exec(de('ej28'))?.[0]).toBe('The fist, arm or leg that enters from the edge of the frame belongs to somebody else: brown skin, fists glowing with orange fire.'); expect(de('ej19')).toMatch(entra);
+  it('el puño que entra al cuadro es del otro, con su piel, y uno solo', () => {
+    const p = guionEjemplo(), de = (id: string) => ordenImagen(p, p.planos.find((x) => x.id === id)!, ['A']), entra = /^(One single|The) (arm|leg)s? (that )?enters? .*$/m;
+    for (const id of ['ej19', 'ej28']) expect(entra.exec(de(id))?.[0], id).toBe('One single arm enters from the edge of the frame and belongs to somebody else: brown skin. No other hands or arms from outside.');
     for (const id of ['ej17', 'ej26', 'ej40', 'ejfin', 'ej42']) expect(de(id), id).not.toMatch(entra);
+    const x = validarPlano({ accion: 'patada', quien: 'B', encuadre: 'medio' }); x.imagenEn = 'fighter A folds around the kick of a heavy boot that enters from the edge of the frame'; expect(entra.exec(ordenImagen(p, x))?.[0]).toMatch(/^One single leg .*brown skin, heavy moss-green work trousers, dark boots\./);
+    const y = validarPlano({ accion: 'rafaga', quien: 'B' }); y.imagenEn = 'fighter A guards her head under a storm of burning fists'; expect(entra.exec(ordenImagen(p, y))?.[0]).toMatch(/^The arms that enter/);
   });
   it('de noche o en rojo el cielo del lugar no lleva la contraria', () => {
     const p = guionEjemplo(), pide = (tono: Plano['tono'], en?: string) => { if (en) p.escenario!.en = en; const o = ordenImagen(p, { ...validarPlano({ accion: 'paisaje', imagen: 'the empty place, nobody in sight' }), tono }); return /^Place: .*$/m.exec(o)![0]; };
