@@ -67,17 +67,19 @@ function lineas(g: G, t: string, max: number, tope = 3): string[] {
 }
 const contorno = (g: G, t: string, x: number, y: number, borde: string, relleno: string, an: number) => { g.lineJoin = 'round'; g.miterLimit = 2; g.strokeStyle = borde; g.lineWidth = an; g.strokeText(t, x, y); g.fillStyle = relleno; g.fillText(t, x, y); };
 function subtitulo(g: G, W: number, H: number, t: string, color: string, base: number): void {
-  const s = Math.round(Math.min(W * 0.036, H * 0.058, W < H ? W * 0.055 : 1e9)); g.font = `700 ${s}px ${TEXTO}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  const s = Math.round(W < H ? W * 0.052 : Math.min(W * 0.036, H * 0.058)); g.font = `700 ${s}px ${TEXTO}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   const l = lineas(g, t, W * 0.86); l.forEach((q, i) => contorno(g, q, W / 2, base - (l.length - 1 - i) * s * 1.28, '#15121c', color, s * 0.24));
 }
 /** Sonido escrito: entra de golpe, tiembla y se va. */
 function onomatopeya(g: G, W: number, H: number, x: Plano, f: number, color: string): void {
   const h = golpeDe(x), a = x.accion === 'rafaga' ? Math.max(4, Math.round(h * 0.3)) : x.accion === 'carga' ? Math.max(4, h - 14) : h >= 0 ? h : Math.round(x.dur * 0.3), k = f - a, vida = x.accion === 'rafaga' || x.accion === 'carga' ? 26 : 17; if (k < 0 || k > vida || !x.onoma) return;
-  const e = k < 3 ? lerp(1.6, 1, ease.out((k + 1) / 3)) : 1 + 0.02 * k, op = k > vida - 5 ? (vida - k) / 5 : 1, lado = x.quien === 'A' ? 1 : -1, tope = W * (W < H ? 0.82 : 0.56);
+  const e = k < 3 ? lerp(1.6, 1, ease.out((k + 1) / 3)) : 1 + 0.006 * k, op = k > vida - 5 ? (vida - k) / 5 : 1, lado = x.quien === 'A' ? 1 : -1, tope = W * (W < H ? 0.82 : 0.56);
   let s = Math.min(H * 0.22, W * 0.16); g.save(); g.font = `400 ${Math.round(s)}px ${TITULO}`; const w0 = g.measureText(x.onoma).width; if (w0 > tope) s *= tope / w0; s *= e; g.font = `400 ${Math.round(s)}px ${TITULO}`;
   // Se inclina y se corre hacia quien pega, pero nunca se sale del cuadro.
   const medio = g.measureText(x.onoma).width / 2 + s * 0.42, cx = medio * 2 > W * 0.98 ? W / 2 : clamp(W * (0.5 + lado * 0.17), medio, W - medio);
-  g.globalAlpha = clamp(op); g.translate(cx + rnds(Math.floor(f / 2), 1) * W * 0.004, H * 0.25 + rnds(Math.floor(f / 2), 2) * H * 0.006); g.rotate(-0.09 * lado); g.transform(1, 0, -0.16 * lado, 1, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle';
+  // De cerca va abajo, para no tapar las caras.
+  const abajo = (x.accion === 'carga' || ['medio', 'primer', 'detalle', 'hombro'].includes(x.encuadre)) && !x.dialogo && x.accion !== 'tecnica' && x.accion !== 'presentacion';
+  g.globalAlpha = clamp(op); g.translate(cx + rnds(Math.floor(f / 2), 1) * W * 0.004, H * (abajo ? 0.77 : 0.25) + rnds(Math.floor(f / 2), 2) * H * 0.006); g.rotate(-0.09 * lado); g.transform(1, 0, -0.16 * lado, 1, 0, 0); g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineJoin = 'round'; g.strokeStyle = '#15121c'; g.lineWidth = s * 0.3; g.strokeText(x.onoma, s * 0.03, s * 0.05); contorno(g, x.onoma, 0, 0, '#ffffff', color, s * 0.14); g.restore();
 }
 /** Banda con el nombre: entra de lado, se queda y sale. */
@@ -92,7 +94,9 @@ function rotulo(g: G, W: number, H: number, f: number, dur: number, grande: stri
 export function tinta(c: string): string { const n = parseInt(c.slice(1), 16), l = (((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255; return l > 0.55 ? '#15121c' : '#ffffff'; }
 function titulo(g: G, W: number, H: number, f: number, t: string, a: string, b: string): void {
   const q = f < 8 ? 0 : f < 14 ? ease.out3((f - 8) / 6) : f > 52 ? 1 - ease.in((f - 52) / 8) : 1; if (q <= 0 || f > 60) return;
-  let s = Math.min(W * 0.085, H * 0.17); if (W < H) s = W * 0.13; g.save(); g.globalAlpha = clamp(q); g.font = `400 ${s}px ${TITULO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const l = lineas(g, t, W * 0.86, 3), k = lerp(1.12, 1, clamp(q));
+  let s = Math.min(W * 0.085, H * 0.17); if (W < H) s = W * 0.13; g.save(); g.globalAlpha = clamp(q); g.font = `400 ${s}px ${TITULO}`; g.textAlign = 'center'; g.textBaseline = 'middle'; let l = lineas(g, t, W * 0.86, 9); const k = lerp(1.12, 1, clamp(q));
+  // La letra se encoge hasta que el título cabe entero.
+  for (let i = 0; i < 12 && (l.length > 3 || l.some((x) => g.measureText(x).width > W * 0.88)); i++) { s *= 0.92; g.font = `400 ${s}px ${TITULO}`; l = lineas(g, t, W * 0.86, 9); }
   g.translate(W / 2, H * 0.42); g.scale(k, k); l.forEach((x, i) => { const y = (i - (l.length - 1) / 2) * s * 1.12; g.lineJoin = 'round'; g.strokeStyle = i % 2 ? b : a; g.lineWidth = s * 0.34; g.strokeText(x, s * 0.05, y + s * 0.06); contorno(g, x, 0, y, '#15121c', '#ffffff', s * 0.18); }); g.restore();
 }
 
@@ -117,7 +121,7 @@ export function pintar(g: G, W: number, H: number, p: Proyecto, t: Tramo, f: num
     if (m.rotulos) {
       if (t.i === 0 && p.titulo) titulo(g, W, H, f, p.titulo, ca, cb);
       if (x.accion === 'presentacion' && q) rotulo(g, W, H, f - 10, Math.max(20, x.dur - 12), q.nombre, q.apodo, cq, x.quien === 'B', H * (W < H ? 0.7 : 0.66));
-      if (x.accion === 'tecnica') rotulo(g, W, H, f - Math.max(3, h - 26), 34, x.titulo, '', cq, x.quien === 'B', H * 0.12);
+      if (x.accion === 'tecnica') rotulo(g, W, H, f - Math.max(3, h - 26), 34, x.titulo, '', cq, x.quien === 'B', H * 0.62);
     }
     if (m.subtitulos && x.dialogo && f > 3 && f < x.dur - 2) subtitulo(g, W, H, x.dialogo.texto, x.dialogo.quien === 'A' ? claro(ca) : x.dialogo.quien === 'B' ? claro(cb) : '#ffffff', H - Math.max(fr * 0.42, H * (W < H ? 0.16 : 0.07)));
   }

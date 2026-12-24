@@ -20,6 +20,8 @@ import { ACCION, CAMARA, EFECTO, ENCUADRE, SONIDO } from './textos';
 export const corto = (p: Proyecto, l: Lado): string => p.luchadores?.[l === 'A' ? 0 : 1].nombre.split(' ')[0] ?? l;
 const quienHabla = (p: Proyecto, l: 'A' | 'B' | 'narrador'): string => (l === 'narrador' ? 'Narrador' : corto(p, l));
 
+const mayus = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+
 // ---------- cambios de orden ----------
 const mover = (id: string, d: number): void => editar((p) => { const i = p.planos.findIndex((x) => x.id === id), j = i + d, x = p.planos[i], y = p.planos[j]; if (!x || !y) return; const acto = y.acto; p.planos.splice(i, 1); p.planos.splice(j, 0, x); x.acto = acto; });
 const duplicar = (id: string): void => editar((p) => { const i = p.planos.findIndex((x) => x.id === id), x = p.planos[i]; if (!x) return; const n = structuredClone(x); n.id = uid('p'); delete n.tarea; p.planos.splice(i + 1, 0, n); });
@@ -32,7 +34,7 @@ function insertar(acto: number, tras: string | null): void {
 function Fila({ p, x, i, vivo }: { p: Proyecto; x: Plano; i: number; vivo?: boolean }) {
   const no = !!obra.value, abre = () => { abierto.value = { id: x.id, como: 'guion' }; };
   return <li class={`plano lado-${x.quien.toLowerCase()}${vivo ? ' nuevo' : ''}`}><button type="button" class="cuadro" disabled={!!vivo} aria-label={`Editar el plano ${i + 1}: ${x.titulo}`} onClick={abre}><Boceto p={p} x={x} /><span class="num">{i + 1}</span></button>
-    <div class="texto"><h3>{x.titulo}</h3><p>{x.descripcion}</p>{x.dialogo ? <p class="dice"><b>{quienHabla(p, x.dialogo.quien)}:</b> {x.dialogo.texto}</p> : null}<small>{[ACCION[x.accion], ENCUADRE[x.encuadre], segundos(x.dur / FPS)].join(', ')}</small></div>
+    <div class="texto"><h3>{x.titulo}</h3><p>{x.descripcion}</p>{x.dialogo ? <p class="dice"><b class={x.dialogo.quien === 'narrador' ? '' : `lado-${x.dialogo.quien.toLowerCase()}`}>{quienHabla(p, x.dialogo.quien)}:</b> {x.dialogo.texto}</p> : null}<small>{[ACCION[x.accion], ENCUADRE[x.encuadre], segundos(x.dur / FPS)].join(', ')}</small></div>
     {vivo ? null : <div class="hace"><Boton solo={`Editar el plano ${i + 1}`} tono="suave" icono="lapiz" disabled={no} onClick={abre} /><Menu titulo={`Más opciones del plano ${i + 1}`} op={[{ t: 'Subir', icono: 'arriba', no: no || i === 0, hacer: () => mover(x.id, -1) }, { t: 'Bajar', icono: 'abajo', no: no || i === p.planos.length - 1, hacer: () => mover(x.id, 1) }, { t: 'Duplicar', icono: 'copiar', no, hacer: () => duplicar(x.id) }, { t: 'Añadir uno detrás', icono: 'mas', no, hacer: () => insertar(x.acto, x.id) }, { t: 'Quitar', icono: 'borrar', no: no || p.planos.length < 2, peligro: true, hacer: () => quitar(x.id) }]} /></div>}</li>;
 }
 export function EstacionGuion() {
@@ -40,7 +42,7 @@ export function EstacionGuion() {
   if (!ls) return <><Cab>{o ? 'La app inventa a los dos luchadores, el lugar y lo que pasa en cada acto.' : 'Todavía no hay guion.'}</Cab><Obra />{o ? null : <div class="fin"><Boton tono="principal" icono="libro" onClick={() => void fabricar({ desde: 'reparto' })}>Escribir la pelea</Boton></div>}</>;
   const vivos = enVivo.value, escrito = p.planos.length > 0;
   return <><Cab titulo={p.titulo || 'Guion'} acciones={escrito && !o ? <><Copiar texto={() => guionTexto(p)}>Copiar guion</Copiar><Boton icono="pelicula" onClick={() => irA(6)}>Abrir el montaje</Boton></> : null}>{p.sinopsis}</Cab><Obra />
-    <section class="portadilla">{escrito && !o ? <Reproductor /> : null}<div class="lugar"><dl><div class="lado-a"><dt>{ls[0].nombre}</dt><dd>{ls[0].apodo}. {ls[0].estilo}</dd></div><div class="lado-b"><dt>{ls[1].nombre}</dt><dd>{ls[1].apodo}. {ls[1].estilo}</dd></div>{p.escenario ? <div><dt>{p.escenario.nombre}</dt><dd>{p.escenario.descripcion}</dd></div> : null}</dl></div></section>
+    <section class="portadilla">{escrito && !o ? <Reproductor /> : null}<div class="lugar"><dl><div class="lado-a"><dt>{ls[0].nombre}</dt><dd>{mayus(ls[0].apodo)}. {ls[0].estilo}</dd></div><div class="lado-b"><dt>{ls[1].nombre}</dt><dd>{mayus(ls[1].apodo)}. {ls[1].estilo}</dd></div>{p.escenario ? <div><dt>{p.escenario.nombre}</dt><dd>{p.escenario.descripcion}</dd></div> : null}</dl></div></section>
     {p.actos.map((a, i) => { const base = p.planos.filter((x) => x.acto === i), l = o?.fase === 'actos' && o.acto === i ? [...(vivos.length ? vivos : [])] : base, desde = p.planos.filter((x) => x.acto < i).length, va = o?.fase === 'actos' && o.acto === i, t = l.reduce((s, x) => s + x.dur, 0);
       return <section class="acto" key={i} aria-labelledby={`acto-${i}`}><header><div><h2 id={`acto-${i}`}>{`Acto ${i + 1}`}</h2><p>{a}</p></div><small>{l.length ? `${plural(l.length, 'plano', 'planos')}, ${segundos(t / FPS)}` : va ? 'Escribiendo' : 'Sin escribir'}</small></header>
         {l.length ? <ol class="planos">{l.map((x, j) => <Fila key={x.id} p={p} x={x} i={desde + j} vivo={!!va} />)}</ol> : null}{va ? <p class="cargando"><span class="giro" aria-hidden="true" />{vivos.length ? 'Sigue escribiendo' : 'Pensando los planos'}</p> : null}

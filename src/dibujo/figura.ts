@@ -22,6 +22,8 @@ export interface Fig {
   /** Brazos fantasma para ráfagas de golpes. */
   fantasmas?: Solved[] | undefined;
   brilloArma?: number;
+  /** Dibuja solo el arma, de pie y de frente, con la mano en este punto. */
+  soloArma?: V3;
   /** Lleva el arma en la izquierda (poses en espejo). */
   zurdo?: boolean;
 }
@@ -300,6 +302,7 @@ export function dibujarFigura(T: Trazo, V: Vista, f: Fig): void {
       }
     } });
   };
+  if (f.soloArma) { items.length = 0; arma(f.soloArma, [1, 0, 0], [0, 1, 0], V.p(f.soloArma).s, 0); for (const it of items) it.d(); return; }
   if (f.fantasmas) for (const q of f.fantasmas) { brazo(1, q, 1); brazo(-1, q, 1); }
   brazo(1); brazo(-1);
 

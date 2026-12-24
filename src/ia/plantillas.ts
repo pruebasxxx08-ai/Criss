@@ -21,7 +21,7 @@ export function poderLocal(p: Pick<Proyecto, 'a' | 'b' | 'ajustes'>): Poder {
 export { ESCALA };
 
 // ---------- reparto ----------
-const NOMBRES = ['Vela', 'Isen', 'Maren', 'Oriel', 'Yarek', 'Ilka', 'Rovan', 'Kessa', 'Tavian', 'Nerin', 'Bram', 'Ondra', 'Selk', 'Dario', 'Junia', 'Korvan'], CASAS = ['Arashi', 'Kazan', 'Tsuyu', 'Hoshibe', 'Murasame', 'Kuroiwa', 'Shiomi', 'Tamagane', 'Fukasawa', 'Isobe'];
+const NOMBRES = ['Isen', 'Maren', 'Oriel', 'Yarek', 'Ilka', 'Rovan', 'Kessa', 'Tavian', 'Nerin', 'Ondra', 'Selk', 'Dario', 'Junia', 'Korvan', 'Aldren', 'Mirel'], CASAS = ['Tsuyu', 'Hoshibe', 'Kuroiwa', 'Shiomi', 'Tamagane', 'Fukasawa', 'Isobe', 'Tobari', 'Minase', 'Shirogiri'];
 const MUNDO: Record<Elemento, { apodo: string; c: [string, string, string, string]; tec: [string, string, string][] }> = {
   rayo: { apodo: 'la aguja de la tormenta', c: ['#f5f2ec', '#3a4389', '#4b55a8', '#4fc3ff'], tec: [['Aguja de tormenta', 'Clava el arma en el aire y un rayo baja por ella.', 'a single bolt of lightning runs down the arm and bursts forward in forked branches'], ['Paso de relámpago', 'Aparece detrás del rival entre dos truenos.', 'the fighter flickers between two lightning flashes, leaving bright afterimages']] },
   fuego: { apodo: 'el horno que camina', c: ['#e8dcc6', '#4f7350', '#b98a3c', '#ff7a3a'], tec: [['Boca de horno', 'Golpea el suelo y salen columnas de fuego en fila.', 'a fist hits the ground and a line of fire columns erupts toward the rival'], ['Puño de brasa', 'El brazo se pone al rojo y cada golpe explota.', 'the arm glows red-hot and every punch bursts into embers']] },

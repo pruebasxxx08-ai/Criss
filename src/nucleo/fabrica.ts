@@ -6,7 +6,7 @@ import { conectarClaude } from '../ia/claude';
 import { crearReparto, escribirActo } from '../ia/guionista';
 import { juzgar } from '../ia/juez';
 import { actoLocal, decidir, poderLocal, repartoLocal } from '../ia/plantillas';
-import { editar, guardarYa, proyecto } from './estado';
+import { avisar, editar, guardarYa, proyecto } from './estado';
 import { fallo } from './plataforma';
 import { cancelado, esCancelado } from './util';
 
@@ -17,20 +17,28 @@ export const obra = signal<Obra | null>(null);
 /** Planos del acto que Claude está escribiendo, según van saliendo. */
 export const enVivo = signal<Plano[]>([]);
 export const tropiezo = signal<{ fase: Fase; texto: string; detenido: boolean } | null>(null);
-let control: AbortController | null = null;
+let control: AbortController | null = null, enCurso: Promise<boolean> | null = null;
 export const pararObra = (): void => control?.abort();
+/** Un solo trabajo a la vez. Si el anterior ya está detenido, espera a que suelte y entra; si sigue vivo, no entra. */
+async function turno(fn: (senal: AbortSignal) => Promise<boolean>): Promise<boolean> {
+  while (enCurso) { if (!control?.signal.aborted) return false; await enCurso; }
+  const c = (control = new AbortController()); tropiezo.value = null; enVivo.value = [];
+  enCurso = fn(c.signal).finally(() => { enVivo.value = []; obra.value = null; if (control === c) control = null; enCurso = null; }); return enCurso;
+}
+/** Busca a Claude sin quedarse esperando si se detiene el trabajo. */
+const llamar = (senal: AbortSignal): Promise<Awaited<ReturnType<typeof conectarClaude>>> => new Promise((si, no) => { const f = () => no(cancelado()); if (senal.aborted) { f(); return; } senal.addEventListener('abort', f, { once: true }); void conectarClaude().then(si, no).finally(() => senal.removeEventListener('abort', f)); });
 
 export interface Orden { desde: Fase; hasta?: Fase; con?: 'claude' | 'app'; buscar?: boolean; semilla?: number }
 const ORDEN: Fase[] = ['poder', 'reparto', 'actos'];
 /** Produce de una fase a otra. Un solo paso de deshacer para todo. Devuelve si llegó al final. */
-export async function producir(o: Orden): Promise<boolean> {
-  if (obra.value) return false; const c = (control = new AbortController()), senal = c.signal; tropiezo.value = null; enVivo.value = [];
-  const claude = o.con === 'app' ? null : await conectarClaude(), con = claude ? 'claude' as const : 'app' as const; let id = '', primera = true, fase: Fase = o.desde; const sem = o.semilla ?? Date.now();
+export const producir = (o: Orden): Promise<boolean> => turno(async (senal) => {
+  let id = '', primera = true, fase: Fase = o.desde, claude: Awaited<ReturnType<typeof conectarClaude>> = null, con: Obra['con'] = o.con === 'app' ? 'app' : 'claude'; const sem = o.semilla ?? Date.now();
   const mirar = () => { if (senal.aborted || (id && proyecto.value.id !== id)) throw cancelado(); };
   const poner = (fn: (p: Proyecto) => void) => { mirar(); editar(fn, primera ? '' : false); primera = false; id = proyecto.value.id; };
   const di = (x: Partial<Obra>) => { obra.value = { ...(obra.value ?? { fase, acto: 0, actos: 0, letras: 0 }), con, desde: Date.now(), ...x } as Obra; }, letras = (t: string) => { if (obra.value) obra.value = { ...obra.value, letras: t.length }; };
   const pasos = ORDEN.slice(ORDEN.indexOf(o.desde), ORDEN.indexOf(o.hasta ?? 'actos') + 1); id = proyecto.value.ejemplo ? '' : proyecto.value.id;
   try {
+    di({ fase, letras: 0 }); if (con === 'claude') { claude = await llamar(senal); if (!claude) con = 'app'; } mirar();
     for (fase of pasos) {
       if (fase === 'poder') {
         di({ fase, letras: 0 }); const p = proyecto.value, r = claude ? await juzgar({ a: p.a, b: p.b, propioA: p.propioA, propioB: p.propioB, ajustes: p.ajustes }, { senal, alEscribir: letras, ...(o.buscar ? { buscar: true } : {}) }) : poderLocal(p);
@@ -48,16 +56,15 @@ export async function producir(o: Orden): Promise<boolean> {
     }
     await guardarYa(); return true;
   } catch (e) { const f = fallo(e, 'claude'); if (!id || proyecto.value.id === id) tropiezo.value = { fase, texto: f.texto, detenido: esCancelado(e) }; return false; }
-  finally { enVivo.value = []; obra.value = null; if (control === c) control = null; }
-}
+});
 /** Vuelve a escribir un solo acto y deja los demás como están. */
-export async function reescribirActo(i: number, con?: 'app'): Promise<boolean> {
-  if (obra.value) return false; const c = (control = new AbortController()), claude = con === 'app' ? null : await conectarClaude(), p = proyecto.value, id = p.id; tropiezo.value = null;
-  obra.value = { fase: 'actos', acto: i, actos: p.actos.length, desde: Date.now(), con: claude ? 'claude' : 'app', letras: 0 };
+export const reescribirActo = (i: number, con?: 'app'): Promise<boolean> => turno(async (senal) => {
+  const p = proyecto.value, id = p.id; obra.value = { fase: 'actos', acto: i, actos: p.actos.length, desde: Date.now(), con: con ?? 'claude', letras: 0 };
   try {
-    const antes = p.planos.filter((x) => x.acto < i), r = claude ? await escribirActo(p, i, antes, { senal: c.signal, alEscribir: (t) => { if (obra.value) obra.value = { ...obra.value, letras: t.length }; } }, (ps) => { enVivo.value = ps; }) : actoLocal(p, i, Date.now() % 9973);
-    if (proyecto.value.id !== id && !p.ejemplo) return false; editar((q) => { q.planos = [...q.planos.filter((x) => x.acto < i), ...r, ...q.planos.filter((x) => x.acto > i)]; }); return true;
-  } catch (e) { if (!esCancelado(e)) tropiezo.value = { fase: 'actos', texto: fallo(e, 'claude').texto, detenido: false }; return false; } finally { enVivo.value = []; obra.value = null; if (control === c) control = null; }
-}
+    const claude = con === 'app' ? null : await llamar(senal); obra.value = { ...obra.value, con: claude ? 'claude' : 'app' };
+    const antes = p.planos.filter((x) => x.acto < i), r = claude ? await escribirActo(p, i, antes, { senal, alEscribir: (t) => { if (obra.value) obra.value = { ...obra.value, letras: t.length }; } }, (ps) => { enVivo.value = ps; }) : actoLocal(p, i, Date.now() % 9973);
+    if (senal.aborted || proyecto.value.id !== id) return false; editar((q) => { q.planos = [...q.planos.filter((x) => x.acto < i), ...r, ...q.planos.filter((x) => x.acto > i)]; }); return true;
+  } catch (e) { if (!esCancelado(e)) avisar(`No pude reescribir el acto. ${fallo(e, 'claude').texto}`, 'mal'); return false; }
+});
 /** Cambia una barra de poder y vuelve a decidir quién gana. */
 export const moverPoder = (fn: (p: NonNullable<Proyecto['poder']>) => void, junta: string): void => editar((p) => { if (!p.poder) return; fn(p.poder); p.poder = decidir(p.poder, p.ajustes.resultado); }, junta);

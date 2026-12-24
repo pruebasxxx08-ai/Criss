@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import './estilos.css';
+import './estaciones.css';
 import { App } from './app';
 import { cargarLista, estacion, guardarYa, hayCambios, proyecto } from '../nucleo/estado';
 import { claude } from '../nucleo/plataforma';

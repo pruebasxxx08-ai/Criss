@@ -1,11 +1,14 @@
 // Conversación con Claude desde la página. Siempre pide JSON y siempre lo revisa antes de usarlo.
+import { signal } from '@preact/signals';
 import { type OpSample, type RespSample, type Sample, errorPropio, usar } from '../nucleo/plataforma';
 import { leerJSON } from '../nucleo/json';
 
 let cliente: Sample | null = null; let buscado: Promise<Sample | null> | null = null;
-export const conectarClaude = (): Promise<Sample | null> => (buscado ??= usar('sample').then((s) => (cliente = s)));
-export const hayClaude = (): boolean => !!cliente;
-export const reiniciarClaude = (): void => { cliente = null; buscado = null; };
+export const conectarClaude = (): Promise<Sample | null> => (buscado ??= usar('sample').then((s) => { cliente = s; listo.value = !!s; return s; }));
+const listo = signal(false);
+/** Se puede leer desde la interfaz: se vuelve a pintar cuando Claude aparece. */
+export const hayClaude = (): boolean => listo.value;
+export const reiniciarClaude = (): void => { cliente = null; buscado = null; listo.value = false; };
 
 export interface Pedido { senal?: AbortSignal; alEscribir?: (texto: string) => void; imagenes?: Blob[]; nivel?: 'quick' | 'default' | 'complex'; buscar?: boolean }
 async function pedir(entrada: string, o: Pedido): Promise<RespSample> {

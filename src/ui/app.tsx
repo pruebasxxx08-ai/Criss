@@ -51,7 +51,7 @@ const escribiendo = (e: Event): boolean => { const t = e.target as HTMLElement |
 export function App() {
   const p = proyecto.value, f = vista.value === 'fabrica', ej = useMemo(() => peleaEjemplo().luchadores!, []), [a, b] = (f && p.luchadores) || ej, c = coloresDe(a.aspecto.aura, b.aspecto.aura);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (vista.value !== 'fabrica' || obra.value || escribiendo(e) || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return; e.preventDefault(); if (e.shiftKey) rehacer(); else deshacer(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
-  return <div class={`app ${vista.value}`} style={{ '--a': c.a, '--b': c.b, '--at': c.at, '--bt': c.bt, '--al': c.al, '--bl': c.bl, '--an': c.an, '--bn': c.bn }}>
+  return <div class={`app ${vista.value}${f && p.ajustes.formato === '9:16' ? ' vertical' : ''}`} style={{ '--a': c.a, '--b': c.b, '--at': c.at, '--bt': c.bt, '--al': c.al, '--bl': c.bl, '--an': c.an, '--bn': c.bn }}>
     <Cabecera />{f ? <><Linea /><main class="fabrica" key={estacion.value}><Estacion /></main></> : <Inicio />}
     {panel.value === 'kling' ? <PanelKling /> : null}<Avisos />
   </div>;
