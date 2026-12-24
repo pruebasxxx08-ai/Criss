@@ -6,7 +6,7 @@ import { sinNombres } from '../../src/ia/nombres';
 import { promptActo, promptReparto } from '../../src/ia/guionista';
 import { promptJuez } from '../../src/ia/juez';
 import { ordenFicha, ordenImagen, ordenVideo } from '../../src/ia/dibujante';
-import { peleaEjemplo } from '../../src/nucleo/ejemplo';
+import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
 import type { Proyecto } from '../../src/nucleo/tipos';
 
 describe('leer lo que escribe la IA', () => {
@@ -38,7 +38,7 @@ describe('textos cortos', () => {
 describe('número de plano en el nombre del archivo', () => {
   it.each([['07-choque.png', 7], ['plano 7.mp4', 7], ['Plano_12_final.jpg', 12], ['p3.webp', 3], ['shot-004.mov', 4], ['1.png', 1], ['IMG_2041.jpg', null], ['2024-05-01 foto.png', null], ['guerrero.png', null]])('%s', (n, r) => expect(numeroDe(n)).toBe(r));
   it('reparte por número y lo suelto en los huecos', () => {
-    const p = peleaEjemplo(), f = (n: string, type = 'image/png') => new File(['x'], n, { type }), l = repartir(p, [f('03-a.png'), f('suelta.png'), f('plano 1.mp4', 'video/mp4'), f('nota.txt', 'text/plain')]);
+    const p = guionEjemplo(), f = (n: string, type = 'image/png') => new File(['x'], n, { type }), l = repartir(p, [f('03-a.png'), f('suelta.png'), f('plano 1.mp4', 'video/mp4'), f('nota.txt', 'text/plain')]);
     expect(l.map((x) => `${x.n} ${x.f.name}`).sort()).toEqual(['1 plano 1.mp4', '1 suelta.png', '3 03-a.png']);
   });
 });

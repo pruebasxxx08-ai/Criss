@@ -55,11 +55,16 @@ const trozos = (s: string): string[] => s.replace(/[.;]/g, ',').split(',').map((
 const VAGAS = /^(with|from|dark|long|pale|ligh|deep|brig|warm|cold|figh|arou|abou|oran|whit|blac|blue|gree|crea|gold|silv|yell|purp|viol|teal|indi|copp|bron|crim|scar|ivor|grey|gray|larg|smal|shor|thin|thic|heav|huge|open|clos|slow|glow|burn|half|left|righ|fron|back|very|carr|their)/;
 const raices = (s: string): Set<string> => new Set((s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !VAGAS.test(w)).map((w) => w.slice(0, 4)));
 const DE_CARA = /\b(hair\w*|haired|eyes?|eyed|skin\w*|beard\w*|m(o)?ustache|stubble|scar\w*|\w*brows?|face|head|bald|braids?|ponytails?|bangs|fringe|masks?|glasses|goggles|freckles|tattoo\w*|ears?|horns?|hood\w*|earrings?|fangs|lips|woman|man|person|years|twenties|thirties|forties|fifties|sixties)\b/i;
+/** Una mano se reconoce por lo que lleva puesto: vendas, guantes o brazaletes, los nombre o no el guion. */
+const MANO = /\b(hands?|fists?|fingers?|knuckles|palms?|grip|wrists?|forearms?)\b/i;
+/** Un «detalle» de una mano enseña una sola: sin decirlo salen las dos. */
+const VARIAS = /\b(two|both|each|pair of) (\w+ )?(hands|fists)\b|\bhands\b|\bfists\b/i;
 /** Solo lo que se ve en ese cuadro: nombrar las botas en un plano de ojos hace que aparezcan las botas. */
 function loQueSeVe(aspecto: string, v: Vista, plano: string): string {
   if (v === 'cuerpo') return aspecto; const l = trozos(aspecto);
   if (v !== 'pieza') return l.filter((t) => DE_CARA.test(t)).join(', ') || aspecto; const de = raices(plano);
-  return l.filter((t) => /\bskin/i.test(t) || [...raices(t)].some((r) => de.has(r))).join(', ');
+  const mano = MANO.test(plano), suyo = (t: string): boolean => mano && /\b(forearms?|wrists?|fists?|hands?|knuckles|gloves?|gauntlets?|bracers?)\b/i.test(t);
+  return l.filter((t) => /\bskin/i.test(t) || suyo(t) || [...raices(t)].some((r) => de.has(r))).join(', ');
 }
 const TONO: Record<Tono, string> = {
   normal: '', noche: 'Color of the whole picture: cold night blue with deep shadows and one single small warm accent.', rojo: 'Color of the whole picture: only black and burning red, hard shadows, no other hue.',
@@ -133,7 +138,7 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : `Exactly one weapon, held by fighter ${arman[0]}, no loose blades.`;
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
-    x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${mayus(punto(que))} ${LLENA[v]}`.trim(),
+    x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${mayus(punto(que))} ${LLENA[v]}${v === 'pieza' && MANO.test(que) && !VARIAS.test(que) ? ' One single hand in the whole picture.' : ''}`.trim(),
     ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
     cerca || !en.length ? '' : 'Only this one fighter is in the frame, with two arms and two legs.', deQuienEntra(ls, x, en, que), armas,
     cerca ? `Background: soft blur${x.tono === 'recuerdo' ? '.' : `${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.`}` : x.tono === 'recuerdo' ? '' : lugar(p, x.tono), TONO[x.tono ?? 'normal'], fichas,

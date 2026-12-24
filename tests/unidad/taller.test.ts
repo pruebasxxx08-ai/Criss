@@ -80,6 +80,12 @@ describe('el pedido al taller gratis', () => {
     const hueco = q.orden.planos.find((x) => x.id === 'ej29')!; expect(hueco.img).toContain('Fighter B: brown skin'); expect(hueco.img).not.toContain('Fighter A');
     const dos = validarPlano({ accion: 'punetazo', encuadre: 'primer', imagen: 'the fist of fighter A meets the guard of fighter B' }); expect(vistaDe(dos)).toBe('cuerpo'); expect(ordenImagen(p, dos, ['A', 'B'])).toMatch(/Tight close shot of the two fighters, cropped at the chest\. The fist of the woman with short[^]* teal hair meets the guard of the man with a shaved head\.[^]*never standing face to face[^]*The woman is the one in image 1[^]*The man is the one in image 2/);
   });
+  it('el detalle de una mano enseña una sola, con lo que lleva puesto', () => {
+    const p = guionEjemplo(), de = (id: string) => ordenImagen(p, p.planos.find((x) => x.id === id)!), una = 'One single hand in the whole picture.';
+    for (const id of ['ej01', 'ej11', 'ej39']) expect(de(id), id).toContain(una);
+    expect(de('ej39')).toMatch(/Fighter B: .*brown skin.*bandages.*forearms/); expect(de('ej02')).not.toContain(una); expect(de('ej02')).not.toMatch(/bandages/); expect(de('ej37')).not.toContain(una);
+    expect(ordenImagen(p, { ...validarPlano({ accion: 'detalle', quien: 'A' }), imagenEn: 'macro close-up of both hands of fighter A gripping the shaft' })).not.toContain(una);
+  });
   it('un impacto de tinta solo describe a quien nombra', () => {
     const p = guionEjemplo(), de = (imagenEn: string) => ordenImagen(p, { ...validarPlano({ accion: 'impacto' }), imagenEn });
     expect(de('two fists touch, cracks of light')).not.toMatch(/Fighter [AB] is/); expect(de('the body of fighter B bent in half around a blow')).toMatch(/Fighter B is/); expect(de('the body of fighter B bent in half around a blow')).not.toMatch(/Fighter A is/); expect(de('both fighters thrown apart')).toMatch(/Fighter A is[^]*Fighter B is/);
