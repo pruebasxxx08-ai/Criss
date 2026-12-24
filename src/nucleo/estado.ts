@@ -33,6 +33,8 @@ export function editar(fn: (p: Proyecto) => void, junta: string | false = ''): v
   if (junta !== false) { const ya = Date.now(); if (!(junta && junta === clave && ya - ultimo < 1200)) { pasado.push(antes); if (pasado.length > 60) pasado.shift(); } clave = junta; ultimo = ya; futuro.length = 0; avisaHist(); }
   proyecto.value = n; guardarPronto();
 }
+/** La pelea de ejemplo pasa a ser tuya, con su propio sitio donde guardarse. */
+export function hacerMia(): void { if (proyecto.value.ejemplo) editar(() => undefined, false); }
 export const editarPlano = (id: string, fn: (x: Plano, p: Proyecto) => void, junta: string | false = ''): void => { if (plano(id)) editar((p) => fn(p.planos.find((x) => x.id === id)!, p), junta); };
 export const editarLuchador = (l: 'A' | 'B', fn: (x: Luchador, p: Proyecto) => void, junta: string | false = ''): void => { if (proyecto.value.luchadores) editar((p) => fn(p.luchadores![l === 'A' ? 0 : 1], p), junta); };
 /** Cambia una pelea aunque ya no sea la que está abierta. Se usa cuando llega algo pagado y la persona ya está en otra. */

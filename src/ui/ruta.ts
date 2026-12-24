@@ -1,5 +1,5 @@
 // Dónde está la persona: portada o fábrica, y qué panel tiene abierto.
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import type { Ajustes, Proyecto } from '../nucleo/tipos';
 import { abrir, abrirGuardada, avisar, editar, estacion, proyecto } from '../nucleo/estado';
 import { fallo } from '../nucleo/plataforma';
@@ -16,6 +16,8 @@ export interface Borrador { a: string; b: string; propioA: string; propioB: stri
 export const borrador = signal<Borrador>((() => { const p = proyectoNuevo(); return { a: '', b: '', propioA: '', propioB: '', ajustes: p.ajustes }; })());
 
 const ULTIMA = 'peleas-ultima'; const recuerda = (id: string): void => { try { localStorage.setItem(ULTIMA, id); } catch { /* sin memoria local */ } };
+// Si el ejemplo pasa a ser una pelea tuya, al recargar se vuelve a ella.
+effect(() => { const p = proyecto.value; if (vista.value === 'fabrica' && !p.ejemplo && p.id !== ultima()) recuerda(p.id); });
 export const ultima = (): string => { try { return localStorage.getItem(ULTIMA) ?? ''; } catch { return ''; } };
 /** La estación donde te quedaste en la última pelea: cambiar de estación no modifica la pelea, así que se apunta aparte. */
 const LUGAR = 'peleas-lugar', lugarDe = (id: string): number => { try { const [q, n] = (localStorage.getItem(LUGAR) ?? '').split('|'); return q === id && /^[0-6]$/.test(n ?? '') ? Number(n) : -1; } catch { return -1; } };

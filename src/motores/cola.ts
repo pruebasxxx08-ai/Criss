@@ -4,8 +4,8 @@ import { effect, signal } from '@preact/signals';
 import { type Luchador, type Plano, type Proyecto, type Recurso, type TareaGen, FPS } from '../nucleo/tipos';
 import { type Ref, enPantalla, ordenFicha, ordenImagen, ordenVideo } from '../ia/dibujante';
 import { errorPropio, fallo } from '../nucleo/plataforma';
-import { avisar, editarEn, editarLuchador, editarPlano, guardarYa, plano, proyecto } from '../nucleo/estado';
-import { guardarAjustes, guardarArchivo, leerAjustes, leerArchivo } from '../nucleo/almacen';
+import { avisar, editarEn, editarLuchador, editarPlano, guardarYa, hacerMia, plano, proyecto } from '../nucleo/estado';
+import { guardarAjustes, guardarArchivo, leerAjustes, leerArchivo, leerPelea } from '../nucleo/almacen';
 import { numero, uid } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
 import { dibujosAClip } from '../montaje/codec';
@@ -87,14 +87,20 @@ export async function enlace(r: Recurso, senal?: AbortSignal): Promise<string> {
 
 const SIN_PLAN = 'Tu plan de Kling no incluye esta opción. Elige otra calidad o modelo; no se gastó nada.';
 let enviando: Promise<unknown> = Promise.resolve();
-/** Un envío detrás de otro: así el coste de cada uno se puede medir bien. */
-function mandar(d: Destino, para: 'imagen' | 'video', seg: number, armar: (c: Cuenta) => Promise<Envio>): Promise<void> {
+/** Lo que se está preparando: dibujar el boceto de guía y subir las fichas tarda unos segundos y todavía no gasta nada. */
+export const preparando = signal(''); export const claveDe = (d: Destino): string => `${d.en}-${d.id}`;
+/** Un envío detrás de otro: así el coste de cada uno se puede medir bien. `parado` se mira justo antes de gastar. */
+function mandar(d: Destino, para: 'imagen' | 'video', seg: number, armar: (c: Cuenta, p: Proyecto) => Promise<Envio>, parado: () => boolean = () => false): Promise<void> {
+  // El pedido es de la pelea donde se pulsó el botón, aunque la persona abra otra mientras se prepara.
+  hacerMia(); const casa = proyecto.value.id, suya = async (): Promise<Proyecto> => { const p = proyecto.value.id === casa ? proyecto.value : await leerPelea(casa); if (!p || !sitio(p, d)) throw errorPropio('No envié nada: ese plano ya no existe.', 'no_esta'); return p; };
   const paso = enviando.catch(() => undefined).then(async () => {
-    const c = kling.value.cuenta; if (!c) throw errorPropio('Conecta primero tu cuenta de Kling.', 'sin_kling'); const ya = tareaDe(d); if (ya && ya.estado !== 'error' && ya.estado !== 'dudoso') throw errorPropio('Ese plano ya tiene un trabajo en marcha.', 'ocupado');
-    const e = await armar(c), antes = await refrescarSaldo().catch(() => null); if (antes !== null && antes <= 0) throw errorPropio('No te quedan créditos en Kling.', 'sin_creditos');
+    const c = kling.value.cuenta; if (!c) throw errorPropio('Conecta primero tu cuenta de Kling.', 'sin_kling'); const alto = () => { if (parado()) throw errorPropio('No envié nada: paraste la tanda.', 'parado'); }; alto();
+    const p0 = await suya(), ya = sitio(p0, d)!.tarea; if (ya && ya.estado !== 'error' && ya.estado !== 'dudoso') throw errorPropio('Ese plano ya tiene un trabajo en marcha.', 'ocupado');
+    let e: Envio, antes: number | null; preparando.value = claveDe(d); try { e = await armar(c, p0); antes = await refrescarSaldo().catch(() => null); await suya(); } finally { preparando.value = ''; }
+    if (antes !== null && antes <= 0) throw errorPropio('No te quedan créditos en Kling.', 'sin_creditos'); alto();
     const cal = calDe(e), as = e.argumentos.find((a) => esSonido(a.name)), son = para === 'video' && (as ? /^(true|on|yes)$/i.test(as.value) : gustos.value.sonido), aj = [cal, para === 'video' ? `${seg} s` : '', para === 'video' ? (son ? 'con sonido' : 'sin sonido') : ''].filter(Boolean).join(' · ');
     const base: TareaGen = { id: '', motor: 'kling', para, estado: 'enviando', desde: Date.now(), modelo: e.modelo.alias, ajustes: aj, ...(para === 'video' ? { dur: seg } : {}) };
-    poner(d, base); const casa = proyecto.value.id; await guardarYa();
+    await anotar(casa, d, base); await guardarYa();
     let r; try { r = await enviar(c.servidor, e); } catch (x) {
       const f = fallo(x, 'conector', 'Kling'), claro = f.codigo === 'tool_error' || noSeEnvio(x), mensaje = claro ? (esDePlan(f.texto) ? SIN_PLAN : f.texto) : 'Kling no confirmó el envío. Mira en tu cuenta si se está haciendo antes de repetirlo.'; await anotar(casa, d, { ...base, estado: claro ? 'error' : 'dudoso', mensaje }); await guardarYa();
       throw Object.assign(errorPropio(mensaje, f.codigo), { corta: esDePlan(f.texto) || !claro || ['needs_reauth', 'server_not_connected', 'approval_required', 'consent_required', 'not_granted', 'not_in_manifest', 'rate_limited', 'blocked_by_policy'].includes(f.codigo) || /credit|balance|insufficient/i.test(f.texto) });
@@ -111,8 +117,8 @@ function mandar(d: Destino, para: 'imagen' | 'video', seg: number, armar: (c: Cu
 // ---------- pedidos ----------
 export const formatoDe = (p: Proyecto): string => p.ajustes.formato;
 export async function pedirFicha(l: 'A' | 'B'): Promise<void> {
-  await mandar({ en: 'ficha', id: l }, 'imagen', 0, async (c) => {
-    const p = proyecto.value, x: Luchador = p.luchadores![l === 'A' ? 0 : 1], refs: string[] = [];
+  await mandar({ en: 'ficha', id: l }, 'imagen', 0, async (c, p) => {
+    const x: Luchador = p.luchadores![l === 'A' ? 0 : 1], refs: string[] = [];
     if (gustos.value.guia && hayAlojador() && c.modelos.image_to_image) try { refs.push(await alojar(await fotoFicha(x))); } catch { /* sin guía también vale */ }
     return prepararImagen(c, { prompt: ordenFicha(p, x, refs.length > 0), formato: '16:9', ...(gustos.value.calImagen ? { calidad: gustos.value.calImagen } : {}) }, refs, gustos.value.imagen);
   });
@@ -124,39 +130,40 @@ async function referencias(p: Proyecto, x: Plano): Promise<{ urls: string[]; pap
   if (gustos.value.guia && hayAlojador()) try { urls.push(await alojar(await fotoBoceto(p, x))); papeles.push('boceto'); } catch { /* el boceto es una ayuda, no un requisito */ }
   return { urls, papeles };
 }
-export async function pedirImagen(id: string): Promise<void> {
-  await mandar({ en: 'plano', id }, 'imagen', 0, async (c) => {
-    const p = proyecto.value, x = plano(id); if (!x) throw errorPropio('Ese plano ya no existe.', 'no_esta'); const r = c.modelos.image_to_image ? await referencias(p, x) : { urls: [], papeles: [] };
+export async function pedirImagen(id: string, parado?: () => boolean): Promise<void> {
+  await mandar({ en: 'plano', id }, 'imagen', 0, async (c, p) => {
+    const x = p.planos.find((q) => q.id === id)!, r = c.modelos.image_to_image ? await referencias(p, x) : { urls: [], papeles: [] };
     const g = gustos.value, prueba = prepararImagen(c, { prompt: '', formato: formatoDe(p) }, r.urls, g.imagen), n = prueba.entradas.length;
     return prepararImagen(c, { prompt: ordenImagen(p, x, r.papeles.slice(0, n)), formato: formatoDe(p), ...(g.calImagen ? { calidad: g.calImagen } : {}) }, r.urls.slice(0, n), g.imagen);
-  });
+  }, parado);
 }
 /** Segundos que se pedirán para un plano: los suyos o el mínimo del modelo. */
 export function segundosClip(x: Plano, c: Cuenta | null): number {
   const s = Math.max(1, x.dur / FPS) * x.velocidad, m = c ? modeloVideo(c) : null, vs = m ? duraciones(m) : [];
   return vs.length ? vs.find((v) => v >= s) ?? vs[vs.length - 1]! : Math.max(3, Math.ceil(s));
 }
-export async function pedirVideo(id: string): Promise<void> {
+export async function pedirVideo(id: string, parado?: () => boolean): Promise<void> {
   const x0 = plano(id); if (!x0) return; const seg = segundosClip(x0, kling.value.cuenta);
-  await mandar({ en: 'plano', id }, 'video', seg, async (c) => {
-    const p = proyecto.value, x = plano(id); if (!x) throw errorPropio('Ese plano ya no existe.', 'no_esta'); if (!x.imagen) throw errorPropio('Primero hace falta el dibujo de este plano.', 'sin_imagen'); const g = gustos.value;
+  await mandar({ en: 'plano', id }, 'video', seg, async (c, p) => {
+    const x = p.planos.find((q) => q.id === id)!; if (!x.imagen) throw errorPropio('Primero hace falta el dibujo de este plano.', 'sin_imagen'); const g = gustos.value;
     return prepararVideo(c, { prompt: ordenVideo(p, x, seg, { sonido: g.sonido, final: false }), formato: formatoDe(p), segundos: seg, sonido: g.sonido, ...(g.calVideo ? { calidad: g.calVideo } : {}) }, await enlace(x.imagen), null, g.video);
-  });
+  }, parado);
 }
 
 // ---------- tandas ----------
 export const tanda = signal<{ que: 'imagen' | 'video'; total: number; van: number; parar: boolean } | null>(null);
 export const pararTanda = (): void => { if (tanda.value) tanda.value = { ...tanda.value, parar: true }; };
 export async function hacerTanda(que: 'imagen' | 'video', ids: string[]): Promise<void> {
-  if (tanda.value || !ids.length) return; tanda.value = { que, total: ids.length, van: 0, parar: false }; let mal = 0;
+  if (tanda.value || !ids.length) return; hacerMia(); const casa = proyecto.value.id, otra = () => proyecto.value.id !== casa, parado = () => !!tanda.value?.parar || otra(); tanda.value = { que, total: ids.length, van: 0, parar: false }; let mal = 0;
   try {
     for (const id of ids) {
-      while (!tanda.value?.parar && kling.value.cuenta && activas(proyecto.value).length >= 3) await new Promise((r) => setTimeout(r, 1200)); if (tanda.value?.parar) break;
+      while (!parado() && kling.value.cuenta && activas(proyecto.value).length >= 3) await new Promise((r) => setTimeout(r, 1200)); if (parado()) break;
       if (!kling.value.cuenta) { avisar('Paré la tanda porque se perdió la conexión con Kling. Lo que ya estaba en marcha se recoge al volver a entrar.', 'mal'); break; }
       if (!plano(id)) continue;
-      try { await (que === 'imagen' ? pedirImagen(id) : pedirVideo(id)); mal = 0; } catch (e) { const x = e as { corta?: boolean; code?: string }; mal++; if (x.corta || mal >= 2 || ['sin_creditos', 'sin_kling', 'sin_modelos'].includes(x.code ?? '')) { avisar(`Paré la tanda. ${fallo(e, 'conector', 'Kling').texto}`, 'mal'); break; } }
+      try { await (que === 'imagen' ? pedirImagen(id, parado) : pedirVideo(id, parado)); mal = 0; } catch (e) { const x = e as { corta?: boolean; code?: string }; if (x.code === 'parado') break; mal++; if (x.corta || mal >= 2 || ['sin_creditos', 'sin_kling', 'sin_modelos'].includes(x.code ?? '')) { avisar(`Paré la tanda. ${fallo(e, 'conector', 'Kling').texto}`, 'mal'); break; } }
       if (tanda.value) tanda.value = { ...tanda.value, van: tanda.value.van + 1 };
     }
+    if (otra()) avisar('Paré la tanda porque abriste otra pelea. Lo que ya estaba en marcha se recoge al volver.'); else if (tanda.value?.parar) avisar('Tanda parada. Lo que ya estaba en marcha se recoge solo.');
   } finally { tanda.value = null; }
 }
 
