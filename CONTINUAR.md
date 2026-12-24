@@ -61,11 +61,11 @@ Aprendido mirando dibujos reales del modelo:
 - Las fichas se dibujan siempre apaisadas, también en peleas verticales.
 - Cada luchador lleva una sola arma y se dice en la orden; si no, sale otra suelta por el aire. Si el otro pelea a puño se dice que tiene las manos vacías, o acaba con una espada.
 - **Con los dos en el cuadro, la acción va primero** (`ordenDeDos`): una frase con los dos cuerpos, cada uno nombrado por su aspecto («the woman», «the man»), luego cómo es cada uno y el estilo de línea al final. Si la orden empieza por el estilo y los llama «fighter A» y «fighter B», salen de frente juntando los puños, se pida lo que se pida. Así ya salen bien patadas, bloqueos y duelos en el aire.
-- **El puño que entra por el borde lleva la piel y la ropa de su dueño** (`deQuienEntra`). Sin decirlo sale con la piel de quien está en el cuadro.
+- **El puño que entra por el borde lleva la piel de su dueño** (`deQuienEntra`), y se dice en singular: «un solo brazo». Sin decirlo sale con la piel de quien está en el cuadro; en plural o con más detalles salen tres puños.
 - **Una caída se enseña al estrellarse**: de espaldas, vista desde arriba, con el suelo reventando debajo. Boca abajo en el aire no sale.
 - **El final se cuenta con uno solo.** Quien pierde puede tener antes su propio plano, tumbado y visto desde arriba. Con los dos salían tres personas.
 - **El detalle de una mano dice «una sola mano»** y lleva sus vendas o guantes. Sin eso salen dos manos cualquiera.
-- **Una explosión enorme va sin nadie**, y la técnica especial solo con quien la lanza. Si no, los luchadores salen repetidos.
+- **Una explosión enorme va sin nadie**, y la técnica especial solo con quien la lanza. Si no, los luchadores salen repetidos. El arma en alto se sujeta «con las dos manos»: con un solo brazo levantado, en la otra mano aparece un cuchillo.
 - De noche o en rojo se quita de la descripción del lugar todo lo que hable de sol, cielo o atardecer (`lugar`).
 - **Ganchos y esquivas, con uno solo.** Con los dos siguen saliendo de frente aun con la orden buena. Se enseña a quien lo recibe y solo el puño del otro entra por el borde, o a quien pega viniendo a la cámara. Las plantillas y el guionista alternan esas tomas en todos los golpes; además tardan la mitad en dibujarse.
 - Un impacto de tinta enseña un solo cuerpo doblado por el golpe, o el punto donde se tocan. Con los dos de cuerpo entero sale una patada de catálogo. Dice solo la **forma** (`soloForma`). Nombrar un color basta para que lo pinte entero.
@@ -93,11 +93,12 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
-4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 16:48 UTC), con las 66 pruebas de navegador y las 106 internas pasando. Trae la pelea de ejemplo con 40 de sus 44 planos dibujados.
+4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 18:03 UTC), con las 66 pruebas de navegador, las 106 internas y las 22 del cuaderno pasando. Trae la pelea de ejemplo con sus 44 planos dibujados y la portada con los dos luchadores recortados.
 5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
    - [x] Dibujos reales en este equipo (sin tarjeta gráfica, de 3 a 7 minutos cada uno): fichas y planos con aspecto de anime moderno.
    - [x] Un clip real que se mueve (prueba pequeña de 416×240). Se le mandó al dueño.
-   - [ ] Los 8 planos que se repiten (19, 28, 31, 33, 39, 40, 42 y 43), los dos retratos recortados para la portada (`src/muestra/busto-A.webp` y `busto-B.webp`) y algunos planos animados a 640×368. Entran con `taller/a_muestra.py`. Se hacen en el equipo temporal: si se pierde, la app ya sirve con lo que lleva.
+   - [x] La precisión de la tarjeta gratis (la T4 calcula en `float16`; aquí todo iba en `bfloat16`). Se probó con los modelos de verdad: dibujante a 640×368 y animador a 256×144, sin un solo número desbordado. Por si acaso, si un dibujo o un plano sale con números rotos, el cuaderno carga el modelo con la precisión completa y lo repite solo.
+   - [ ] Animar a 640×368 los planos que más lucen del ejemplo (media hora cada uno aquí): 9, 36 y 38; luego 1, 2 y 7; luego 24 y 25. Entran con `taller/a_muestra.py`. Se hacen en el equipo temporal: si se pierde, la app ya sirve con lo que lleva.
 6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
 7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
 
