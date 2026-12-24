@@ -11,6 +11,8 @@ import { fotoFicha, pintarFicha } from '../montaje/bocetos';
 import { descargar } from '../montaje/exportar';
 import { pedirFicha } from '../motores/cola';
 import { Fuera, Generar, Tarea, Traer, Versiones, enMarcha } from './generar';
+import { BandaTaller, OtraVez } from './gratis';
+import { kling } from '../motores/cola';
 import { Figura, Foto, useLienzo } from './lienzos';
 import { Boton, Campo, ColorDe, Copiar, Deslizador, Lista, Varias, elegirArchivos } from './piezas';
 import { Cab, Siguiente } from './taller';
@@ -23,9 +25,9 @@ function Ficha({ p, l }: { p: Proyecto; l: Luchador }) {
   const guarda = async () => { const r = await descargar(await fotoFicha(l), `guia-${nombreArchivo(l.nombre)}.jpg`); avisar(r.texto, r.bien ? 'bien' : 'mal'); };
   return <section class="ficha" aria-label={`Ficha de ${l.nombre}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); sube([...(e.dataTransfer?.files ?? [])]); }}>
     <div class="hoja">{f ? (f.blob || f.portada ? <Foto r={f} alt={`Ficha de ${l.nombre}`} /> : <div class="lejos"><p>La ficha está lista en Kling.</p><div class="acciones"><Traer r={f} d={d} /><Fuera r={f} /></div></div>) : <Guia l={l} />}</div>
-    <p class="pie">{f ? 'Esta ficha acompaña a cada dibujo para que el personaje salga siempre igual.' : 'Guía hecha por la app. Con una ficha dibujada en Kling, el personaje sale igual en todos los planos.'}</p>
+    <p class="pie">{f ? 'Esta ficha acompaña a cada dibujo para que el personaje salga siempre igual.' : 'Guía hecha por la app. El taller dibuja la ficha de verdad con el primer pedido, y con ella el personaje sale igual en todos los planos.'}</p>
     {l.tarea ? <Tarea t={l.tarea} d={d} /> : null}
-    <div class="acciones"><Generar que="imagen" t={l.tarea} hacer={() => pedirFicha(l.lado)} tono={f ? 'normal' : 'principal'}>{f ? 'Dibujar otra' : 'Dibujar la ficha'}</Generar><Boton icono="subir" ocupado={va} disabled={va || enMarcha(l.tarea)} onClick={() => elegirArchivos('image/*', false, sube)}>Subir ficha</Boton><Copiar texto={() => ordenFicha(p, l)}>Copiar orden</Copiar><Boton icono="bajar" onClick={() => void guarda()}>Guardar guía</Boton></div>
+    <div class="acciones">{kling.value.fase === 'lista' ? <Generar que="imagen" t={l.tarea} hacer={() => pedirFicha(l.lado)}>{f ? 'Dibujar otra' : 'Dibujar la ficha'}</Generar> : null}{f ? <OtraVez que="imagen" va={l.rehacer === 'imagen'} al={(si) => editarLuchador(l.lado, (x) => { if (si) { x.rehacer = 'imagen'; x.semilla = (x.semilla ?? 0) + 1; } else { delete x.rehacer; x.semilla = Math.max(0, (x.semilla ?? 1) - 1); } }, false)} /> : null}<Boton icono="subir" ocupado={va} disabled={va || enMarcha(l.tarea)} onClick={() => elegirArchivos('image/*', false, sube)}>Subir ficha</Boton><Copiar texto={() => ordenFicha(p, l)}>Copiar orden</Copiar><Boton icono="bajar" onClick={() => void guarda()}>Guardar guía</Boton></div>
     <Versiones l={l.fichas} elegida={f} titulo="Otras fichas" al={(r) => editarLuchador(l.lado, (x) => { x.ficha = r; })} />
   </section>;
 }
@@ -50,8 +52,9 @@ function Taller({ p, l }: { p: Proyecto; l: Luchador }) {
 const cambio = new Set<string>();
 export function EstacionPersonajes() {
   const p = proyecto.value, ls = p.luchadores, [ve, pon] = useState<Lado>('A'); if (!ls) return <Cab>Los luchadores aparecen cuando el guion está escrito.</Cab>;
-  return <><Cab>Fija cómo es cada uno. Arrastra para girarlos, cambia lo que quieras y dibuja su ficha.</Cab>
+  return <><Cab>Fija cómo es cada uno. Arrastra para girarlos, cambia lo que quieras y sigue.</Cab>
+    <BandaTaller que="imagen" />
     <div class="cual" role="group" aria-label="Luchador">{ls.map((l) => <button key={l.lado} type="button" aria-pressed={ve === l.lado} class={ve === l.lado ? 'si' : ''} onClick={() => pon(l.lado)}>{l.nombre}</button>)}</div>
     <div class={`personajes ve-${ve.toLowerCase()}`}><Taller p={p} l={ls[0]} /><Taller p={p} l={ls[1]} /></div>
-    <Siguiente nota={ls.every((l) => l.ficha) ? 'Las dos fichas están listas.' : 'Puedes seguir sin fichas, pero los personajes cambiarán más de un dibujo a otro.'} /></>;
+    <Siguiente nota={ls.every((l) => l.ficha) ? 'Las dos fichas están listas.' : 'Las fichas llegan con el primer pedido al taller.'} /></>;
 }

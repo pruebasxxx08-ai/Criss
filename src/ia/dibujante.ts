@@ -51,6 +51,11 @@ export function ordenVideo(p: Proyecto, x: Plano, seg: number, op: { sonido: boo
   const son = op.sonido ? `Sound: ${x.sonidos.filter((q) => q !== 'silencio').map((q) => SON[q]).join(', ') || 'wind and cloth'}. No music, no voices, no narration.` : 'No sound.';
   return [`${s.video}. Start exactly from the first frame and keep the same characters, outfits, colors and line style.`, punto(x.videoEn || x.imagenEn || x.descripcion), `Camera: ${CAM[x.camara]}.`, ritmo, op.final ? 'End exactly on the last frame.' : 'One single shot, no cuts.', 'Snappy key poses, smear frames on fast moves, strong follow-through, speed lines. It must look drawn by hand, not like 3D.', son, 'No burned-in subtitles, no text, clean frame.'].join(' ');
 }
+/** Orden de movimiento para el animador del taller gratis: corta, sin sonido y con las notas que ese modelo espera al final. */
+export function ordenMovimiento(p: Proyecto, x: Plano, motor: 'anime' | 'rapido', fuerte: boolean): string {
+  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, ritmo = g < 0 ? 'One continuous action; hair, cloth and light never stop moving.' : `Quick wind-up, ${g < 0.45 ? 'the hit lands early' : 'the hit lands past the middle'} with a white flash, then a hard recoil with flying debris.`;
+  return [`${ESTILO[p.ajustes.estilo].video}. ${punto(x.videoEn || x.imagenEn || x.descripcion)}`, `Camera: ${CAM[x.camara]}.`, ritmo, 'Same characters, outfits and colors in every frame. Snappy key poses, smear frames, speed lines, strong follow-through. One single shot.', motor === 'anime' ? `aesthetic score: 5.5. motion score: ${fuerte ? '4.0' : '3.0'}. There is no text in the video.` : 'No text.'].join(' ');
+}
 
 export interface Revision { nota: number; texto: string; arreglo: string }
 /** Mira una imagen terminada y la compara con las fichas. */

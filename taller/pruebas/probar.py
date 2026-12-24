@@ -266,6 +266,25 @@ def pedido_con_mis_dibujos():
 
 
 @prueba
+def repetir_solo_el_clip():
+    """Animar otra vez con el dibujo que ya se eligió, aunque su orden haya cambiado después."""
+    p = pedido(fichas=[], motor='rapido', planos=[{**pedido()['planos'][1], 'ref': []}])
+    c = carpeta('repetir', p)
+    _, m = taller.fabricar(c, lambda **d: None)
+    d, k = (next(q for q in m['piezas'] if q['tipo'] == t) for t in ('dibujo', 'clip'))
+    p['planos'][0] |= {'n': 7, 'img': 'Otra orden distinta', 'usa': d['h'], 'sv': 555}
+    (c / 'pedido.json').write_text(json.dumps(taller.validar(p)))
+    antes = {a.name for a in (c / 'piezas').iterdir()}
+    _, m = taller.fabricar(c, lambda **d: None)
+    d2, k2 = (next(q for q in m['piezas'] if q['tipo'] == t) for t in ('dibujo', 'clip'))
+    nuevos = {a.name for a in (c / 'piezas').iterdir()} - antes
+    assert d2['h'] == d['h'] and d2['n'] == 7 and k2['h'] != k['h'] and len(nuevos) == 1 and nuevos.pop().startswith('clip-007-'), (d, d2, k, k2)
+    # Si la pieza ya no está en la carpeta, se dibuja con su orden y no falla.
+    q = taller.Obra(carpeta('repetir2', p))
+    assert not q.ya_dibujo and q.h_dibujo[7] != d['h'] and len(q.dibujos_pendientes()) == 1
+
+
+@prueba
 def avisos_claros():
     c = carpeta('sin', pedido())
     malo = json.loads(Path(os.environ['TALLER_CATALOGO']).read_text()); malo['dibujo']['tronco'] = [[str(E / 'klein-gguf'), 'no-existe']]

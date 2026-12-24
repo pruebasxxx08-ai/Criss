@@ -46,6 +46,8 @@ export const reloj = (f: number, fps = 24): string => {
   const s = Math.floor(f / fps);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.${String(Math.floor(f % fps)).padStart(2, '0')}`;
 };
+/** Un tiempo de espera dicho a ojo: «unos 20 minutos», «unas 2 horas y media». */
+export const rato = (m: number): string => { if (m < 55) return `unos ${Math.max(5, Math.round(m / 5) * 5)} minutos`; const h = Math.round(m / 30) / 2, e = Math.floor(h), y = h % 1 ? ' y media' : ''; return e === 1 ? `alrededor de una hora${y}` : `unas ${e} horas${y}`; };
 export const plural = (n: number, uno: string, varios: string): string => `${n.toLocaleString('es')} ${n === 1 ? uno : varios}`;
 export const megas = (b: number): string => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0).replace('.', ',')} MB`);
 

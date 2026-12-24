@@ -86,6 +86,7 @@ def escribir_pedido(datos):
 def validar(d):
     txt = lambda v, n: str(v or '')[:n]
     ent = lambda v, a, b, x: max(a, min(b, int(v))) if isinstance(v, (int, float)) and math.isfinite(v) else x
+    pieza = lambda v: v if isinstance(v, str) and re.fullmatch(r'[0-9a-f]{10}', v) else ''
     if not isinstance(d, dict) or not isinstance(d.get('planos'), list):
         raise Aviso('Ese pedido no se entiende. Actualiza la app y cópialo otra vez.')
     if ent(d.get('v'), 0, 999, 0) > VERSION:
@@ -97,7 +98,7 @@ def validar(d):
     }
     for f in (d.get('fichas') or [])[:4]:
         if isinstance(f, dict) and f.get('l') in ('A', 'B'):
-            r['fichas'].append({'l': f['l'], 'en': txt(f.get('en'), 4000), 's': ent(f.get('s'), 0, 2**31 - 1, 1), 'trae': bool(f.get('trae'))})
+            r['fichas'].append({'l': f['l'], 'en': txt(f.get('en'), 4000), 's': ent(f.get('s'), 0, 2**31 - 1, 1), 'usa': pieza(f.get('usa')), 'trae': bool(f.get('trae'))})
     vistos = set()
     for p in d['planos'][:160]:
         if not isinstance(p, dict):
@@ -109,7 +110,7 @@ def validar(d):
         f = ent(p.get('f'), 0, 121, 0)
         r['planos'].append({
             'n': n, 'id': re.sub(r'[^A-Za-z0-9_-]', '', txt(p.get('id'), 60)), 'img': txt(p.get('img'), 5000), 'ref': [x for x in (p.get('ref') or []) if x in ('A', 'B')][:2],
-            's': ent(p.get('s'), 0, 2**31 - 1, n), 'vid': txt(p.get('vid'), 3000), 'f': max(9, (f + 2) // 4 * 4 + 1) if f and p.get('vid') else 0,
+            's': ent(p.get('s'), 0, 2**31 - 1, n), 'usa': pieza(p.get('usa')), 'sv': ent(p.get('sv'), 0, 2**31 - 1, ent(p.get('s'), 0, 2**31 - 1, n)), 'vid': txt(p.get('vid'), 3000), 'f': max(9, (f + 2) // 4 * 4 + 1) if f and p.get('vid') else 0,
             'fps': ent(p.get('fps'), 8, 30, 16), 'trae': bool(p.get('trae')), 'dibujo': p.get('dibujo') is not False,
         })
     if not r['planos'] and not r['fichas']:
@@ -137,9 +138,13 @@ class Obra:
         self.formato = MEDIDAS[self.p['formato']]
         if os.environ.get('TALLER_MEDIDAS'):  # pruebas con modelos enanos
             self.formato = json.loads(os.environ['TALLER_MEDIDAS'])[self.p['formato']]
-        self.h_ficha = {f['l']: huella('ficha', f['en'], f['s'], self.formato['dibujo'], self._traido(f"ficha-{f['l']}") if f['trae'] else '') for f in self.p['fichas']}
-        self.h_dibujo = {x['n']: huella('dibujo', x['img'], x['s'], self.formato['dibujo'], [self.h_ficha.get(l, '') for l in x['ref']], self._traido(f"{x['n']:02d}") if x['trae'] else '') for x in self.p['planos']}
-        self.h_clip = {x['n']: huella('clip', self.h_dibujo[x['n']], x['vid'], x['f'], x['fps'], x['s'], self.p['motor'], self.formato[self.p['calidad']]) for x in self.p['planos'] if x['f']}
+        # `usa` es la pieza que la persona ya tiene en la app: si sigue aquí, se anima esa misma y no otra parecida.
+        ya = {'-'.join((a.name.split('-')[0], a.stem.split('-')[-1])): a for a in self.piezas.glob('*.webp')}
+        self.ya_ficha = {f['l']: ya[f"ficha-{f['usa']}"] for f in self.p['fichas'] if f"ficha-{f['usa']}" in ya}
+        self.ya_dibujo = {x['n']: ya[f"dibujo-{x['usa']}"] for x in self.p['planos'] if f"dibujo-{x['usa']}" in ya}
+        self.h_ficha = {f['l']: f['usa'] if f['l'] in self.ya_ficha else huella('ficha', f['en'], f['s'], self.formato['dibujo'], self._traido(f"ficha-{f['l']}") if f['trae'] else '') for f in self.p['fichas']}
+        self.h_dibujo = {x['n']: x['usa'] if x['n'] in self.ya_dibujo else huella('dibujo', x['img'], x['s'], self.formato['dibujo'], [self.h_ficha.get(l, '') for l in x['ref']], self._traido(f"{x['n']:02d}") if x['trae'] else '') for x in self.p['planos']}
+        self.h_clip = {x['n']: huella('clip', self.h_dibujo[x['n']], x['vid'], x['f'], x['fps'], x['sv'], self.p['motor'], self.formato[self.p['calidad']]) for x in self.p['planos'] if x['f']}
 
     def _traido(self, nombre):
         a = self.traido(nombre)
@@ -149,10 +154,10 @@ class Obra:
         return next((a for a in sorted(self.trae.glob(f'{nombre}.*')) if a.suffix.lower() in ('.webp', '.jpg', '.jpeg', '.png')), None) if self.trae.is_dir() else None
 
     def ficha(self, l):
-        return self.piezas / f'ficha-{l}-{self.h_ficha[l]}.webp'
+        return self.ya_ficha.get(l) or self.piezas / f'ficha-{l}-{self.h_ficha[l]}.webp'
 
     def dibujo(self, n):
-        return self.piezas / f'dibujo-{n:03d}-{self.h_dibujo[n]}.webp'
+        return self.ya_dibujo.get(n) or self.piezas / f'dibujo-{n:03d}-{self.h_dibujo[n]}.webp'
 
     def clip(self, n):
         return self.piezas / f'clip-{n:03d}-{self.h_clip[n]}.mp4'
@@ -590,7 +595,7 @@ class Animador:
                 self.mitad(cual)
                 for x in planos:
                     n, (w, h) = x['n'], self.medida
-                    ruido = torch.randn((1, 16, (x['f'] - 1) // 4 + 1, h // 8, w // 8), generator=torch.Generator('cpu').manual_seed(x['s'])) if cual == 'alto' else latentes[n]
+                    ruido = torch.randn((1, 16, (x['f'] - 1) // 4 + 1, h // 8, w // 8), generator=torch.Generator('cpu').manual_seed(x['sv'])) if cual == 'alto' else latentes[n]
                     if (x['f'] - 1) // 4 * (h // 16) * (w // 16) > 20_000 and 0 < self.gigas < 20:
                         ahorrar(self.m)
                     avance.plano(x, cual)
@@ -734,11 +739,11 @@ def empaquetar(o, destino):
             m['faltan'].append(datos)
 
     for f in o.p['fichas']:
-        meter(o.ficha(f['l']), f"fichas/{f['l']}.webp", tipo='ficha', l=f['l'], s=f['s'])
+        meter(o.ficha(f['l']), f"fichas/{f['l']}.webp", tipo='ficha', l=f['l'], s=f['s'], h=o.h_ficha[f['l']], trae=f['trae'])
     for x in o.p['planos']:
-        meter(o.dibujo(x['n']), f"dibujos/{x['n']:02d}.webp", tipo='dibujo', n=x['n'], id=x['id'], s=x['s'])
+        meter(o.dibujo(x['n']), f"dibujos/{x['n']:02d}.webp", tipo='dibujo', n=x['n'], id=x['id'], s=x['s'], h=o.h_dibujo[x['n']], trae=x['trae'])
         if x['f'] and not o.p['solo']:
-            meter(o.clip(x['n']), f"clips/{x['n']:02d}.mp4", tipo='clip', n=x['n'], id=x['id'], s=x['s'], fps=x['fps'], f=x['f'])
+            meter(o.clip(x['n']), f"clips/{x['n']:02d}.mp4", tipo='clip', n=x['n'], id=x['id'], s=x['sv'], h=o.h_clip[x['n']], fps=x['fps'], f=x['f'])
 
     def escribir(t):
         with zipfile.ZipFile(t, 'w', zipfile.ZIP_STORED) as z:

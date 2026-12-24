@@ -39,11 +39,12 @@ export interface Recurso {
   id: string;
   tipo: 'imagen' | 'video';
   /** De dónde salió: el generador, un archivo tuyo o el boceto de la app. */
-  origen: 'kling' | 'canva' | 'archivo';
+  origen: 'kling' | 'canva' | 'taller' | 'archivo';
   /** Copia guardada en la app (se ve siempre). */
   blob?: string;
   /** Enlace del generador: sirve como entrada del siguiente paso, pero la página no puede mostrarlo sola. */
   url?: string;
+  /** Número de la tarea en Kling, o huella de la pieza en el taller gratis. */
   tarea?: string;
   nombre?: string;
   ancho?: number; alto?: number;
@@ -72,6 +73,9 @@ export interface Luchador {
   ficha?: Recurso;
   fichas: Recurso[];
   tarea?: TareaGen;
+  /** Versión que se pide al taller gratis (otro número, otro dibujo) y si hay que rehacerla aunque ya exista. */
+  semilla?: number;
+  rehacer?: 'imagen';
 }
 
 export const EJES = ['fuerza', 'velocidad', 'resistencia', 'tecnica', 'energia', 'estrategia'] as const;
@@ -159,6 +163,10 @@ export interface Plano {
   video?: Recurso;
   videos: Recurso[];
   tarea?: TareaGen;
+  /** Versión del dibujo y del clip que se piden al taller gratis, y qué hay que rehacer aunque ya exista. */
+  semilla?: number;
+  semillaVideo?: number;
+  rehacer?: 'imagen' | 'video';
   /** Qué se usa en el montaje; `auto` elige lo mejor que haya. */
   fuente: 'auto' | 'video' | 'imagen' | 'boceto';
   /** Segundo del clip por el que empieza el plano y su velocidad. */

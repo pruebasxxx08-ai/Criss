@@ -9,7 +9,7 @@ import { obra, pararObra, producir, tropiezo } from '../nucleo/fabrica';
 import { activas, kling, vigilar } from '../motores/cola';
 
 export const vista = signal<'inicio' | 'fabrica'>('inicio');
-export const panel = signal<'kling' | null>(null);
+export const panel = signal<'taller' | 'kling' | null>(null);
 /** Plano que se está mirando de cerca en Guion, Imágenes o Videos. */
 export const abierto = signal<{ id: string; como: 'guion' | 'imagen' | 'video' } | null>(null);
 export interface Borrador { a: string; b: string; propioA: string; propioB: string; ajustes: Ajustes }

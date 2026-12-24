@@ -70,20 +70,21 @@ export function validarRecurso(v: unknown): Recurso | undefined {
   const o = obj(v), tipo = o.tipo === 'video' ? 'video' : o.tipo === 'imagen' ? 'imagen' : null; if (!tipo) return undefined;
   const blob = typeof o.blob === 'string' && o.blob ? o.blob : undefined, url = typeof o.url === 'string' && o.url.startsWith('https://') ? o.url : undefined, tarea = typeof o.tarea === 'string' && o.tarea ? o.tarea : undefined;
   if (!blob && !url && !tarea) return undefined;
-  const r: Recurso = { id: texto(o.id, 60, uid('r')), tipo, origen: o.origen === 'kling' ? 'kling' : o.origen === 'canva' ? 'canva' : 'archivo', creado: numero(o.creado, 0, 9e15, 0) };
+  const r: Recurso = { id: texto(o.id, 60, uid('r')), tipo, origen: o.origen === 'kling' ? 'kling' : o.origen === 'canva' ? 'canva' : o.origen === 'taller' ? 'taller' : 'archivo', creado: numero(o.creado, 0, 9e15, 0) };
   if (blob) r.blob = blob; if (url) r.url = url; if (tarea) r.tarea = tarea; if (o.mudo === true) r.mudo = true;
   const nom = texto(o.nombre, 160); if (nom) r.nombre = nom;
   for (const k of ['ancho', 'alto', 'dur'] as const) { const n = numero(o[k], 0, 1e5, 0); if (n > 0) r[k] = n; }
   if (typeof o.portada === 'string' && o.portada) r.portada = o.portada;
   return r;
 }
+const version = (k: 'semilla' | 'semillaVideo', v: unknown): Record<string, number> => { const n = Math.round(numero(v, 0, 9999, 0)); return n ? { [k]: n } : {}; };
 const recursos = (v: unknown): Recurso[] => lista(v).map(validarRecurso).filter((x): x is Recurso => !!x).slice(-12);
 
 export function validarLuchador(v: unknown, l: Lado, base = ''): Luchador {
   const o = obj(v), i = l === 'A' ? 0 : 1, ficha = validarRecurso(o.ficha), ta = tarea(o.tarea);
   return {
     lado: l, base: texto(o.base ?? base, 80, base), nombre: texto(o.nombre, 40, l === 'A' ? 'Luchador azul' : 'Luchador rojo'), apodo: texto(o.apodo, 70), historia: texto(o.historia, 500), estilo: texto(o.estilo, 260),
-    aspectoEn: texto(o.aspectoEn ?? o.aspecto_en, 900), aspecto: validarAspecto(o.aspecto, i), tecnicas: tecnicas(o.tecnicas), frase: texto(o.frase, 160), ...(ficha ? { ficha } : {}), fichas: recursos(o.fichas), ...(ta ? { tarea: ta } : {}),
+    aspectoEn: texto(o.aspectoEn ?? o.aspecto_en, 900), aspecto: validarAspecto(o.aspecto, i), tecnicas: tecnicas(o.tecnicas), frase: texto(o.frase, 160), ...(ficha ? { ficha } : {}), fichas: recursos(o.fichas), ...(ta ? { tarea: ta } : {}), ...version('semilla', o.semilla), ...(o.rehacer === 'imagen' ? { rehacer: 'imagen' as const } : {}),
   };
 }
 const ALIAS_FONDO: Record<string, TipoFondo> = { oceano: 'mar', playa: 'mar', puerto: 'mar', calle: 'ciudad', azotea: 'ciudad', arena: 'estadio', coliseo: 'estadio', torneo: 'estadio', montana: 'cantera', canon: 'cantera', santuario: 'templo', hielo: 'nieve', lava: 'volcan', nubes: 'cielo', campo: 'pradera', selva: 'bosque', castillo: 'ruinas' };
@@ -147,6 +148,7 @@ export function validarPlano(v: unknown, acto = 0): Plano {
   };
   if (dt) p.dialogo = { quien: dq === 'narrador' || dq === 'narradora' ? 'narrador' : lado(dq, quien), texto: dt };
   if (on) p.onoma = on; if (im) p.imagen = im; if (vi) p.video = vi; if (ta) p.tarea = ta;
+  Object.assign(p, version('semilla', o.semilla), version('semillaVideo', o.semillaVideo)); if (o.rehacer === 'imagen' || o.rehacer === 'video') p.rehacer = o.rehacer;
   if (rv.texto) p.revision = { nota: numero(rv.nota, 0, 10, 5), texto: texto(rv.texto, 600) };
   return p;
 }

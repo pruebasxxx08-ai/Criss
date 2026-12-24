@@ -11,6 +11,7 @@ import { Avisos, Boton, Icono } from './piezas';
 import { irA, panel, salir, vista } from './ruta';
 import { ESTACIONES } from './textos';
 import { PanelKling } from './kling';
+import { PanelTaller } from './gratis';
 import { EstacionDuelo, EstacionPoder } from './poder';
 import { EstacionGuion } from './guion';
 import { EstacionPersonajes } from './personajes';
@@ -19,6 +20,7 @@ import { EstacionMontaje } from './montaje';
 
 function EstadoKling() {
   const k = kling.value, t = k.fase === 'lista' ? (k.cuenta?.creditos == null ? 'Kling conectado' : `${Math.floor(k.cuenta.creditos).toLocaleString('es')} créditos`) : k.fase === 'mirando' ? 'Kling' : k.fase === 'detectada' ? 'Entrar en Kling' : k.fase === 'caducada' ? 'Kling caducó' : 'Conectar Kling';
+  if (k.fase === 'mirando' || k.fase === 'sin' || k.fase === 'error') return null;
   return <button type="button" class={`kling ${k.fase}`} aria-label={k.fase === 'lista' ? `Kling conectado. ${t}` : t} onClick={() => { panel.value = 'kling'; }}><i aria-hidden="true" /><span class="largo">{t}</span><span class="corto" aria-hidden="true">{k.cuenta?.creditos != null ? Math.floor(k.cuenta.creditos).toLocaleString('es') : 'Kling'}</span></button>;
 }
 function Guardado() { const g = guardado.value, p = proyecto.value; if (p.ejemplo) return <span class="guardado">Ejemplo: si lo cambias, se guarda como tuyo</span>; const t = g.fase === 'error' ? `Sin guardar. ${g.texto}` : g.fase === 'guardando' || g.fase === 'pendiente' ? 'Guardando' : g.fase === 'listo' ? (g.donde === 'cuenta' ? 'Guardado' : g.donde === 'navegador' ? 'Guardado en este navegador' : 'Solo en esta pestaña') : ''; return <span class={`guardado ${g.fase}`} role={g.fase === 'error' ? 'alert' : undefined} title={t}>{t}</span>; }
@@ -53,6 +55,6 @@ export function App() {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (vista.value !== 'fabrica' || obra.value || escribiendo(e) || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return; e.preventDefault(); if (e.shiftKey) rehacer(); else deshacer(); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, []);
   return <div class={`app ${vista.value}${f && p.ajustes.formato === '9:16' ? ' vertical' : ''}`} style={{ '--a': c.a, '--b': c.b, '--at': c.at, '--bt': c.bt, '--al': c.al, '--bl': c.bl, '--an': c.an, '--bn': c.bn }}>
     <Cabecera />{f ? <><Linea /><main class="fabrica" key={estacion.value}><Estacion /></main></> : <Inicio />}
-    {panel.value === 'kling' ? <PanelKling /> : null}<Avisos />
+    {panel.value === 'taller' ? <PanelTaller /> : panel.value === 'kling' ? <PanelKling /> : null}<Avisos />
   </div>;
 }
