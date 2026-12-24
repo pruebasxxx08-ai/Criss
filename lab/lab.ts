@@ -56,8 +56,8 @@ import type { Accion, Encuadre, Camara, Hora, TipoFondo } from '../src/nucleo/ti
 export const SUZU: Aspecto = { complexion: 'femenino', piel: '#f3cbab', pelo: '#2f9a92', ojos: '#8256d8', peinado: 'asimetrico', mirada: 'sereno', atuendo: 'abrigo', c1: '#f5f2ec', c2: '#3a4389', c3: '#4b55a8', arma: 'lanza', elemento: 'rayo', aura: '#7fdcff', extras: ['vendas'] };
 export const DOGEN: Aspecto = { complexion: 'coloso', piel: '#b06f4c', pelo: '#b9502c', ojos: '#ffb03a', peinado: 'calvo', mirada: 'feroz', atuendo: 'vendas', c1: '#e8dcc6', c2: '#4f7350', c3: '#b98a3c', arma: 'ninguna', elemento: 'fuego', aura: '#ff7a3a', extras: ['barba', 'cicatriz'] };
 const rep: Reparto = { A: SUZU, B: DOGEN, sA: 11, sB: 23 };
-(window as never as Record<string, unknown>).planos = (lista: [Accion, Encuadre, ('A' | 'B')?, TipoFondo?, Hora?, Camara?, string?][], modo: 'color' | 'lapiz' = 'color', cols = 6, dur = 48) => {
-  const cw = Math.floor(1920 / cols), ch = Math.round((cw * 9) / 16), c = document.createElement('canvas'); c.width = 1920; c.height = ch * lista.length; document.body.replaceChildren(c); const g = c.getContext('2d')!;
+(window as never as Record<string, unknown>).planos = (lista: [Accion, Encuadre, ('A' | 'B')?, TipoFondo?, Hora?, Camara?, string?][], modo: 'color' | 'lapiz' = 'color', cols = 6, dur = 48, alto = false) => {
+  const cw = Math.floor(1920 / cols), ch = Math.round(alto ? (cw * 16) / 9 : (cw * 9) / 16), c = document.createElement('canvas'); c.width = 1920; c.height = ch * lista.length; document.body.replaceChildren(c); const g = c.getContext('2d')!;
   lista.forEach(([accion, encuadre, quien = 'A', tipo = 'cantera', hora = 'atardecer', camara = 'fija', id = 'p' + accion], j) => {
     const p: PlanoDibujo = { id, quien, accion, encuadre, camara, dur, golpe: -1, efectos: ['velocidad', 'aura'], sonidos: [], dialogo: accion === 'dialogo' ? { quien, texto: 'x' } : undefined } as PlanoDibujo; const h = golpeDe(p);
     const fs = h < 0 ? Array.from({ length: cols }, (_, i) => Math.round((i / cols) * dur)) : [0, h - 6, h - 1, h, h + 7, h + 17, h + 24].slice(0, cols);

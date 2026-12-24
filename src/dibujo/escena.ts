@@ -207,6 +207,8 @@ function bano(a: Aspecto, L: Luz): Aspecto {
 }
 const mirarFondo = (c: Col, L: Luz): Col => [mezcla(c[1], '#ffffff', 0.6), mezcla(c[1], L.cielo[1], 0.35), mezcla(c[2], L.cielo[0], 0.45)];
 
+/** Acciones en las que se tocan: giradas del todo, el golpe quedaría tapado. */
+const CONTACTO = new Set<string>(['punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'esquiva', 'aire']), LARGO = new Set<string>(['paisaje', 'energia', 'tecnica', 'explosion']);
 function camara(W: number, H: number, plano: PlanoDibujo, t0: Toma, k: number, t: number, f: number, tg: number, s: number, idn: number, cabeza: V3 | null): Vista {
   const enc = t0.fuerza ?? plano.encuadre, solo = t0.solo, frente = solo ? (solo === 'A' ? 1 : -1) : s; // el luchador A siempre mira a la derecha
   const c: V3 = [...t0.foco]; let d: number, el: number, fov: number, az: number, giro = 0;
@@ -223,10 +225,21 @@ function camara(W: number, H: number, plano: PlanoDibujo, t0: Toma, k: number, t
     case 'hombro': d = 4.2; el = 5; fov = 34; az = (90 + 58) * -frente; break;
   }
   if (t0.el !== undefined) el += t0.el;
-  d *= (t0.dist ?? 1) * k; if (enc === 'general' && plano.accion === 'paisaje') d = t0.dist!;
+  d *= (t0.dist ?? 1) * k; const lejos = enc === 'general' && plano.accion === 'paisaje', vert = H > W; if (lejos) d = t0.dist!;
+  if (vert) {
+    // En vertical los dos se colocan en profundidad, uno cerca y otro al fondo, y la cámara busca la distancia a la que caben justos.
+    if (solo) d *= enc === 'general' ? 0.64 : enc === 'entero' ? 0.82 : 0.94;
+    else if (enc !== 'hombro') {
+      const junto = CONTACTO.has(plano.accion); az = (idn % 2 ? 1 : -1) * s * (junto ? 34 : LARGO.has(plano.accion) ? 64 : 56); d *= enc === 'general' ? 0.66 : 0.8; if (lejos) { el = 4; c[1] = 1.7; } const cae = plano.accion === 'final'; if (cae) { az *= 0.75; c[0] = 0.42 * s; }
+      const a = (az * Math.PI) / 180, th = Math.tan((fov * Math.PI) / 360) / 0.8; let cabe = 0;
+      for (const q of [t0.a, t0.d]) if (q.ver) { const x = q.p[0] - c[0], z = q.p[2] - c[2], ancho = cae && q === t0.d ? 1.02 : giro ? 0.72 : 0.46; cabe = Math.max(cabe, (Math.abs(x * Math.cos(a) - z * Math.sin(a)) + ancho * k) / th + x * Math.sin(a) + z * Math.cos(a)); }
+      d = lerp(d, clamp(cabe, d * 0.62, d * 1.6), 0.75);
+    }
+    if (!cabeza || !solo || enc === 'general' || enc === 'entero') c[1] += d * 0.07;
+  }
   const e = smooth(t), cm: Camara = plano.camara;
   if (cm === 'empuje') d *= lerp(1.08, 0.84, e); else if (cm === 'alejar') d *= lerp(0.8, 1.12, ease.out(t)); else if (cm === 'orbita') az += lerp(-17, 17, e) * s;
-  let dx = 0, dy = 0; if (cm === 'paneo_izq') dx = lerp(0.16, -0.16, e) * d; if (cm === 'paneo_der') dx = lerp(-0.16, 0.16, e) * d; if (cm === 'subir') { dy = lerp(-0.13, 0.1, e) * d; el += lerp(-5, 6, e); }
+  let dx = 0, dy = 0; const pa = vert ? 0.045 : 0.16; if (cm === 'paneo_izq') dx = lerp(pa, -pa, e) * d; if (cm === 'paneo_der') dx = lerp(-pa, pa, e) * d; if (cm === 'subir') { dy = lerp(-0.13, 0.1, e) * d; el += lerp(-5, 6, e); }
   let am = cm === 'temblor' || plano.efectos.includes('temblor') ? 0.006 : 0.0016; if (tg >= 0 && tg < 16) am += 0.03 * Math.exp(-tg / 4.5);
   const tx = noise1(f * 0.9, 3) * am * d * 2, ty = noise1(f * 0.9, 9) * am * d * 2;
   const A = (az * Math.PI) / 180, B = (el * Math.PI) / 180, o: V3 = [c[0] + dx + tx + Math.sin(A) * Math.cos(B) * d, c[1] + dy + ty + Math.sin(B) * d, c[2] + Math.cos(A) * Math.cos(B) * d];
