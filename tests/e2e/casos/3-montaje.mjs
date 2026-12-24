@@ -14,6 +14,22 @@ export default ({ caso, igual, cierto, hasta, dormir }) => {
   caso('montaje: el reloj va a la velocidad de verdad', { prisa: 1 }, async (h) => {
     const { p } = h; await ejemplo(h); await p.getByRole('button', { name: 'Reproducir', exact: true }).click(); await hasta(async () => (await momento(p)) > 12, 'que arranque'); const a = await p.evaluate(() => [performance.now(), +document.querySelector('.barra').value]); await dormir(2500); const b = await p.evaluate(() => [performance.now(), +document.querySelector('.barra').value]), fps = (b[1] - a[1]) / ((b[0] - a[0]) / 1000); cierto(fps > 22.5 && fps < 25.5, `va a ${fps.toFixed(1)} fotogramas por segundo`);
   });
+  caso('montaje: aunque los dibujos tarden, nunca asoma el boceto entre ellos', {}, async (h) => {
+    const { p } = h; await p.route(/\/ej\d+[^/]*\.(webp|mp4)/, async (r) => { await dormir(450); await r.continue().catch(() => undefined); });
+    // Cuenta cómo se pinta cada fotograma: con un dibujo o un clip de verdad, o con las formas del boceto.
+    await p.addInitScript(() => {
+      const c = (window.__pintado = { real: 0, boceto: 0 }), P = CanvasRenderingContext2D.prototype, { fillRect, drawImage, fill } = P; let hoy = null; const mio = (g) => !!g.canvas.closest?.('.pantalla');
+      P.fillRect = function (...a) { if (a[0] === 0 && a[1] === 0 && a[2] === this.canvas.width && a[3] === this.canvas.height && this.fillStyle === '#0f0d14' && mio(this)) { if (hoy) { if (hoy.im) c.real++; else if (hoy.formas > 20) c.boceto++; } hoy = { im: false, formas: 0 }; } return fillRect.apply(this, a); };
+      P.drawImage = function (...a) { if (hoy && mio(this) && (a[0] instanceof ImageBitmap || a[0] instanceof HTMLVideoElement)) hoy.im = true; return drawImage.apply(this, a); };
+      P.fill = function (...a) { if (hoy && mio(this)) hoy.formas++; return fill.apply(this, a); };
+    });
+    await ejemplo(h); await p.getByRole('button', { name: 'Reproducir', exact: true }).click(); await hasta(async () => (await momento(p)) > 260, 'que avance once segundos', 20000); const c = await p.evaluate(() => window.__pintado); cierto(c.real > 60, `apenas pintó: ${JSON.stringify(c)}`); igual(c.boceto, 0, 'fotogramas en boceto');
+  });
+  caso('montaje: el clip enseña el fotograma que toca', {}, async (h) => {
+    const { p } = h; await ejemplo(h); const plano = p.locator('.tiempo-linea li button').nth(8), va = async (f) => { await p.getByLabel('Momento de la pelea').evaluate((e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, f); await dormir(700); return huella(p); };
+    await plano.click({ position: { x: 1, y: 20 } }); await hasta(async () => (await p.locator('.pasos-mando b').textContent()) === 'Plano 9', 'ir al plano 9'); await dormir(900); while ((await p.locator('.pasos-mando b').textContent()) === 'Plano 9') await p.locator('body').press('ArrowLeft').then(() => dormir(60)); const d = (await momento(p)) + 1;
+    const a = await va(d + 1), b = await va(d + 12), c = await va(d + 22); cierto(a !== b && b !== c && a !== c, 'el clip no pasa del primer fotograma'); igual(await va(d + 1), a, 'al volver atrás no sale el mismo fotograma');
+  });
   caso('montaje: repetir y quitar fotogramas, y deshacer', {}, async (h) => {
     const { p, guardado } = h; await ejemplo(h); await p.locator('.tiempo-linea li button').nth(3).click({ position: { x: 2, y: 20 } }); await dormir(200); const max = async () => Number(await p.getByLabel('Momento de la pelea').getAttribute('max')), n = await max(); await p.locator('.tira .celda').nth(4).click(); await p.locator('.retoques').getByText('Quitar', { exact: false }).first().click(); await hasta(async () => (await max()) === n - 1, 'un fotograma menos'); const f = (await guardado())[0]; igual(Object.values(f.planos[3].marcas), ['quitar'], 'marca guardada'); cierto(!f.ejemplo, 'la copia sigue siendo de ejemplo');
     await p.getByRole('button', { name: 'Deshacer' }).click(); await hasta(async () => (await max()) === n, 'deshacer'); await p.getByRole('button', { name: 'Rehacer' }).click(); await hasta(async () => (await max()) === n - 1, 'rehacer');

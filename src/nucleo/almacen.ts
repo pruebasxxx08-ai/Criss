@@ -142,6 +142,8 @@ export async function urlArchivo(id: string): Promise<string> {
   if (id.startsWith('n:')) return '/_blob/' + id.slice(2); const m = esDeMuestra(id) && urlMuestra(id); if (m) return m;
   let u = urls.get(id); if (!u) { u = URL.createObjectURL(await leerArchivo(id)); urls.set(id, u); } return u;
 }
+/** Un clip entero como dirección propia. Así se puede saltar a cualquier fotograma aunque el servidor no dé trozos sueltos, y el iPhone lo abre siempre. Hay que soltarla con `URL.revokeObjectURL`. */
+export async function urlClip(id: string): Promise<string> { const b = await leerArchivo(id); return URL.createObjectURL(b.type.startsWith('video/') ? b : new Blob([b], { type: 'video/mp4' })); }
 export async function borrarArchivo(id: string): Promise<void> {
   if (esDeMuestra(id)) return;
   const k = id.slice(2); copia.delete(id); const u = urls.get(id); if (u) { URL.revokeObjectURL(u); urls.delete(id); }

@@ -2,10 +2,10 @@
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Luchador, Plano, Proyecto, Recurso } from '../nucleo/tipos';
-import { leerArchivo, urlArchivo } from '../nucleo/almacen';
+import { leerArchivo, urlArchivo, urlClip } from '../nucleo/almacen';
 import { hex } from '../dibujo/mates';
 import { clave, medidas, pintarBoceto, pintarLuchador } from '../montaje/bocetos';
-import { archivoDe, letras, mapa } from '../montaje/medios';
+import { Proyector, archivoDe, letras } from '../montaje/medios';
 import { type Imagen, pintar, tinta } from '../montaje/pintar';
 import { largoDe, localDe, tramoEn, tramos } from '../montaje/linea';
 
@@ -53,15 +53,13 @@ export function Boceto({ p, x, fijo, prioridad, modo = 'color', clase = '' }: { 
   }, [p.luchadores, p.escenario, x, modo], { ...(fijo !== undefined ? { fijo } : {}), ...(prioridad !== undefined ? { prioridad } : {}), tope: 720 });
   const [w, h] = medidas(p, 16); return <canvas ref={r} class={`dibujo ${clase}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={`Boceto: ${x.titulo}`} />;
 }
-/** La pelea entera, en silencio y sin parar: con sus dibujos si los tiene, y en boceto lo que falte. */
+/** La pelea entera, en silencio y sin parar: con sus clips y sus dibujos si los tiene, y en boceto lo que falte. */
 export function Cine({ p, clase = '', titulo, quieto = 0 }: { p: Proyecto; clase?: string; titulo: string; quieto?: number }) {
-  const ts = useMemo(() => tramos({ planos: p.planos.map((x) => ({ ...x, fuente: x.imagen?.blob ? 'imagen' as const : 'boceto' as const })) }), [p.planos]), n = largoDe(ts), [llegan, avisa] = useState(0), hoy = useRef<{ id: string; im: Imagen | null; pintado: boolean }>({ id: '', im: null, pintado: false });
+  const ts = useMemo(() => tramos(p), [p.planos]), n = largoDe(ts), [llegan, avisa] = useState(0), sala = useRef<Proyector | null>(null);
+  useEffect(() => () => { sala.current?.cerrar(); sala.current = null; }, []);
   const r = useLienzo((g, w, h, ms) => {
-    const f = ms === null ? quieto : Math.floor((ms / 1000) * 24 + quieto) % n, t = tramoEn(ts, f); if (!t) return;
-    const id = archivoDe(t), c = hoy.current;
-    if (id && c.id !== id) { c.id = id; c.im = null; void mapa(id).then((im) => { if (c.id !== id) return; if (im) c.im = im; else { c.id = ''; } avisa((x) => x + 1); }); const luego = ts[(ts.indexOf(t) + 1) % ts.length], otro = luego && archivoDe(luego); if (otro) void mapa(otro); }
-    // Mientras llega un dibujo se queda el anterior: así no salta de uno a otro estilo.
-    if (id && !c.im && c.pintado) return; if (!id) c.id = ''; c.pintado = true; pintar(g, w, h, p, id && !c.im ? { ...t, fuente: 'boceto' } : t, localDe(t, f), id ? c.im : null);
+    const f = ms === null ? quieto : Math.floor((ms / 1000) * 24 + quieto) % n, t = tramoEn(ts, f); if (!t) return; const q = localDe(t, f), s = (sala.current ??= new Proyector(() => avisa((x) => x + 1))), im = s.imagen(t, q, ms !== null);
+    s.adelanta(ts, t.i, f); s.parar(ms === null ? null : archivoDe(t)); if (im !== undefined) pintar(g, w, h, p, im ? t : { ...t, fuente: 'boceto' }, q, im);
   }, [p, llegan], { prioridad: 0.5, tope: 960 }), [w, h] = medidas(p, 16); return <canvas ref={r} class={`dibujo ${clase}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={titulo} />;
 }
 /** Un luchador suelto, de cuerpo entero o de cara. */
@@ -77,10 +75,13 @@ export function useUrl(id: string | undefined): string | null {
   const [u, pon] = useState<string | null>(null); useEffect(() => { let vivo = true; pon(null); if (id) urlArchivo(id).then((x) => { if (vivo) pon(x); }, () => undefined); return () => { vivo = false; }; }, [id]); return u;
 }
 export function Foto({ r, alt, clase = '' }: { r: Recurso; alt: string; clase?: string }) { const u = useUrl(r.tipo === 'video' ? r.portada : r.blob); return u ? <img class={`foto ${clase}`} src={u} alt={alt} loading="lazy" decoding="async" /> : <div class={`foto hueca ${clase}`} />; }
-/** Clip que se mueve al pasar por encima o al enfocarlo. */
+/** Clip que se mueve al pasar por encima. Hasta entonces enseña su dibujo y no baja nada: en el celular los videos pesan. */
 export function Clip({ r, alt, clase = '', mando }: { r: Recurso; alt: string; clase?: string; mando?: boolean }) {
-  const u = useUrl(r.blob), po = useUrl(r.portada), v = useRef<HTMLVideoElement>(null); if (!r.blob) return r.portada ? <Foto r={r} alt={alt} clase={clase} /> : <div class={`foto hueca ${clase}`} />;
-  return <video ref={v} class={`foto ${clase}`} src={u ?? undefined} poster={po ?? undefined} aria-label={alt} muted={!mando} controls={!!mando} loop playsInline preload="metadata" onMouseEnter={() => { if (!mando) void v.current?.play().catch(() => undefined); }} onMouseLeave={() => { if (!mando) v.current?.pause(); }} />;
+  const po = useUrl(r.portada), v = useRef<HTMLVideoElement>(null), [pide, pedir] = useState(false), [u, pon] = useState<string | null>(null), va = useRef(false), hace = pide || !!mando || !r.portada, solo = !!mando && !!r.mudo && !calma?.matches;
+  useEffect(() => { if (!r.blob || !hace) return; let mia = '', vivo = true; urlClip(r.blob).then((x) => { if (vivo) { mia = x; pon(x); } else URL.revokeObjectURL(x); }, () => undefined); return () => { vivo = false; pon(null); if (mia) URL.revokeObjectURL(mia); }; }, [r.blob, hace]);
+  useEffect(() => { if (u && va.current) void v.current?.play().catch(() => undefined); }, [u]);
+  if (!r.blob) return r.portada ? <Foto r={r} alt={alt} clase={clase} /> : <div class={`foto hueca ${clase}`} />;
+  return <video ref={v} class={`foto ${clase}`} src={u ?? undefined} poster={po ?? undefined} aria-label={alt} muted={!mando || !!r.mudo} controls={!!mando} autoPlay={solo} loop playsInline preload="metadata" onMouseEnter={() => { if (mando) return; va.current = true; pedir(true); void v.current?.play().catch(() => undefined); }} onMouseLeave={() => { if (mando) return; va.current = false; v.current?.pause(); }} />;
 }
 
 // ---------- color ----------

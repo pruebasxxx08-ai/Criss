@@ -10,7 +10,7 @@ import { aBuffer, bandaSonora } from '../sonido/sonar';
 import { aBlob, medidas } from './bocetos';
 import { abrirClip, abrirEscritor, lector } from './codec';
 import { type Tramo, largoDe, segundoClip, tramos } from './linea';
-import { letras, mapa } from './medios';
+import { letras, mapa, mapaYa } from './medios';
 import { type Imagen, type OpPintar, pintar } from './pintar';
 
 export type Avance = (texto: string, k: number) => void;
@@ -24,7 +24,7 @@ async function* cuadros(t: Tramo, w: number, h: number, falta: () => void = () =
     const c = await leerArchivo(x.video.blob).then(abrirClip).catch(() => null); if (!c) falta();
     if (c) { const s = lector(c, w, h), ss = t.cuadros.map((f) => Math.min(segundoClip(x, f), Math.max(0, c.dur - 0.02))); let i = 0, ult: Imagen | null = null; try { for await (const q of s.canvasesAtTimestamps(ss)) { if (q) ult = { src: q.canvas as HTMLCanvasElement, w: q.canvas.width, h: q.canvas.height }; yield { i, f: t.cuadros[i]!, im: ult }; i++; } } finally { c.entrada.dispose?.(); } if (i >= t.largo) return; for (; i < t.largo; i++) yield { i, f: t.cuadros[i]!, im: null }; return; }
   }
-  const id = t.fuente === 'boceto' ? null : x.imagen?.blob ?? x.video?.portada ?? null, im = id ? await mapa(id).catch(() => null) : null; if (id && !im && t.fuente !== 'video') falta(); for (let i = 0; i < t.largo; i++) yield { i, f: t.cuadros[i]!, im };
+  const id = t.fuente === 'boceto' ? null : x.imagen?.blob ?? x.video?.portada ?? null, im = id ? await mapa(id).catch(() => null) : null; if (id && !im && t.fuente !== 'video') falta(); for (let i = 0; i < t.largo; i++) yield { i, f: t.cuadros[i]!, im: im && id ? mapaYa(id) ?? im : null };
 }
 const mirar = (s?: AbortSignal): void => { if (s?.aborted) throw cancelado(); };
 
