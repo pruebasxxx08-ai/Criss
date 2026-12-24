@@ -24,14 +24,27 @@ La fábrica se queda igual (duelo, poder, guion, personajes, montaje, sonido). C
 2. Desde el celular se abre el cuaderno con un toque, se pega el pedido y se pulsa ejecutar. El cuaderno pide solo la tarjeta T4, guarda cada pieza en Google Drive y, si se corta, sigue por donde iba.
 3. El cuaderno devuelve un ZIP con fichas, dibujos y clips. La app lo abre y pone cada pieza en su plano.
 
-Modelos candidatos (datos sacados de búsquedas; **falta confirmarlos en sus páginas**, este equipo no llega a huggingface.co):
+Modelos elegidos. Todos se han abierto en su página de Hugging Face; las licencias son abiertas (Apache 2.0, salvo la que se indica):
 
-| Para | Modelo | Notas |
+| Para | Modelo | Archivos y notas |
 |---|---|---|
-| Video | AniSora V3.2, hecho solo para anime (sobre Wan 2.2) | `QuantStack/Index-Anisora-V3.2-GGUF`. 8 pasos, desplazamiento 5, guía 1. Dos mitades: ruido alto y ruido bajo |
-| Video rápido | Wan 2.2 destilado de 4 pasos | `jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF` |
-| Dibujos con personajes fijos | FLUX.2 klein 4B | Acepta varias imágenes de referencia, 4 pasos. `unsloth/FLUX.2-klein-4B-GGUF` |
-| Fichas con estilo anime puro | Animagine XL 4.0 | `cagliostrolab/animagine-xl-4.0`, Euler a, 28 pasos, guía 5 a 6 |
+| Dibujar | FLUX.2 klein 4B | `black-forest-labs/FLUX.2-klein-4B` (partes pequeñas), `unsloth/FLUX.2-klein-4B-GGUF` Q8_0, `unsloth/Qwen3-4B-GGUF` Q8_0. 4 pasos y hasta 512 trozos de texto. Acepta las fichas como referencia |
+| Acabado anime | Ajuste de estilo para klein | `Sawata97/flux2_4b_koni_animestyle` (0,18 GB), palabra clave `anime_style`. **Sin él, klein dibuja historieta occidental** por mucho que se le pida anime. Copia de repuesto: `Atomic-Germ/flux2_4b_koni_animestyle-lora` |
+| Animar | AnimeGen I2V, hecho para anime sobre Wan 2.2 | `NullpoLab/AnimeGen-I2V-GGUF` Q4_K_M (dos mitades) más el ajuste de 4 pasos `lightx2v/Wan2.2-Lightning` (Seko V1) |
+| Animar, de repuesto | AniSora V3.2, 8 pasos | `youcef079/Index-Anisora-V3.2-GGUF`. La dirección `QuantStack/…` que salía en las búsquedas no existe |
+| Animar, de repuesto | Wan 2.2 de 4 pasos | `jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF`, con la licencia de los modelos destilados de lightx2v |
+| Texto del video | umT5 XXL | `city96/umt5-xxl-encoder-gguf` Q8_0 |
+
+Los ajustes (LoRA) se suman al lado de cada capa con `ajustar()`: los pesos comprimidos no se tocan.
+
+### Cómo se escriben las órdenes de dibujo
+
+Aprendido mirando dibujos reales del modelo:
+
+- En un plano de cara u ojos se copia **solo la cabeza** de la ficha y se describe solo la cara. Con la ficha entera aparece el cuerpo encima.
+- Un detalle suelto (mano, bota, arma) va sin ficha y nombra solo esa pieza.
+- Mandan los nombres `fighter A` y `fighter B` del texto: quien no se nombra no sale. Un paisaje sin nadie va vacío.
+- Las fichas se dibujan siempre apaisadas, también en peleas verticales.
 
 ### Qué enseña el video de referencia
 
@@ -51,13 +64,13 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
 4. [x] Versión nueva en el mismo artefacto (24 de diciembre), con las 66 pruebas de navegador y las 94 internas pasando.
-5. [ ] Permiso de red para huggingface.co: confirmar nombres de archivos y licencias, y sacar muestras reales en este equipo.
+5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
+   - [x] Dibujos reales en este equipo (sin tarjeta gráfica, de 3 a 7 minutos cada uno): fichas y planos con aspecto de anime moderno.
+   - [ ] Un clip real con AnimeGen en este equipo.
 6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
 7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
 
-**Sin probar todavía:** los modelos de verdad, Colab y Kaggle de verdad, Claude dentro de la app y su Kling. No decirle que eso funciona hasta verlo.
-
-Otro animador que mirar cuando haya acceso: `aidealab/AnimeGen-I2V` (anime, sobre Wan 2.2 I2V A14B, licencia Apache 2.0 según las búsquedas; 4 pasos con Lightning, desplazamiento 3). No se encontró en formato GGUF.
+**Sin probar todavía:** el animador con sus pesos de verdad, Colab y Kaggle de verdad (el enlace responde, pero hace falta una cuenta de Google), Claude dentro de la app y su Kling. No decirle que eso funciona hasta verlo.
 
 ## Mensaje para pegar en la sesión nueva
 

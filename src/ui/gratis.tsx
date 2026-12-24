@@ -39,7 +39,7 @@ export function BandaTaller({ que }: { que: 'imagen' | 'video' }) {
 export function PanelTaller() {
   const p = proyecto.value, op = opTaller.value, [copia, pon] = useState<'' | 'si' | 'no' | 'va'>(''), caja = useRef<HTMLTextAreaElement>(null), cierra = () => { panel.value = null; };
   const q = useMemo(() => { try { return { pedido: armarPedido(p, op), error: '' }; } catch (e) { return { pedido: null, error: fallo(e, 'archivo').texto }; } }, [p, op]), k = q.pedido, archivo = !!k?.adjuntos.length, nada = !!k && !k.fichas && !k.dibujos && !k.clips;
-  const elige = (x: Partial<OpTaller>) => { elegirTaller(x); pon(''); }, otro = useMemo(() => { try { return { rapido: armarPedido(p, { ...op, motor: 'rapido' }).minutos, anime: armarPedido(p, { ...op, motor: 'anime' }).minutos }; } catch { return null; } }, [p, op]);
+  const elige = (x: Partial<OpTaller>) => { elegirTaller(x); pon(''); }, tarda = useMemo(() => { try { const m = (calidad: OpTaller['calidad']) => armarPedido(p, { que: 'todo', calidad }).minutos; return { borrador: m('borrador'), normal: m('normal'), alta: m('alta') }; } catch { return null; } }, [p]);
   const copiar = async () => { if (!k) return; if (archivo) { pon('va'); try { const r = await descargar(await pedidoEnArchivo(k), `pedido-${nombreArchivo(p.titulo || 'pelea')}.zip`); pon(r.bien ? 'si' : ''); if (r.bien) apuntarEncargo(p.id); else avisar(r.texto, 'mal'); } catch (e) { pon(''); avisar(fallo(e, 'archivo').texto, 'mal'); } return; } const ok = await alPortapapeles(k.texto); pon(ok ? 'si' : 'no'); if (ok) apuntarEncargo(p.id); };
   return <Dialogo titulo="Taller gratis" alCerrar={cierra} clase="medio">
     {!k ? <p class="falta" role="alert">{q.error}</p> : nada ? <><p>No queda nada por hacer en esta pelea. Para cambiar algo, abre un dibujo o un video y pide otro.</p><div class="acciones"><Boton tono="principal" icono="play" onClick={() => { cierra(); irA(6); }}>Ver la pelea</Boton></div></> : <>
@@ -51,10 +51,9 @@ export function PanelTaller() {
         <li><b>Trae el resultado.</b> Al terminar se descarga un ZIP. Vuelve aquí, elígelo y cada pieza va a su plano.<div class="acciones"><Boton icono="subir" ocupado={!!trayendo.value} onClick={() => void elegirResultado()}>Traer lo del taller</Boton></div></li>
       </ol>
       <p class="nota"><Icono n="reloj" t={18} /><span>Deja abierta la pestaña del taller y el celular cargando. Si se corta, vuelve a pulsar ▶: cada pieza queda guardada en tu Drive y sigue por donde iba.</span></p>
-      <details class="opciones-taller"><summary>Cambiar qué hace, el animador o el detalle</summary>
+      <details class="opciones-taller"><summary>Cambiar qué hace o el detalle del video</summary>
         <Opciones titulo="Qué hacer" valor={op.que} op={[{ v: 'todo', t: 'Dibujos y videos' }, { v: 'dibujos', t: 'Solo dibujos, para verlos antes' }]} al={(v) => elige({ que: v })} />
-        {op.que === 'todo' ? <><Opciones titulo="Animador" valor={op.motor} op={[{ v: 'anime', t: `Especial anime${otro ? `, ${rato(otro.anime)}` : ''}` }, { v: 'rapido', t: `Rápido${otro ? `, ${rato(otro.rapido)}` : ''}` }]} al={(v) => elige({ motor: v })} />
-          <Opciones titulo="Detalle del video" valor={op.calidad} op={[{ v: 'borrador', t: 'Borrador' }, { v: 'normal', t: 'Normal' }, { v: 'alta', t: 'Alto, tarda más' }]} al={(v) => elige({ calidad: v })} /></> : null}</details>
+        {op.que === 'todo' ? <Opciones titulo="Detalle del video" valor={op.calidad} op={(['borrador', 'normal', 'alta'] as const).map((v) => ({ v, t: `${{ borrador: 'Borrador', normal: 'Normal', alta: 'Alto' }[v]}${tarda ? `, ${rato(tarda[v])}` : ''}` }))} al={(v) => elige({ calidad: v })} /> : null}</details>
       <details><summary>Si quieres apagar la pantalla mientras trabaja</summary><p>Kaggle hace lo mismo y sigue con el celular apagado, pero antes te pide verificar tu número de teléfono. Abre el taller allí, en Settings elige la tarjeta GPU T4 x2 y enciende Internet, pega el pedido entre las comillas de PEDIDO y pulsa Save Version, Save & Run All. El ZIP aparece al final en la pestaña Output.</p><div class="acciones"><a class="boton normal" href={KAGGLE}><Icono n="enlace" t={20} /><span>Abrir en Kaggle</span></a></div></details>
     </>}
   </Dialogo>;

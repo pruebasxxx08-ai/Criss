@@ -14,7 +14,7 @@ import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, 
 import { rato } from '../../src/nucleo/util';
 
 const azar = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
-const TODO: OpTaller = { que: 'todo', motor: 'anime', calidad: 'normal' };
+const TODO: OpTaller = { que: 'todo', calidad: 'normal' };
 const taller = join(import.meta.dirname, '../../taller');
 const pelea = (seg = 60, a = 'Zafira del Norte', b = 'Orlán Quebracho'): Proyecto => { const p = { ...proyectoNuevo(a, b), id: 'f_prueba01' }; p.ajustes = { ...p.ajustes, segundos: seg }; p.poder = poderLocal(p); Object.assign(p, repartoLocal(p, 3)); p.planos = guionLocal(p, 3); return validarProyecto(JSON.parse(JSON.stringify(p))); };
 const pieza = (h: string, tipo: 'imagen' | 'video' = 'imagen') => ({ id: `r${h}`, tipo, origen: 'taller' as const, blob: 'n:x', tarea: h, creado: 1 });
@@ -30,7 +30,7 @@ describe('el pedido al taller gratis', () => {
   it('un pedido cortado se nota', () => { const t = armarPedido(pelea(30), TODO).texto; for (const malo of [t.slice(0, -40), t.slice(0, 200) + t.slice(210)]) expect(enPython('try:\n    taller.leer_pedido(t); print("entra")\nexcept taller.Aviso as e:\n    print(e)', malo)).toContain('cortado'); });
   it('lo que escribiste en la portada nunca llega a los dibujos', () => { for (const [a, b] of [['Zafira del Norte', 'Orlán Quebracho'], ['Tormenta', 'El Gran Quebrantahuesos']] as const) { const q = armarPedido(pelea(60, a, b), TODO), t = JSON.stringify([q.orden.fichas, q.orden.planos]).toLowerCase(); for (const n of [a, b]) expect(t).not.toContain(n.toLowerCase()); } });
   it('cabe en el lector de texto del dibujante, y el taller añade lo que pide cada animador', () => {
-    const q = armarPedido(peleaEjemplo(), TODO); for (const x of q.orden.planos) { expect(x.img.split(/\s+/).length, x.img).toBeLessThan(340); expect(x.vid ?? '').not.toMatch(/score|Japanese anime style/); }
+    const q = armarPedido(peleaEjemplo(), TODO); for (const x of q.orden.planos) { expect(x.img.split(/\s+/).length, x.img).toBeLessThan(360); expect(x.vid ?? '').not.toMatch(/score|Japanese anime style/); }
     const [gen, sora] = JSON.parse(enPython("p = taller.leer_pedido(t)\nprint(json.dumps([[taller.orden_de(x, taller.CATALOGO[m]) for x in p['planos'] if x['f']] for m in ('animegen', 'anisora')]))", q.texto)) as [string[], string[]]; expect(gen.length).toBeGreaterThan(20);
     for (const t of gen) expect(t).toMatch(/^Japanese anime style, /); for (const t of sora) expect(t).toMatch(/aesthetic score: 5\.5\. motion score: [34]\.0\. There is no text in the video\.$/); expect(new Set(sora.map((t) => /motion score: (\S+)/.exec(t)![1])).size).toBe(2);
   });

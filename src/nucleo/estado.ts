@@ -2,6 +2,7 @@
 import { computed, signal } from '@preact/signals';
 import type { Luchador, Plano, Proyecto, Recurso } from './tipos';
 import { donde, type Donde, type Ficha, alLlegarCuenta, blobsDe, borrarArchivo, fichaDe, guardarPelea, leerPelea, listarPeleas, recursosDe, subirLocales } from './almacen';
+import { esDeMuestra } from './muestra';
 import { fallo } from './plataforma';
 import { uid, unoAUno } from './util';
 import { proyectoNuevo } from './validar';
@@ -82,7 +83,7 @@ export async function abrirGuardada(id: string): Promise<boolean> { const p = aw
 let mudando = false;
 /** Lleva a la cuenta los archivos de la pelea abierta que solo estaban en este navegador, para verlos también en otro aparato. */
 async function mudar(): Promise<void> {
-  const p = proyecto.value, l = blobsDe(p).filter((x) => !x.startsWith('n:')); if (mudando || p.ejemplo || !l.length) return; mudando = true;
+  const p = proyecto.value, l = blobsDe(p).filter((x) => !x.startsWith('n:') && !esDeMuestra(x)); if (mudando || p.ejemplo || !l.length) return; mudando = true;
   try { const m = await subirLocales(l); if (!m.size) return; await editarEn(p.id, (q) => { for (const r of recursosDe(q)) { if (r.blob) r.blob = m.get(r.blob) ?? r.blob; if (r.portada) r.portada = m.get(r.portada) ?? r.portada; } }); await guardarYa(); for (const x of m.keys()) await borrarArchivo(x).catch(() => undefined); } catch { /* se intentará la próxima vez que se abra */ } finally { mudando = false; }
 }
 /** La cuenta contestó tarde: se relee la lista y lo abierto pasa a guardarse en ella. */

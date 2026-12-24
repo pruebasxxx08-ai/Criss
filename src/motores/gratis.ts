@@ -7,6 +7,7 @@ import { espacio, leerArchivo } from '../nucleo/almacen';
 import { editarEn, proyecto } from '../nucleo/estado';
 import { recursoImagen, recursoVideo } from '../nucleo/importar';
 import { errorPropio } from '../nucleo/plataforma';
+import { esDeMuestra } from '../nucleo/muestra';
 import { megas, numero, texto, u8ABase64 } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
 import { type Ref, enPantalla, ordenFicha, ordenImagen, ordenMovimiento, vistaDe } from '../ia/dibujante';
@@ -14,9 +15,8 @@ import { cuadrar } from '../montaje/compas';
 import { paradaDe } from '../montaje/linea';
 import { CUADERNO } from './cuaderno';
 
-export type Motor = 'anime' | 'rapido';
 export type Calidad = 'borrador' | 'normal' | 'alta';
-export interface OpTaller { que: 'todo' | 'dibujos'; motor: Motor; calidad: Calidad }
+export interface OpTaller { que: 'todo' | 'dibujos'; calidad: Calidad }
 export const COLAB = `https://colab.research.google.com/github/${CUADERNO.repo}/blob/${CUADERNO.version}/${CUADERNO.ruta}`;
 export const KAGGLE = `https://www.kaggle.com/kernels/welcome?src=${encodeURIComponent(`https://github.com/${CUADERNO.repo}/blob/${CUADERNO.version}/${CUADERNO.ruta}`)}`;
 
@@ -35,7 +35,7 @@ export const pendientes = (p: Proyecto, que: OpTaller['que'] = 'todo'): Falta[] 
 
 interface FichaPedida { l: 'A' | 'B'; en: string; s: number; usa?: string; trae?: true }
 interface PlanoPedido { n: number; id: string; img: string; ref: ('A' | 'B')[]; /** El dibujante copia solo la cabeza de la ficha. */ cara?: true; s: number; sv?: number; vid?: string; f?: number; fps?: number; usa?: string; trae?: true }
-export interface Orden { v: 1; id: string; titulo: string; formato: string; motor: Motor; calidad: Calidad; solo?: 'dibujos'; fichas: FichaPedida[]; planos: PlanoPedido[] }
+export interface Orden { v: 1; id: string; titulo: string; formato: string; /** El taller elige el mejor animador de anime que encuentre. */ motor: 'anime'; calidad: Calidad; solo?: 'dibujos'; fichas: FichaPedida[]; planos: PlanoPedido[] }
 export interface Pedido { orden: Orden; texto: string; /** Dibujos tuyos que viajan dentro: si hay alguno, el pedido va en archivo. */ adjuntos: { nombre: string; blob: string }[]; fichas: number; dibujos: number; clips: number; minutos: number }
 /** Una pieza que hizo el taller se nombra por su huella; un dibujo tuyo se envía entero. */
 const yaEsta = (r: Recurso | undefined, nombre: string, adjuntos: Pedido['adjuntos']): { usa?: string; trae?: true } => {
@@ -43,7 +43,7 @@ const yaEsta = (r: Recurso | undefined, nombre: string, adjuntos: Pedido['adjunt
 };
 const PIXELES: Record<Calidad, number> = { borrador: 0.58, normal: 1, alta: 1.45 };
 /** Minutos aproximados en la tarjeta gratuita de Google. Son una cuenta a ojo: el taller mide el tiempo de verdad mientras trabaja. */
-export const minutosDe = (fichas: number, dibujos: number, cuadros: number, clips: number, op: OpTaller): number => 4 + (fichas + dibujos ? 3 : 0) + (fichas + dibujos) * 0.4 + (clips ? 8 + (cuadros / 33) * PIXELES[op.calidad] * (op.motor === 'anime' ? 4.5 : 2.4) : 0);
+export const minutosDe = (fichas: number, dibujos: number, cuadros: number, clips: number, op: OpTaller): number => 4 + (fichas + dibujos ? 3 : 0) + (fichas + dibujos) * 0.4 + (clips ? 8 + (cuadros / 33) * PIXELES[op.calidad] * 2.6 : 0);
 
 export function armarPedido(p: Proyecto, op: OpTaller): Pedido {
   const ls = p.luchadores; if (!ls || !p.escenario || !p.planos.length) throw errorPropio('Primero hace falta el guion.');
@@ -55,8 +55,10 @@ export function armarPedido(p: Proyecto, op: OpTaller): Pedido {
   });
   const pide = (l: Luchador): boolean => !l.ficha || l.rehacer === 'imagen';
   const fichas = ls.filter((l) => salen.has(l.lado) || pide(l)).map((l): FichaPedida => ({ l: l.lado, en: ordenFicha(p, l), s: semilla(`${p.id}${l.lado}`, l.semilla), ...(pide(l) ? {} : yaEsta(l.ficha, `dibujos/ficha-${l.lado}`, adjuntos)) }));
-  const nuevas = ls.filter(pide).length, orden: Orden = { v: 1, id: p.id, titulo: p.titulo || 'Pelea', formato: p.ajustes.formato, motor: op.motor, calidad: op.calidad, ...(op.que === 'dibujos' ? { solo: 'dibujos' as const } : {}), fichas, planos };
-  return { orden, texto: escribir(orden), adjuntos, fichas: nuevas, dibujos, clips, minutos: Math.round(minutosDe(nuevas, dibujos, cuadros, clips, op)) };
+  // Los dibujos que vienen con la app no están en el Drive de la persona: el taller los repite, y eso también lleva tiempo.
+  const deCasa = hace.filter((q) => !q.dibujo && esDeMuestra(q.x.imagen?.blob)).length + ls.filter((l) => !pide(l) && esDeMuestra(l.ficha?.blob)).length;
+  const nuevas = ls.filter(pide).length, orden: Orden = { v: 1, id: p.id, titulo: p.titulo || 'Pelea', formato: p.ajustes.formato, motor: 'anime', calidad: op.calidad, ...(op.que === 'dibujos' ? { solo: 'dibujos' as const } : {}), fichas, planos };
+  return { orden, texto: escribir(orden), adjuntos, fichas: nuevas, dibujos, clips, minutos: Math.round(minutosDe(nuevas, dibujos + deCasa, cuadros, clips, op)) };
 }
 
 // ---------- el pedido, en texto o en archivo ----------
@@ -133,11 +135,11 @@ const LUGAR = 'peleas-taller';
 export interface Encargo { id: string; cuando: number }
 const lee = (): { op: OpTaller; encargo: Encargo | null } => {
   let o: Record<string, unknown> = {}; try { o = obj(JSON.parse(localStorage.getItem(LUGAR) ?? '{}')); } catch { /* sin memoria local */ } const e = obj(o.encargo);
-  return { op: { que: 'todo', motor: o.motor === 'rapido' ? 'rapido' : 'anime', calidad: o.calidad === 'borrador' || o.calidad === 'alta' ? o.calidad : 'normal' }, encargo: typeof e.id === 'string' && Date.now() - numero(e.cuando, 0, 9e15, 0) < 4 * 864e5 ? { id: e.id, cuando: numero(e.cuando, 0, 9e15, 0) } : null };
+  return { op: { que: 'todo', calidad: o.calidad === 'borrador' || o.calidad === 'alta' ? o.calidad : 'normal' }, encargo: typeof e.id === 'string' && Date.now() - numero(e.cuando, 0, 9e15, 0) < 4 * 864e5 ? { id: e.id, cuando: numero(e.cuando, 0, 9e15, 0) } : null };
 };
 export const opTaller = signal<OpTaller>(lee().op);
 /** El último pedido copiado, para recordarte que hay algo cocinándose. */
 export const encargo = signal<Encargo | null>(lee().encargo);
-const apunta = (): void => { try { localStorage.setItem(LUGAR, JSON.stringify({ motor: opTaller.value.motor, calidad: opTaller.value.calidad, encargo: encargo.value })); } catch { /* sin memoria local */ } };
+const apunta = (): void => { try { localStorage.setItem(LUGAR, JSON.stringify({ calidad: opTaller.value.calidad, encargo: encargo.value })); } catch { /* sin memoria local */ } };
 export const elegirTaller = (x: Partial<OpTaller>): void => { opTaller.value = { ...opTaller.value, ...x }; apunta(); };
 export const apuntarEncargo = (id: string | null): void => { encargo.value = id ? { id, cuando: Date.now() } : null; apunta(); };

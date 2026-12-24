@@ -71,11 +71,13 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'impacto') return [`Hand-drawn anime impact frame, one single full-screen drawing, extreme contrast. ${deTinta(x.id)}`, punto(x.imagenEn || x.descripcion), ...(['A', 'B'] as const).map((l) => `Shape of fighter ${l}: ${punto(p.luchadores![l === 'A' ? 0 : 1].aspectoEn)}`), 'No background, no scenery, no color fills, violent diagonal composition.', SIN].join('\n');
   const ls = p.luchadores!, e = p.escenario!, s = ESTILO[p.ajustes.estilo], v = vistaDe(x), que = x.imagenEn || x.descripcion, cerca = v !== 'cuerpo';
   const en = enPantalla(x), marco = /^\W*(extreme |low |tight |very )*(macro|close)/i.test(que) ? '' : `${v === 'pieza' ? 'Extreme macro close-up of one detail' : (en.length > 1 && ENC_DOS[x.encuadre]) || ENC[x.encuadre]}. `;
+  // Sin esta línea aparecen cuchillas sueltas y armas repetidas.
+  const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each fighter has exactly one weapon, no loose blades.' : `Exactly one weapon, held by fighter ${arman[0]}, no loose blades.`;
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
     s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
     ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
-    cerca || !en.length ? '' : en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side. Exactly two people, each with two arms and two legs.' : 'Only this one fighter is in the frame, with two arms and two legs.',
+    cerca || !en.length ? '' : en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side. Exactly two people, each with two arms and two legs.' : 'Only this one fighter is in the frame, with two arms and two legs.', armas,
     cerca ? `Background: soft blur${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.` : x.tono === 'recuerdo' ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
     v === 'pieza' ? '' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');

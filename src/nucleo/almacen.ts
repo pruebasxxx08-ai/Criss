@@ -2,6 +2,7 @@
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import { type Assets, type Db, type Snap, errorPropio, usar } from './plataforma';
 import type { Aspecto, Proyecto, Recurso } from './tipos';
+import { esDeMuestra, urlMuestra } from './muestra';
 import { base64AU8, espera, u8ABase64, uid } from './util';
 import { obj, validarAspecto, validarProyecto } from './validar';
 
@@ -102,7 +103,7 @@ export async function borrarPelea(p: { id: string }, enUso: ReadonlySet<string> 
 }
 
 // ---------- archivos ----------
-// El identificador dice dónde vive: `n:` en la cuenta (nube), `l:` en este navegador, `m:` solo en memoria.
+// El identificador dice dónde vive: `n:` en la cuenta (nube), `l:` en este navegador, `m:` solo en memoria y `p:` dentro de la app.
 const urls = new Map<string, string>(); const copia = new Map<string, Promise<Blob>>();
 export const MAX_ARCHIVO = 32 * 1024 * 1024;
 export async function guardarArchivo(b: Blob): Promise<string> {
@@ -122,7 +123,8 @@ function podar(): void { while (copia.size > 24) copia.delete(copia.keys().next(
 export function leerArchivo(id: string): Promise<Blob> {
   const c = copia.get(id); if (c) return c;
   const k = id.slice(2), p = (async (): Promise<Blob> => {
-    if (id.startsWith('n:')) { const r = await fetch('/_blob/' + k); if (!r.ok) throw errorPropio('No encuentro ese archivo guardado.', 'no_esta'); return r.blob(); }
+    const u = id.startsWith('n:') ? '/_blob/' + k : esDeMuestra(id) ? urlMuestra(id) : undefined;
+    if (u) { const r = await fetch(u); if (!r.ok) throw errorPropio('No encuentro ese archivo guardado.', 'no_esta'); return r.blob(); }
     const b = id.startsWith('m:') ? memoria.archivos.get(k) : await local<Blob>('archivos', 'readonly', (s) => s.get(k));
     if (!b) throw errorPropio('Ese archivo se guardó en otro navegador.', 'no_esta'); return b;
   })();
@@ -130,17 +132,18 @@ export function leerArchivo(id: string): Promise<Blob> {
 }
 /** Dirección para <img> y <video>. */
 export async function urlArchivo(id: string): Promise<string> {
-  if (id.startsWith('n:')) return '/_blob/' + id.slice(2);
+  if (id.startsWith('n:')) return '/_blob/' + id.slice(2); const m = esDeMuestra(id) && urlMuestra(id); if (m) return m;
   let u = urls.get(id); if (!u) { u = URL.createObjectURL(await leerArchivo(id)); urls.set(id, u); } return u;
 }
 export async function borrarArchivo(id: string): Promise<void> {
+  if (esDeMuestra(id)) return;
   const k = id.slice(2); copia.delete(id); const u = urls.get(id); if (u) { URL.revokeObjectURL(u); urls.delete(id); }
   if (id.startsWith('n:')) await assets?.delete(k); else if (id.startsWith('l:')) await local('archivos', 'readwrite', (s) => s.delete(k)); else memoria.archivos.delete(k);
 }
 /** Sube a la cuenta los archivos que quedaron solo en este navegador. Devuelve qué identificador cambia por cuál. */
 export async function subirLocales(ids: readonly string[]): Promise<Map<string, string>> {
   const r = new Map<string, string>(); await conectar(); if (!assets) return r;
-  for (const id of ids) if (!id.startsWith('n:')) try { r.set(id, await guardarArchivo(await leerArchivo(id))); } catch { /* sigue donde estaba */ } return r;
+  for (const id of ids) if (!id.startsWith('n:') && !esDeMuestra(id)) try { r.set(id, await guardarArchivo(await leerArchivo(id))); } catch { /* sigue donde estaba */ } return r;
 }
 export async function espacio(): Promise<{ usado: number; total: number } | null> {
   await conectar(); if (!assets) return null; try { const u = (await assets.list()).usage; return { usado: u.bytes, total: u.maxBytes }; } catch { return null; }
