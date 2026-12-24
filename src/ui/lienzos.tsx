@@ -121,8 +121,8 @@ export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, 
     const w = alto ? W * 0.86 : Math.min(W * 0.58, H * 1.15), h = alto ? H * 0.54 : H * 1.02, x = alto ? (s === 'A' ? -W * 0.06 : W * 0.2) : s === 'A' ? W * 0.27 - w / 2 : W * 0.73 - w / 2, y = alto ? (s === 'A' ? H * 0.115 : H * 0.49) : H * 0.02, op = { giro: 62, busto: true, fase, pose: 'guardia', expr: 'furia', espejo: s === 'B' } as const;
     const im = recortes?.[s === 'A' ? 0 : 1];
     if (im) {
-      // Apoyado en el borde de su mitad y con un vaivén mínimo, como si respirara.
-      const e = alto ? Math.max(W * 0.8, H * 0.46) / im.w : Math.min((W * 0.56) / im.w, (H * 1.02) / im.h), iw = im.w * e, ih = im.h * e, ix = alto ? (s === 'A' ? W * 0.42 : W * 0.56) - iw / 2 : cx - iw / 2, iy = (alto ? (s === 'A' ? H * 0.54 : H) - ih * (s === 'A' ? 0.9 : 0.86) : H - ih * 0.97) + Math.sin(fase * 0.13 + (s === 'A' ? 0 : 2)) * H * 0.004;
+      // Con un vaivén mínimo, como si respirara. En vertical, la cara queda libre de la casilla del nombre: la de A va arriba y la de B, abajo.
+      const e = alto ? Math.min(W * 0.92, H * 0.74) / im.w : Math.min((W * 0.56) / im.w, (H * 1.02) / im.h), iw = im.w * e, ih = im.h * e, ix = alto ? (s === 'A' ? W * 0.45 : W * 0.55) - iw / 2 : cx - iw / 2, iy = (alto ? H * (s === 'A' ? 0.155 : 0.485) : H - ih * 0.97) + Math.sin(fase * 0.13 + (s === 'A' ? 0 : 2)) * H * 0.004;
       if (k.misterio) sombra(g, im, ix, iy, iw, ih, mix(c, '#14121c', 0.86)); else g.drawImage(im.src, ix, iy, iw, ih); g.restore(); continue;
     }
     if (k.misterio) { silueta(g, x, y, w, h, k.l, op, mix(c, '#14121c', 0.86)); } else pintarLuchador(g, x, y, w, h, k.l, op); g.restore();
