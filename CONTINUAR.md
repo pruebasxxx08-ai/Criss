@@ -61,8 +61,14 @@ Aprendido mirando dibujos reales del modelo:
 - Las fichas se dibujan siempre apaisadas, también en peleas verticales.
 - Cada luchador lleva una sola arma y se dice en la orden; si no, sale otra suelta por el aire. Si el otro pelea a puño se dice que tiene las manos vacías, o acaba con una espada.
 - **Con los dos en el cuadro, la acción va primero** (`ordenDeDos`): una frase con los dos cuerpos, cada uno nombrado por su aspecto («the woman», «the man»), luego cómo es cada uno y el estilo de línea al final. Si la orden empieza por el estilo y los llama «fighter A» y «fighter B», salen de frente juntando los puños, se pida lo que se pida. Así ya salen bien patadas, bloqueos y duelos en el aire.
+- **El puño que entra por el borde lleva la piel y la ropa de su dueño** (`deQuienEntra`). Sin decirlo sale con la piel de quien está en el cuadro.
+- **Una caída se enseña al estrellarse**: de espaldas, vista desde arriba, con el suelo reventando debajo. Boca abajo en el aire no sale.
+- **El final se cuenta con uno solo.** Quien pierde puede tener antes su propio plano, tumbado y visto desde arriba. Con los dos salían tres personas.
+- **El detalle de una mano dice «una sola mano»** y lleva sus vendas o guantes. Sin eso salen dos manos cualquiera.
+- **Una explosión enorme va sin nadie**, y la técnica especial solo con quien la lanza. Si no, los luchadores salen repetidos.
+- De noche o en rojo se quita de la descripción del lugar todo lo que hable de sol, cielo o atardecer (`lugar`).
 - **Ganchos y esquivas, con uno solo.** Con los dos siguen saliendo de frente aun con la orden buena. Se enseña a quien lo recibe y solo el puño del otro entra por el borde, o a quien pega viniendo a la cámara. Las plantillas y el guionista alternan esas tomas en todos los golpes; además tardan la mitad en dibujarse.
-- Un impacto de tinta dice solo la **forma** de cada luchador (`soloForma`). Nombrar un color basta para que lo pinte entero.
+- Un impacto de tinta enseña un solo cuerpo doblado por el golpe, o el punto donde se tocan. Con los dos de cuerpo entero sale una patada de catálogo. Dice solo la **forma** (`soloForma`). Nombrar un color basta para que lo pinte entero.
 - El recuerdo en sepia va en la primera frase, en lugar del estilo general. Al final de la orden no le hace caso.
 - La pose no puede chocar con el arma: «brazos cruzados» con una guja en la mano da tres brazos.
 
@@ -87,11 +93,11 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
-4. [x] Versión nueva en el mismo artefacto (24 de diciembre), con las 66 pruebas de navegador y las internas pasando. Lo hecho después (golpes dirigidos, tinta, sepia) está en la rama con todas las pruebas en verde, y sube al artefacto junto con la pelea de ejemplo nueva.
+4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 16:48 UTC), con las 66 pruebas de navegador y las 106 internas pasando. Trae la pelea de ejemplo con 40 de sus 44 planos dibujados.
 5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
    - [x] Dibujos reales en este equipo (sin tarjeta gráfica, de 3 a 7 minutos cada uno): fichas y planos con aspecto de anime moderno.
    - [x] Un clip real que se mueve (prueba pequeña de 416×240). Se le mandó al dueño.
-   - [ ] La pelea de ejemplo entera dibujada con el modelo real (el 24 de diciembre a las 15:15 UTC iban 30 de 43 buenos), y algunos de sus planos animados a 640×368, para enseñarla en la app (`src/muestra/`, con `taller/a_muestra.py`). Los dibujos están en el equipo temporal: si se pierde, hay que repetirlos o dejar los cinco que ya lleva la app.
+   - [ ] Los 8 planos que se repiten (19, 28, 31, 33, 39, 40, 42 y 43), los dos retratos recortados para la portada (`src/muestra/busto-A.webp` y `busto-B.webp`) y algunos planos animados a 640×368. Entran con `taller/a_muestra.py`. Se hacen en el equipo temporal: si se pierde, la app ya sirve con lo que lleva.
 6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
 7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
 
