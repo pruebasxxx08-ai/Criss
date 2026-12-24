@@ -30,6 +30,8 @@ export function enPantalla(x: Plano): ('A' | 'B')[] {
   if (x.accion === 'cartel') return [];
   // Manda lo que dice el dibujo: si nombra a uno, sale ese. Un paisaje sin nadie se queda vacío.
   const dichos = (['A', 'B'] as const).filter((l) => new RegExp(`\\bfighter ${l}\\b`, 'i').test(x.imagenEn)); if (dichos.length) return dichos.length === 1 && !UNO.has(x.accion) && OTRO.test(x.imagenEn) ? ['A', 'B'] : [...dichos];
+  // En una explosión sin nombres, las siluetas que cite el texto ya son los luchadores: con sus fichas saldrían dos veces.
+  if (x.accion === 'explosion' && x.imagenEn && !OTRO.test(x.imagenEn)) return [];
   if (x.accion === 'paisaje') return !x.imagenEn || /\b(two|both|figures|fighters|silhouettes|rivals)\b/i.test(x.imagenEn) ? ['A', 'B'] : [];
   if (x.accion === 'dialogo') return [x.dialogo && x.dialogo.quien !== 'narrador' ? x.dialogo.quien : x.quien];
   const s = SOLO[x.accion]; if (!s) return ['A', 'B'];
@@ -63,6 +65,13 @@ const TONO: Record<Tono, string> = {
   normal: '', noche: 'Color of the whole picture: cold night blue with deep shadows and one single small warm accent.', rojo: 'Color of the whole picture: only black and burning red, hard shadows, no other hue.',
   recuerdo: '', dorado: 'Color of the whole picture: low golden sun, long soft shadows, dust floating in the light, quiet mood.',
 };
+const CIELO = /\b(sky|skies|sun|sunlight|sunset|sunrise|dusk|dawn|daylight|moon|moonlight|stars|clouds)\b/i;
+/** El lugar, con su hora. De noche o en rojo manda el color del plano: el cielo del lugar se calla, o salen los dos mezclados. */
+function lugar(p: Proyecto, tono: Tono = 'normal'): string {
+  const e = p.escenario!, t = e.en || e.descripcion; if (tono !== 'noche' && tono !== 'rojo') return `Place: ${punto(t)} ${HORA[e.hora]}.`;
+  const l = t.replace(/\s+(?:at|in the|under the|by|before|after) (?:dusk|dawn|sunset|sunrise|night|noon|morning|evening|daylight)\b/gi, '').split(',').map((q) => q.trim()).filter((q, i) => q && (!i || !CIELO.test(q)));
+  return `Place: ${punto(l.join(', '))}${tono === 'noche' ? ` ${HORA.noche}.` : ''}`;
+}
 /** Un recuerdo cambia de acabado entero: con el estilo normal delante, el sepia pierde y sale a todo color. */
 const RECUERDO = 'Memory scene from a Japanese anime, the whole picture in monochrome sepia: brown ink wash on old cream paper, rough brush lines, only brown and cream tones, the scene fills the whole frame.';
 /** Dibujos de impacto: pura tinta. Cada plano usa siempre el mismo de estos acabados: papel, cómo salen las figuras y qué colores hay. */
@@ -92,7 +101,7 @@ const MENUDO = /\b(scars?|buckle|earrings?|freckles|rings?|lips|nails)\b/i;
 /** Un golpe entre dos. Si la orden empieza por el estilo y los presenta como «fighter A» y «fighter B», el modelo los pone de frente
  *  juntando los puños, pida lo que pida. La acción va primero, cada uno por su aspecto, y el estilo al final. */
 function ordenDeDos(p: Proyecto, x: Plano, refs: Ref[], marco: string, que: string): string {
-  const ls = p.luchadores!, e = p.escenario!, n = porAspecto(ls), quieta = QUIETAS.has(x.accion), memoria = x.tono === 'recuerdo', [marca, ...trazo] = memoria ? [RECUERDO] : ESTILO[p.ajustes.estilo].en.split(/(?<=\.) /);
+  const ls = p.luchadores!, n = porAspecto(ls), quieta = QUIETAS.has(x.accion), memoria = x.tono === 'recuerdo', [marca, ...trazo] = memoria ? [RECUERDO] : ESTILO[p.ajustes.estilo].en.split(/(?<=\.) /);
   const foto = (r: Ref): number => refs.indexOf(r) + 1, el = (l: 'A' | 'B'): string => `the ${n[l].breve}`, arman = (['A', 'B'] as const).filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna');
   return [
     `${marca} ${marco}${mayus(punto(nombrar(ls, que)))}`,
@@ -100,7 +109,7 @@ function ordenDeDos(p: Proyecto, x: Plano, refs: Ref[], marco: string, que: stri
     ...(['A', 'B'] as const).map((l) => { const i = foto(l) || foto(`cara ${l}`); return `${mayus(el(l))}${i ? ` is the one in image ${i}` : ''}: ${punto(trozos(ls[l === 'A' ? 0 : 1].aspectoEn).filter((t) => !MENUDO.test(t)).join(', '))}`; }),
     foto('A') || foto('B') ? 'Copy face, hair, outfit and colors exactly from the character sheets.' : '',
     `${x.accion === 'aire' ? '' : `${mayus(el('A'))} is on the left, ${el('B')} on the right. `}Exactly two people, each with two arms and two legs. ${!arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each one has exactly one weapon, no loose blades.' : `Only one weapon in the picture, in the hands of ${el(arman[0]!)}. The hands of ${el(arman[0] === 'A' ? 'B' : 'A')} are empty.`}`,
-    memoria ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], ...refs.filter((r) => r === 'anterior' || r === 'boceto').map((r) => `Image ${foto(r)} is ${PAPEL[r]}.`),
+    memoria ? '' : lugar(p, x.tono), TONO[x.tono ?? 'normal'], ...refs.filter((r) => r === 'anterior' || r === 'boceto').map((r) => `Image ${foto(r)} is ${PAPEL[r]}.`),
     quieta ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Strong foreshortening, clear silhouettes, motion lines and debris flying toward the viewer.', trazo.join(' '), SIN,
   ].filter(Boolean).join('\n');
 }
@@ -117,11 +126,11 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : `Exactly one weapon, held by fighter ${arman[0]}, no loose blades.`;
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
-    x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
+    x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${mayus(punto(que))} ${LLENA[v]}`.trim(),
     ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
     cerca || !en.length ? '' : 'Only this one fighter is in the frame, with two arms and two legs.', armas,
-    cerca ? `Background: soft blur${x.tono === 'recuerdo' ? '.' : `${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.`}` : x.tono === 'recuerdo' ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
-    v === 'pieza' ? '' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
+    cerca ? `Background: soft blur${x.tono === 'recuerdo' ? '.' : `${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.`}` : x.tono === 'recuerdo' ? '' : lugar(p, x.tono), TONO[x.tono ?? 'normal'], fichas,
+    v === 'pieza' ? '' : !en.length && !QUIETAS.has(x.accion) ? 'Huge scale, strong perspective, debris flying toward the viewer.' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');
 }
 export function ordenFicha(p: Proyecto, l: Luchador, guia = false): string {
@@ -160,7 +169,7 @@ const TOCAN = new Set<Plano['accion']>(['choque', 'punetazo', 'patada', 'gancho'
 export function ordenMovimiento(p: Proyecto, x: Plano): string {
   const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0, ls = p.luchadores!, cuando = g < 0.45 ? 'early' : 'past the middle';
   const que = mayus(punto(nombrar(ls, x.videoEn || x.imagenEn || x.descripcion)));
-  const ritmo = quieto ? 'Hair, cloth, water and light never stop moving.'
+  const ritmo = quieto ? `${enPantalla(x).length ? 'Hair, cloth, water' : 'Water, air'} and light never stop moving.`
     : g < 0 ? 'Fast, powerful motion from start to end, smear frames, speed lines.'
     : `${x.accion === 'esquiva' ? 'Quick wind-up, then the blow cuts the air and misses' : TOCAN.has(x.accion) ? `Quick wind-up, then the hit lands ${cuando} with a white flash, a hard recoil and flying debris` : `It builds up fast and bursts ${cuando} with a flash of light and flying debris`}. Smear frames, speed lines.`;
   return `${mayus(que)} ${mayus(camara(x))}. ${ritmo}`;
