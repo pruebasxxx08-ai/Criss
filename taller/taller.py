@@ -52,8 +52,8 @@ CATALOGO = {
     },
     'wan': {
         'nombre': 'Wan 2.2 de 4 pasos', 'pasos': 4, 'desplazo': 5.0, 'despues': ' No text.',
-        'alto': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)high_noise.*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
-        'bajo': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)low_noise.*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
+        'alto': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)high_noise.*{q}\.gguf$') for q in ('_1030-Q4_K_M', 'Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
+        'bajo': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)low_noise.*{q}\.gguf$') for q in ('4step-Q4_K_M', 'Q4_K_M', 'Q4_K_S', 'Q3_K_M')],  # la pareja de la 1030
     },
     'lupa': 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth',
 }
