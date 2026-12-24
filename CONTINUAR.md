@@ -2,9 +2,60 @@
 
 Todo lo que hace falta para seguir este proyecto en otra sesión. Se actualiza al final de cada tanda de trabajo.
 
+## Ahora mismo
+
+**Actualizado: 24 de diciembre de 2026.** Esta sección manda sobre el resto del documento. La lee también la tarea programada que retoma el trabajo.
+
+### Lo que pide el dueño ahora
+
+Vio la app terminada y dijo que está bien, pero que no es lo que quería. Quiere:
+
+- **Anime de verdad**, con el aspecto de un video de referencia que mandó: calidad de serie de TV hecha con IA. Los bocetos dibujados por código no son el producto.
+- **Gratis para él.** Kling queda como opción, no como requisito.
+- **Reutilizar todo el código posible.**
+- **Lo usará en el celular.** Todo tiene que poder hacerse con el dedo y en pantalla estrecha.
+- Que el trabajo siga solo cuando se le renueven los tokens, con este resumen siempre al día.
+
+### La solución elegida: el Taller gratis
+
+La fábrica se queda igual (duelo, poder, guion, personajes, montaje, sonido). Cambia quién dibuja y anima: un cuaderno que corre en una tarjeta gráfica gratuita de Google Colab (o Kaggle), con modelos abiertos.
+
+1. La app prepara un **pedido** (texto compacto con personajes, planos y órdenes) y lo copia.
+2. Desde el celular se abre el cuaderno con un toque, se pega el pedido y se pulsa ejecutar. El cuaderno pide solo la tarjeta T4, guarda cada pieza en Google Drive y, si se corta, sigue por donde iba.
+3. El cuaderno devuelve un ZIP con fichas, dibujos y clips. La app lo abre y pone cada pieza en su plano.
+
+Modelos candidatos (datos sacados de búsquedas; **falta confirmarlos en sus páginas**, este equipo no llega a huggingface.co):
+
+| Para | Modelo | Notas |
+|---|---|---|
+| Video | AniSora V3.2, hecho solo para anime (sobre Wan 2.2) | `QuantStack/Index-Anisora-V3.2-GGUF`. 8 pasos, desplazamiento 5, guía 1. Dos mitades: ruido alto y ruido bajo |
+| Video rápido | Wan 2.2 destilado de 4 pasos | `jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF` |
+| Dibujos con personajes fijos | FLUX.2 klein 4B | Acepta varias imágenes de referencia, 4 pasos. `unsloth/FLUX.2-klein-4B-GGUF` |
+| Fichas con estilo anime puro | Animagine XL 4.0 | `cagliostrolab/animagine-xl-4.0`, Euler a, 28 pasos, guía 5 a 6 |
+
+### Qué enseña el video de referencia
+
+Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personajes, ni se guardan aquí.
+
+- Cortes muy rápidos: la mitad de los planos dura menos de 1,2 s. Los golpes, de 0,2 a 0,4 s, alternan con planos largos de 5 a 10 s en los que la cámara sigue la coreografía.
+- Fotogramas de impacto de 0,2 a 0,5 s: siluetas de tinta negra sobre blanco, blancas sobre negro, boceto a lápiz con rayas, cruz de luz, rojo y negro. Uno en cada golpe grande y una ráfaga de ocho cerca del clímax.
+- Primerísimos planos de ojos como puntuación, con la amenaza reflejada en la pupila.
+- Transformación en rojo de un solo color, destello blanco y vuelta al color normal.
+- Planos de situación de 7 a 9 s desde arriba, lluvia, charcos con ondas, estelas de color en las armas.
+- Recuerdos en sepia, de 0,5 a 1,2 s. Final lento con luz dorada, silencios y una escena después del negro.
+- Paleta: azul noche, un acento rojo, recuerdos sepia y final dorado.
+
+### Lo que falta, por orden
+
+1. [ ] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos.
+2. [ ] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
+3. [ ] Guion y montaje con el ritmo de arriba.
+4. [ ] Permiso de red para huggingface.co: confirmar nombres y licencias y sacar muestras reales.
+5. [ ] Pruebas, versión nueva en el mismo artefacto y aviso al dueño con los pasos para el celular.
+
 ## Mensaje para pegar en la sesión nueva
 
-> Sigue con el **Generador de peleas anime**. El trabajo está en el repositorio `criss`, rama `claude/stoic-keller-v8eaqm`. Baja esa rama, lee `CONTINUAR.md` entero y sigue por «Lo que falta», sin preguntarme lo que ya está decidido ahí. Háblame en español sencillo.
+> Sigue con el **Generador de peleas anime**. El trabajo está en el repositorio `criss`, rama `claude/stoic-keller-v8eaqm`. Baja esa rama, lee `CONTINUAR.md` entero y sigue por «Ahora mismo», sin preguntarme lo que ya está decidido ahí. Háblame en español sencillo.
 
 Las dos sesiones no deben trabajar a la vez en la misma rama: antes de abrir la nueva, para la anterior.
 
