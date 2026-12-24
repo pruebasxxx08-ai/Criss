@@ -8,9 +8,11 @@ import { type Plano, type Proyecto, conClip, conDibujo } from '../../src/nucleo/
 import { proyectoNuevo, validarPlano, validarProyecto } from '../../src/nucleo/validar';
 import { poderLocal, repartoLocal, guionLocal } from '../../src/ia/plantillas';
 import { peleaEjemplo } from '../../src/nucleo/ejemplo';
+import { type Pulso, golpeEn } from '../../src/montaje/compas';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
+const azar = (s: number) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
 const TODO: OpTaller = { que: 'todo', motor: 'anime', calidad: 'normal' };
 const taller = join(import.meta.dirname, '../../taller');
 const pelea = (seg = 60, a = 'Zafira del Norte', b = 'Orlán Quebracho'): Proyecto => { const p = { ...proyectoNuevo(a, b), id: 'f_prueba01' }; p.ajustes = { ...p.ajustes, segundos: seg }; p.poder = poderLocal(p); Object.assign(p, repartoLocal(p, 3)); p.planos = guionLocal(p, 3); return validarProyecto(JSON.parse(JSON.stringify(p))); };
@@ -54,5 +56,13 @@ describe('lo que vuelve del taller', () => {
     const p = pelea(30), q = armarPedido(p, TODO), d = mkdtempSync(join(tmpdir(), 'taller-')), sal = join(d, 'x.zip'); writeFileSync(join(d, 'pedido.json'), enPython('print(json.dumps(taller.leer_pedido(t)))', q.texto));
     enPython(`import pathlib\no = taller.Obra(${JSON.stringify(d)})\nfor f in o.p['fichas']: o.ficha(f['l']).write_bytes(b'ficha' + f['l'].encode())\nfor x in o.p['planos'][:3]: o.dibujo(x['n']).write_bytes(b'dibujo')\no.clip(o.p['planos'][0]['n']).write_bytes(b'clip') if o.p['planos'][0]['f'] else None\ntaller.empaquetar(o, ${JSON.stringify(sal)})`, '');
     const z = await abrirZip(new Blob([readFileSync(sal)])), m = leerManifiesto(new TextDecoder().decode(await z.get('manifiesto.json')!())); expect(m.id).toBe(p.id); expect(m.piezas.filter((x) => x.tipo === 'ficha').map((x) => x.l)).toEqual(['A', 'B']); expect(m.piezas.filter((x) => x.tipo === 'dibujo').map((x) => x.id)).toEqual(p.planos.slice(0, 3).map((x) => x.id)); expect(m.faltan).toBeGreaterThan(5); expect(m.piezas.every((x) => /^[0-9a-f]{10}$/.test(x.h) && z.has(x.archivo))).toBe(true);
+  });
+});
+
+describe('el golpe del clip se busca igual en los dos lados', () => {
+  it('el taller y la app dan el mismo segundo', () => {
+    const r = azar(7), clips = Array.from({ length: 40 }, (_, k) => Array.from({ length: 9 + (k % 9) * 8 }, (_, i): Pulso => { const pega = r() < 0.08; return { s: i / (k % 2 ? 24 : 16), cambio: i ? (pega ? 0.1 + r() * 0.5 : 0.01 + r() * 0.02) : 0, luz: pega && r() < 0.5 ? 0.7 + r() * 0.3 : 0.25 + r() * 0.1 }; }));
+    const py = JSON.parse(enPython('print(json.dumps([taller.golpe_en([tuple(x) for x in c]) for c in json.loads(t)]))', JSON.stringify(clips.map((c) => c.map((x) => [x.s, x.cambio, x.luz]))))) as (number | null)[];
+    const ts = clips.map(golpeEn); expect(py).toEqual(ts); expect(ts.filter((x) => x !== null).length).toBeGreaterThan(8); expect(ts.some((x) => x === null)).toBe(true);
   });
 });

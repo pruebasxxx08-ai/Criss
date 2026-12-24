@@ -10,6 +10,7 @@ import { errorPropio } from '../nucleo/plataforma';
 import { megas, numero, texto, u8ABase64 } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
 import { enPantalla, ordenFicha, ordenImagen, ordenMovimiento } from '../ia/dibujante';
+import { cuadrar } from '../montaje/compas';
 import { paradaDe } from '../montaje/linea';
 import { CUADERNO } from './cuaderno';
 
@@ -83,13 +84,13 @@ export async function abrirZip(f: Blob): Promise<Map<string, () => Promise<Uint8
   }
   return r;
 }
-interface Pieza { tipo: 'ficha' | 'dibujo' | 'clip'; archivo: string; h: string; id: string; n: number; l: 'A' | 'B' | ''; fps: number; mia: boolean }
+interface Pieza { tipo: 'ficha' | 'dibujo' | 'clip'; archivo: string; h: string; id: string; n: number; l: 'A' | 'B' | ''; fps: number; mia: boolean; /** Segundo en que pega el clip; null si el taller miró y no lo hay. */ golpe?: number | null }
 export interface Manifiesto { id: string; titulo: string; piezas: Pieza[]; faltan: number }
 export function leerManifiesto(t: string): Manifiesto {
   let o: Record<string, unknown> = {}; try { o = obj(JSON.parse(t)); } catch { /* se avisa abajo */ }
   if (o.taller !== true || !Array.isArray(o.piezas)) throw errorPropio('Ese ZIP no es del taller. Busca el que se descargó al terminar: lleva el nombre de la pelea.', 'zip');
   if (numero(o.v, 0, 99, 0) > 1) throw errorPropio('Ese resultado es de un taller más nuevo que la app. Recarga la app y vuelve a traerlo.', 'zip');
-  const piezas = o.piezas.map((q): Pieza => { const x = obj(q); return { tipo: x.tipo === 'ficha' ? 'ficha' : x.tipo === 'clip' ? 'clip' : 'dibujo', archivo: texto(x.archivo, 80), h: texto(x.h, 40), id: texto(x.id, 60), n: numero(x.n, 0, 999, 0), l: x.l === 'A' || x.l === 'B' ? x.l : '', fps: numero(x.fps, 1, 60, 16), mia: x.trae === true }; }).filter((x) => x.archivo);
+  const piezas = o.piezas.map((q): Pieza => { const x = obj(q); return { tipo: x.tipo === 'ficha' ? 'ficha' : x.tipo === 'clip' ? 'clip' : 'dibujo', archivo: texto(x.archivo, 80), h: texto(x.h, 40), id: texto(x.id, 60), n: numero(x.n, 0, 999, 0), l: x.l === 'A' || x.l === 'B' ? x.l : '', fps: numero(x.fps, 1, 60, 16), mia: x.trae === true, ...('golpe' in x ? { golpe: numero(x.golpe, 0, 60, 0) || null } : {}) }; }).filter((x) => x.archivo);
   return { id: texto(o.id, 60), titulo: texto(o.titulo, 90, 'otra pelea'), piezas, faltan: Array.isArray(o.faltan) ? o.faltan.length : 0 };
 }
 export interface Traido { fichas: number; dibujos: number; clips: number; repetidas: number; faltan: number; mal: number }
@@ -112,11 +113,11 @@ export async function traerDelTaller(f: Blob, senal?: AbortSignal): Promise<Trai
       if (senal?.aborted) break; trayendo.value = { id, van: i, de: lista.length };
       try {
         const saca = zip.get(q.archivo); if (!saca) { r.mal++; continue; } const video = q.tipo === 'clip', a = new File([await saca()], q.archivo.replace(/^.*\//, ''), { type: video ? 'video/mp4' : 'image/webp' });
-        const c: Recurso = { ...(video ? await recursoVideo(a, undefined, senal) : await recursoImagen(a)), origen: 'taller', tarea: q.h, nombre: 'Taller gratis' };
+        const c: Recurso = { ...(video ? await recursoVideo(a, undefined, senal, q.golpe) : await recursoImagen(a)), origen: 'taller', tarea: q.h, nombre: 'Taller gratis' };
         await editarEn(id, (y) => {
           if (q.tipo === 'ficha') { const l = y.luchadores?.[q.l === 'B' ? 1 : 0]; if (l) { l.fichas.push(c); l.ficha = c; llega(l, 'imagen'); } return; }
           const x = y.planos.find((z) => z.id === q.id); if (!x) return;
-          if (video) { x.videos.push(c); x.video = c; x.recorte = 0; x.fuente = 'auto'; llega(x, 'video'); return; }
+          if (video) { x.videos.push(c); x.video = c; x.recorte = 0; cuadrar(x); x.fuente = 'auto'; llega(x, 'video'); return; }
           // Un dibujo nuevo deja viejo al clip que salió del anterior: sigue en Versiones, pero ya no es el elegido.
           if (x.imagen && x.video) delete x.video; x.imagenes.push(c); x.imagen = c; if (x.fuente !== 'auto') x.fuente = 'auto'; delete x.revision; llega(x, 'imagen');
         });

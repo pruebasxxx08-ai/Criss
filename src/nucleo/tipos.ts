@@ -50,6 +50,8 @@ export interface Recurso {
   ancho?: number; alto?: number;
   /** Duración en segundos, si es un video. */
   dur?: number;
+  /** Segundo en que pega el clip, medido al traerlo. */
+  golpe?: number;
   /** El video se trajo fotograma a fotograma: no trae sonido. */
   mudo?: boolean;
   /** Dibujo de portada de un video. */

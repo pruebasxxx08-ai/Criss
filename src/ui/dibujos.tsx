@@ -9,6 +9,7 @@ import { esCancelado, segundos } from '../nucleo/util';
 import { hayClaude, poderes } from '../ia/claude';
 import { cambiarDibujo, enPantalla, ordenImagen, ordenVideo, revisar } from '../ia/dibujante';
 import { ordenesTexto } from '../montaje/exportar';
+import { cuadrar } from '../montaje/compas';
 import { activas, ayudas, gustos, hacerTanda, kling, pararTanda, pedirImagen, pedirVideo, preparando, segundosClip, tanda } from '../motores/cola';
 import { BandaTaller, OtraVez } from './gratis';
 import { Fuera, Generar, Tarea, Traer, Versiones, costo, enMarcha } from './generar';
@@ -59,7 +60,7 @@ function Detalle({ id, que }: { id: string; que: Que }) {
   const intenta = async (que2: typeof va, f: (s: AbortSignal) => Promise<void>, de: 'claude' | 'archivo' = 'claude') => { const ab = (c.current = new AbortController()); trabaja(que2); falla(''); try { await f(ab.signal); } catch (e) { if (!esCancelado(e)) falla(fallo(e, de).texto); } finally { trabaja(''); } };
   const cambia = () => intenta('cambio', async (s) => { const n = await cambiarDibujo(p, x, pide, { senal: s }); ed((y) => { if (n.imagen) y.imagenEn = n.imagen; if (n.movimiento) y.videoEn = n.movimiento; }, 'ped'); pon(''); });
   const revisa = () => intenta('revision', async (s) => { const b = await leerArchivo(x.imagen!.blob!), fs: { lado: 'A' | 'B'; blob: Blob }[] = []; for (const l of enPantalla(x).slice(0, poderes.value.mirar - 1)) { const f = p.luchadores![l === 'A' ? 0 : 1].ficha?.blob; if (f) fs.push({ lado: l, blob: await leerArchivo(f) }); } const q = await revisar(p, x, b, fs, { senal: s }); editarPlano(id, (y) => { y.revision = { nota: q.nota, texto: q.texto }; }, false); propon(q.arreglo); });
-  const elige = (q: Recurso) => ed((y) => { if (q.tipo === 'video') y.video = q; else { y.imagen = q; delete y.revision; } }, 'ver'), sube = (fs: File[]) => { if (fs[0]) void intenta('sube', async (s) => { await meterEnPlano(id, fs[0]!, undefined, s); }, 'archivo'); };
+  const elige = (q: Recurso) => ed((y) => { if (q.tipo === 'video') { y.video = q; cuadrar(y); } else { y.imagen = q; delete y.revision; } }, 'ver'), sube = (fs: File[]) => { if (fs[0]) void intenta('sube', async (s) => { await meterEnPlano(id, fs[0]!, undefined, s); }, 'archivo'); };
   return <Dialogo titulo={`Plano ${i + 1}: ${x.titulo}`} alCerrar={cierra} clase="editor" pie={<><Boton icono="antes" disabled={i <= 0} onClick={() => pasa(-1)}>Anterior</Boton><Boton icono="despues" disabled={i >= p.planos.length - 1} onClick={() => pasa(1)}>Siguiente</Boton><Boton tono="principal" onClick={cierra}>Hecho</Boton></>}>
     <div class="detalle"><div class={`muestra-plano ${p.ajustes.formato === '9:16' ? 'alta' : ''}`}><Vista p={p} x={x} que={que} mando /></div>
       <div class="lado"><p>{x.descripcion}</p>{t ? <Tarea t={t} d={{ en: 'plano', id }} /> : null}{r && !r.blob ? <div class="aviso-local"><p>{!ayudas.value.puente ? 'Está en Kling. Ábrelo, descárgalo y suéltalo aquí.' : v ? 'El video está en Kling. Tráelo dibujo a dibujo, sin sonido, o ábrelo, descárgalo y suéltalo aquí con toda su calidad.' : 'El dibujo está en Kling. Tráelo a la app o ábrelo, descárgalo y suéltalo aquí.'}</p><div class="acciones"><Traer r={r} d={{ en: 'plano', id }} /><Fuera r={r} /></div></div> : r?.url ? <Fuera r={{ ...r, blob: '' }} /> : null}

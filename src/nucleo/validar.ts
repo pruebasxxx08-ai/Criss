@@ -73,7 +73,7 @@ export function validarRecurso(v: unknown): Recurso | undefined {
   const r: Recurso = { id: texto(o.id, 60, uid('r')), tipo, origen: o.origen === 'kling' ? 'kling' : o.origen === 'canva' ? 'canva' : o.origen === 'taller' ? 'taller' : 'archivo', creado: numero(o.creado, 0, 9e15, 0) };
   if (blob) r.blob = blob; if (url) r.url = url; if (tarea) r.tarea = tarea; if (o.mudo === true) r.mudo = true;
   const nom = texto(o.nombre, 160); if (nom) r.nombre = nom;
-  for (const k of ['ancho', 'alto', 'dur'] as const) { const n = numero(o[k], 0, 1e5, 0); if (n > 0) r[k] = n; }
+  for (const k of ['ancho', 'alto', 'dur', 'golpe'] as const) { const n = numero(o[k], 0, 1e5, 0); if (n > 0) r[k] = n; }
   if (typeof o.portada === 'string' && o.portada) r.portada = o.portada;
   return r;
 }

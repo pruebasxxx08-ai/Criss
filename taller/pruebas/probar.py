@@ -172,11 +172,22 @@ def igual_que_la_tuberia_oficial():
 
 
 @prueba
+def el_golpe_de_un_clip():
+    """Un clip con un destello en el fotograma 20 lo dice; uno parejo no se inventa nada."""
+    d = RAIZ / 'golpe'; d.mkdir(parents=True, exist_ok=True)
+    for nombre, filtro in (('destello', "noise=alls=12:allf=t,drawbox=t=fill:color=white:enable='between(n,20,21)'"), ('parejo', 'noise=alls=12:allf=t')):
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=0x20242c:s=640x368:r=24:d=1.375', '-vf', filtro, '-pix_fmt', 'yuv420p', str(d / f'{nombre}.mp4')], check=True)
+    assert abs(taller.golpe_de(d / 'destello.mp4', 24) - 20 / 24) < .001, taller.golpe_de(d / 'destello.mp4', 24)
+    assert taller.golpe_de(d / 'parejo.mp4', 24) is None
+
+
+@prueba
 def de_punta_a_punta():
     c = carpeta('entera', pedido())
     vistos = []
     zip_, m = taller.fabricar(c, lambda **d: vistos.append(d))
     assert not m['faltan'] and len(m['piezas']) == 7, m
+    assert all('golpe' in x for x in m['piezas'] if x['tipo'] == 'clip'), m
     with zipfile.ZipFile(zip_) as z:
         assert sorted(z.namelist()) == ['clips/01.mp4', 'clips/02.mp4', 'dibujos/01.webp', 'dibujos/02.webp', 'dibujos/03.webp', 'fichas/A.webp', 'fichas/B.webp', 'manifiesto.json'], z.namelist()
         z.extractall(c / 'fuera')

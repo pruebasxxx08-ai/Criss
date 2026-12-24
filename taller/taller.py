@@ -726,6 +726,39 @@ def etapa_clips(o, parte=(0, 1), tanda=6):
 
 
 # ---------- paquete ----------
+def golpe_en(ps):
+    """Segundo en que pega un clip, o None si ningún momento destaca. `ps`: (segundo, cambio, luz) por fotograma.
+    La misma cuenta está en src/montaje/compas.ts; una prueba compara las dos."""
+    if len(ps) < 8:
+        return None
+    normal = max(.004, sorted(c for _, c, _ in ps[1:])[(len(ps) - 1) // 2])
+    dur, mejor, nota = ps[-1][0] + ps[1][0] - ps[0][0], None, 0
+    for i in range(2, len(ps) - 1):
+        s, cambio, luz = ps[i]
+        k, fuerza, destello = s / dur, cambio / normal, max(0, luz - min(ps[i - 1][2], ps[i - 2][2]))
+        if k < .15 or k > .88 or ((fuerza < 2.2 or cambio < .012) and destello < .14):
+            continue
+        n = (min(fuerza, 12) + destello * 20) * (1 - .4 * abs(k - .45))
+        if n > nota:
+            nota, mejor = n, s
+    return mejor
+
+
+_golpes = {}
+
+
+def golpe_de(ruta, fps):
+    """Busca el golpe en el clip ya guardado, para que la app ponga ahí el sonido y la tinta de impacto."""
+    import numpy as np
+    if ruta.name not in _golpes:
+        r = subprocess.run([ffmpeg(), '-loglevel', 'error', '-i', str(ruta), '-vf', 'scale=48:28,format=gray', '-f', 'rawvideo', '-'], capture_output=True)
+        y = np.frombuffer(r.stdout, np.uint8)
+        y = y[:len(y) // 1344 * 1344].reshape(-1, 1344).astype(np.float32) / 255
+        cambio = [0.] + np.abs(np.diff(y, axis=0)).mean(1).tolist()
+        _golpes[ruta.name] = golpe_en([(i / fps, c, l) for i, (c, l) in enumerate(zip(cambio, y.mean(1).tolist()))])
+    return _golpes[ruta.name]
+
+
 def empaquetar(o, destino):
     """El ZIP que abre la app. Vale también a medias: lleva lo que haya y dice lo que falta."""
     m = {'v': VERSION, 'taller': True, 'id': o.p['id'], 'titulo': o.p['titulo'], 'formato': o.p['formato'], 'motor': o.p['motor'], 'piezas': [], 'faltan': []}
@@ -743,7 +776,8 @@ def empaquetar(o, destino):
     for x in o.p['planos']:
         meter(o.dibujo(x['n']), f"dibujos/{x['n']:02d}.webp", tipo='dibujo', n=x['n'], id=x['id'], s=x['s'], h=o.h_dibujo[x['n']], trae=x['trae'])
         if x['f'] and not o.p['solo']:
-            meter(o.clip(x['n']), f"clips/{x['n']:02d}.mp4", tipo='clip', n=x['n'], id=x['id'], s=x['sv'], h=o.h_clip[x['n']], fps=x['fps'], f=x['f'])
+            meter(o.clip(x['n']), f"clips/{x['n']:02d}.mp4", tipo='clip', n=x['n'], id=x['id'], s=x['sv'], h=o.h_clip[x['n']], fps=x['fps'], f=x['f'],
+                  golpe=golpe_de(o.clip(x['n']), x['fps']) if o.clip(x['n']).exists() else None)
 
     def escribir(t):
         with zipfile.ZipFile(t, 'w', zipfile.ZIP_STORED) as z:

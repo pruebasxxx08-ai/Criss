@@ -6,6 +6,7 @@ import { errorPropio } from './plataforma';
 import { uid } from './util';
 import { aBlob, lienzo } from '../montaje/bocetos';
 import { abrirClip, ajustarVideo, lector } from '../montaje/codec';
+import { cuadrar, medirClip } from '../montaje/compas';
 
 export const esVideo = (f: File): boolean => f.type.startsWith('video/') || /\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name);
 export const esImagen = (f: File): boolean => f.type.startsWith('image/') || /\.(png|jpe?g|webp|avif|gif|bmp)$/i.test(f.name);
@@ -17,13 +18,15 @@ export async function recursoImagen(f: File): Promise<Recurso> {
   if (k < 1 || f.size > 9e6 || !/^image\/(png|jpeg|webp)$/.test(f.type)) { w = Math.round(w * k); h = Math.round(h * k); const [c, g] = lienzo(w, h); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(im, 0, 0, w, h); b = await aBlob(c, 'image/jpeg', 0.93); }
   im.close(); return { id: uid('r'), tipo: 'imagen', origen: 'archivo', blob: await guardarArchivo(b), nombre: nombre(f), ancho: w, alto: h, creado: Date.now() };
 }
-export async function recursoVideo(f: File, avance: (k: number) => void = () => undefined, senal?: AbortSignal): Promise<Recurso> {
+/** `pega` es el segundo del golpe si ya se sabe, o null si ya se sabe que no lo hay; sin él, se busca aquí. */
+export async function recursoVideo(f: File, avance: (k: number) => void = () => undefined, senal?: AbortSignal, pega?: number | null): Promise<Recurso> {
   const b = await ajustarVideo(f.type ? f : new File([f], f.name, { type: /\.webm$/i.test(f.name) ? 'video/webm' : /\.mp4$/i.test(f.name) ? 'video/mp4' : 'video/quicktime' }), MAX_ARCHIVO - 65_536, avance, senal), c = await abrirClip(b); if (!c) throw errorPropio(`No puedo leer «${f.name}». Guárdalo en MP4 (H.264) y prueba otra vez.`, 'sin_abrir');
   let portada: string | undefined; const e = Math.min(1, 960 / Math.max(c.ancho, c.alto));
   try { const q = await lector(c, c.ancho * e, c.alto * e).getCanvas(Math.min(c.dur * 0.4, Math.max(0, c.dur - 0.05))); if (q) { const [l, g] = lienzo(q.canvas.width, q.canvas.height); g.drawImage(q.canvas, 0, 0); portada = await guardarArchivo(await aBlob(l, 'image/jpeg', 0.86)); } } catch { /* sin portada */ }
-  c.entrada.dispose?.(); return { id: uid('r'), tipo: 'video', origen: 'archivo', blob: await guardarArchivo(b), nombre: nombre(f), ancho: c.ancho, alto: c.alto, dur: c.dur, ...(c.sonido ? {} : { mudo: true }), ...(portada ? { portada } : {}), creado: Date.now() };
+  const [blob, golpe] = await Promise.all([guardarArchivo(b), pega === undefined ? medirClip(c).catch(() => null) : pega]);
+  c.entrada.dispose?.(); return { id: uid('r'), tipo: 'video', origen: 'archivo', blob, nombre: nombre(f), ancho: c.ancho, alto: c.alto, dur: c.dur, ...(golpe ? { golpe } : {}), ...(c.sonido ? {} : { mudo: true }), ...(portada ? { portada } : {}), creado: Date.now() };
 }
-const ponerEn = (x: Plano, r: Recurso): void => { if (r.tipo === 'video') { x.videos.push(r); x.video = r; x.fuente = 'auto'; if (r.dur && x.recorte > r.dur) x.recorte = 0; } else { x.imagenes.push(r); x.imagen = r; if (x.fuente === 'boceto') x.fuente = 'auto'; delete x.revision; } };
+const ponerEn = (x: Plano, r: Recurso): void => { if (r.tipo === 'video') { x.videos.push(r); x.video = r; x.fuente = 'auto'; if (r.dur && x.recorte > r.dur) x.recorte = 0; if (!x.recorte) cuadrar(x); } else { x.imagenes.push(r); x.imagen = r; if (x.fuente === 'boceto') x.fuente = 'auto'; delete x.revision; } };
 export async function meterEnPlano(id: string, f: File, avance?: (k: number) => void, senal?: AbortSignal): Promise<Recurso> {
   if (!esVideo(f) && !esImagen(f)) throw errorPropio(`«${f.name}» no es una imagen ni un video.`, 'tipo'); const r = esVideo(f) ? await recursoVideo(f, avance, senal) : await recursoImagen(f); if (!plano(id)) throw errorPropio('Ese plano ya no existe.', 'no_esta'); editarPlano(id, (x) => ponerEn(x, r)); return r;
 }
