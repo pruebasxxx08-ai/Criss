@@ -2,6 +2,14 @@
  "piezas": [
   {
    "de": "ej01",
+   "archivo": "ej01.mp4",
+   "h": "f4f7b388be",
+   "ancho": 1280,
+   "alto": 736,
+   "dur": 1.562
+  },
+  {
+   "de": "ej01",
    "archivo": "ej01.webp",
    "h": "5f9c9c0d61",
    "ancho": 1280,
@@ -41,6 +49,15 @@
    "h": "4dc1c80625",
    "ancho": 1280,
    "alto": 720
+  },
+  {
+   "de": "ej07",
+   "archivo": "ej07.mp4",
+   "h": "f575c172b8",
+   "ancho": 1280,
+   "alto": 736,
+   "dur": 1.312,
+   "golpe": 0.5
   },
   {
    "de": "ej07",
