@@ -153,13 +153,18 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
 export function ordenFicha(p: Proyecto, l: Luchador, guia = false): string {
   return [ESTILO[p.ajustes.estilo].en, `Character design sheet of one single original fighter, shown three times side by side at the same scale: front view, three-quarter view and back view, full body, standing in a neutral pose, plus one large head close-up on the right.`, `Design: ${punto(l.aspectoEn)}`, guia ? 'The reference image is a simple design guide made by the author: keep its hair shape, outfit pieces and color placement, and redraw everything in a refined professional anime style.' : '', l.aspecto.arma !== 'ninguna' ? 'Empty hands in every view. The weapon is drawn once on its own, upright, beside the figures.' : '', 'Same face, hair, outfit and colors in every view. Plain light grey background, even light, no scenery, no effects.', 'No text, no labels, no logo, no dividing lines, no color swatches.'].filter(Boolean).join('\n');
 }
+/** Lo que nunca para en un plano quieto. Solo se nombra lo que está a la vista: si la orden de una bota habla de tela, el animador le baja una falda. */
+const vivo = (x: Plano): string => { const v = vistaDe(x); return v === 'pieza' || !enPantalla(x).length ? 'the air and the light' : v === 'cuerpo' ? 'hair, cloth and light' : 'hair and light'; };
+/** El animador dibuja las comparaciones tal cual: con «a curtain of steam» cae una cortina. Aquí queda solo la cosa. */
+const FIGURADO = /\b(?:(?:a|an|the|one|two|some|long|huge|giant|thin|thick|dense|heavy|white|dark|slow)\s+)*(?:curtain|veil|blanket|sheet|carpet|shroud|rain|shower|storm|flood|sea|ocean|forest|swarm)s?\s+of\s+/gi;
+export const literal = (t: string): string => t.replace(FIGURADO, '');
 /** Orden de movimiento: parte de la imagen del plano y cuenta qué pasa, segundo a segundo. */
 export function ordenVideo(p: Proyecto, x: Plano, seg: number, op: { sonido: boolean; final: boolean }): string {
   if (x.accion === 'cartel') return '';
   const s = ESTILO[p.ajustes.estilo], k = seg / (x.dur / FPS), g = x.golpe >= 0 ? (x.golpe / FPS) * Math.min(k, 1.6) : -1, r = (n: number) => String(Math.round(n * 10) / 10);
-  const ritmo = g >= 0 ? `Timing: 0-${r(Math.max(0.3, g - 0.3))}s anticipation; at ${r(g)}s the hit lands with one white impact frame and a two-frame freeze; then a fast reaction with debris and a settling pose until ${r(seg)}s.` : `Timing: one continuous action over ${r(seg)}s, with hair, cloth and light always moving.`;
+  const ritmo = g >= 0 ? `Timing: 0-${r(Math.max(0.3, g - 0.3))}s anticipation; at ${r(g)}s the hit lands with one white impact frame and a two-frame freeze; then a fast reaction with debris and a settling pose until ${r(seg)}s.` : `Timing: one continuous action over ${r(seg)}s, with ${vivo(x)} always moving.`;
   const son = op.sonido ? `Sound: ${x.sonidos.filter((q) => q !== 'silencio').map((q) => SON[q]).join(', ') || 'wind and cloth'}. No music, no voices, no narration.` : 'No sound.';
-  return [`${s.video}. Start exactly from the first frame and keep the same characters, outfits, colors and line style.`, punto(x.videoEn || x.imagenEn || x.descripcion), `Camera: ${camara(x)}.`, ritmo, op.final ? 'End exactly on the last frame.' : 'One single shot, no cuts.', 'Snappy key poses, smear frames on fast moves, strong follow-through, speed lines. It must look drawn by hand, not like 3D.', son, 'No burned-in subtitles, no text, clean frame.'].join(' ');
+  return [`${s.video}. Start exactly from the first frame and keep the same characters, outfits, colors and line style.`, punto(literal(x.videoEn || x.imagenEn || x.descripcion)), `Camera: ${camara(x)}.`, ritmo, op.final ? 'End exactly on the last frame.' : 'One single shot, no cuts.', 'Snappy key poses, smear frames on fast moves, strong follow-through, speed lines. It must look drawn by hand, not like 3D.', son, 'No burned-in subtitles, no text, clean frame.'].join(' ');
 }
 /** Cómo nombra el animador a un luchador. No sabe quién es «A»: hay que decirle a quién se ve. */
 export function corto(l: Luchador): string {
@@ -185,8 +190,8 @@ const TOCAN = new Set<Plano['accion']>(['choque', 'punetazo', 'patada', 'gancho'
  *  lo que hable de mantener la pose o de «igual en cada fotograma» lo toma al pie de la letra y deja la imagen congelada. */
 export function ordenMovimiento(p: Proyecto, x: Plano): string {
   const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0, ls = p.luchadores!, cuando = g < 0.45 ? 'early' : 'past the middle';
-  const que = mayus(punto(nombrar(ls, x.videoEn || x.imagenEn || x.descripcion)));
-  const ritmo = quieto ? `${enPantalla(x).length ? 'Hair, cloth, water' : 'Water, air'} and light never stop moving.`
+  const que = mayus(punto(nombrar(ls, literal(x.videoEn || x.imagenEn || x.descripcion))));
+  const ritmo = quieto ? `${mayus(vivo(x))} never stop moving.`
     : g < 0 ? 'Fast, powerful motion from start to end, smear frames, speed lines.'
     : `${x.accion === 'esquiva' ? 'Quick wind-up, then the blow cuts the air and misses' : TOCAN.has(x.accion) ? `Quick wind-up, then the hit lands ${cuando} with a white flash, a hard recoil and flying debris` : `It builds up fast and bursts ${cuando} with a flash of light and flying debris`}. Smear frames, speed lines.`;
   return `${mayus(que)} ${mayus(camara(x))}. ${ritmo}`;
@@ -218,7 +223,7 @@ Instrucción de movimiento actual: ${x.videoEn}
 Lugar: ${p.escenario!.en}
 Petición: «${sinNombres(p, peticion.slice(0, 600))}»
 
-Reglas: escribe en inglés; llama a los luchadores "fighter A" (izquierda) y "fighter B" (derecha); no repitas su ropa; describe pose, expresión, ángulo, luz y lo que vuela por el aire; de 35 a 70 palabras cada una. Personajes, poses y técnicas originales.
+Reglas: escribe en inglés; llama a los luchadores "fighter A" (izquierda) y "fighter B" (derecha); no repitas su ropa; describe pose, expresión, ángulo, luz y lo que vuela por el aire; de 35 a 70 palabras cada una. En el movimiento, di las cosas por su nombre y sin comparaciones, y nombra solo lo que se ve en el dibujo. Personajes, poses y técnicas originales.
 
 Devuelve solo este JSON:
 {"imagen":"","movimiento":""}`, (v) => { const r = obj(v), im = texto(r.imagen, 1400); if (!im) throw new Error('vacío'); return { imagen: im, movimiento: texto(r.movimiento, 1200, x.videoEn) }; }, { nivel: 'default', ...o });

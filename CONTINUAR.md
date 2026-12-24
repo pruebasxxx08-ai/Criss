@@ -49,7 +49,7 @@ Con el ajuste de 4 pasos anterior (`lightx2v/Wan2.2-Lightning`, Seko V1) la imag
 
 ### Por qué lo que se movía rápido salía punteado
 
-Con dos pasos de línea, la mano, la trenza y las puntas del pelo salían con una malla de puntos. Se compararon seis repartos con el mismo arranque (plano 38, 848×480). La textura fina de más se mide contra el primer fotograma; 1 es la del dibujo:
+Con dos pasos de línea, la mano, la trenza y las puntas del pelo salían con una malla de puntos. Se compararon cinco repartos con el mismo arranque (plano 38, 848×480). La textura fina de más se mide contra el primer fotograma; 1 es la del dibujo:
 
 | Ruido que queda tras cada paso | Textura | Tiempo |
 |---|---|---|

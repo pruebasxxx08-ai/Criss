@@ -10,7 +10,7 @@ import { poderLocal, repartoLocal, guionLocal, hacerPlano } from '../../src/ia/p
 import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
 import { esDeMuestra, urlMuestra } from '../../src/nucleo/muestra';
 import { type Pulso, golpeEn } from '../../src/montaje/compas';
-import { corto, cuadraBoceto, enPantalla, nombrar, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
+import { corto, cuadraBoceto, enPantalla, literal, nombrar, ordenImagen, vistaDe, soloForma } from '../../src/ia/dibujante';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
@@ -79,6 +79,13 @@ describe('el pedido al taller gratis', () => {
     expect(de('ej45').vid).toMatch(/Very slow push-in.*never stop moving/); expect(de('ej28').vid).toContain('misses'); expect(de('ej28').vid).not.toContain('white flash'); expect(de('ej12').vid).toContain('the hit lands'); expect(de('ej26').vid).not.toContain('hit');
     const hueco = q.orden.planos.find((x) => x.id === 'ej29')!; expect(hueco.img).toContain('Fighter B: brown skin'); expect(hueco.img).not.toContain('Fighter A');
     const dos = validarPlano({ accion: 'punetazo', encuadre: 'primer', imagen: 'the fist of fighter A meets the guard of fighter B' }); expect(vistaDe(dos)).toBe('cuerpo'); expect(ordenImagen(p, dos, ['A', 'B'])).toMatch(/Tight close shot of the two fighters, cropped at the chest\. The fist of the woman with short[^]* teal hair meets the guard of the man with a shaved head\.[^]*never standing face to face[^]*The woman is the one in image 1[^]*The man is the one in image 2/);
+  });
+  it('la orden de movimiento solo nombra lo que se ve y no lleva comparaciones', () => {
+    const p = guionEjemplo(), q = armarPedido(p, TODO), de = (id: string) => q.orden.planos.find((x) => x.id === id)!.vid!;
+    expect(de('ej02')).toMatch(/^White steam rises.*The air and the light never stop moving\.$/); expect(de('ej02')).not.toMatch(/hair|cloth/i); expect(de('ej07')).toMatch(/Hair and light never stop/); expect(de('ej04')).toMatch(/Hair, cloth and light never stop/); expect(de('ej45')).toMatch(/The air and the light never stop/);
+    for (const x of q.orden.planos) expect(x.vid ?? '', x.id).not.toMatch(/\b(curtain|veil|blanket|carpet|sheet)s? of\b|\blike\b/i);
+    for (const accion of ACCIONES) for (let i = 0; i < 3; i++) expect(hacerPlano(pelea(60), accion, 'A', 0, {}, i).videoEn, accion).not.toMatch(/\blike\b|\b(curtain|veil|blanket|carpet|sheet|rain|shower|storm|sea)s? of\b/i);
+    expect(literal('Two thick curtains of smoke fall, a storm of sparks crosses the frame and the sea stays calm')).toBe('smoke fall, sparks crosses the frame and the sea stays calm');
   });
   it('el detalle de una mano enseña una sola, con lo que lleva puesto', () => {
     const p = guionEjemplo(), de = (id: string) => ordenImagen(p, p.planos.find((x) => x.id === id)!), una = 'One single hand in the whole picture.';
