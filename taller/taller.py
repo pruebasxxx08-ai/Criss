@@ -722,13 +722,25 @@ class Animador:
         soltar()
         self.mitad(cual)
 
+    def con_vae(self, fn):
+        """Pasa de imagen a cuentas o al revés. Si a media precisión algo se desborda, repite solo eso con la completa."""
+        import torch
+        medio, r = self.vae.dtype, fn(self.vae.dtype)
+        if medio == torch.float32 or torch.isfinite(r).all():
+            return r
+        self.vae.to(torch.float32)
+        try:
+            return fn(torch.float32)
+        finally:
+            self.vae.to(medio)
+
     def condicion(self, x):
         """El dibujo, como primer fotograma fijo, y una marca que dice que los demás están por hacer."""
         import numpy as np, torch
         w, h = self.medida
         px = torch.from_numpy(np.asarray(imagen(self.o.dibujo(x['n']), self.medida)).copy()).permute(2, 0, 1).float()[None, :, None] / 127.5 - 1
-        video = torch.cat([px, torch.zeros(1, 3, x['f'] - 1, h, w)], 2).to(self.disp, self.vae.dtype)
-        z = (self.vae.encode(video).latent_dist.mode().float() - self.media) / self.desvio
+        video = torch.cat([px, torch.zeros(1, 3, x['f'] - 1, h, w)], 2)
+        z = (self.con_vae(lambda t: self.vae.encode(video.to(self.disp, t)).latent_dist.mode().float()) - self.media) / self.desvio
         marca = torch.zeros(1, 4, *z.shape[2:], device=self.disp)
         marca[:, :, 0] = 1
         return torch.cat([marca, z], 1)
@@ -786,11 +798,7 @@ class Animador:
             for x in planos:
                 t0 = time.time()
                 z = latentes[x['n']].to(self.disp)
-                px = self.con_red(lambda: self.vae.decode((z * self.desvio + self.media).to(self.vae.dtype), return_dict=False)[0]).float()
-                if not torch.isfinite(px).all():  # a media precisión algún plano puede desbordarse
-                    self.vae.to(torch.float32)
-                    px = self.vae.decode((z * self.desvio + self.media).float(), return_dict=False)[0].float()
-                    self.vae.to(torch.float16)
+                px = self.con_red(lambda: self.con_vae(lambda t: self.vae.decode((z * self.desvio + self.media).to(t), return_dict=False)[0].float()))
                 if not torch.isfinite(px).all():
                     di(e='aviso', t=f"El plano {x['n']} salió vacío y se queda con su dibujo.")
                     continue
@@ -1170,6 +1178,20 @@ def miniatura(archivo):
         return ''
 
 
+def despierto():
+    """Los celulares duermen las pestañas al apagar la pantalla, salvo si suena algo. Un reproductor con un tono que no se oye:
+    50 Hz, muy por debajo de lo que da su altavoz, pero no silencio total, que el navegador no cuenta como sonido."""
+    import array
+    import wave
+    from IPython.display import HTML, display
+    hz, b = 8000, io.BytesIO()
+    with wave.open(b, 'wb') as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(hz)
+        w.writeframes(array.array('h', (round(60 * math.sin(2 * math.pi * 50 * i / hz)) for i in range(hz * 10))).tobytes())
+    display(HTML('<div style="font:16px/1.45 system-ui,sans-serif;max-width:640px;padding:12px 4px 4px"><b>En el celular, pulsa ▶ aquí.</b> Suena un tono que no se oye y ayuda a que el teléfono no duerma esta pestaña '
+                 f'si apagas la pantalla o cambias de app.<audio controls loop style="display:block;width:100%;margin-top:8px" src="data:audio/wav;base64,{base64.b64encode(b.getvalue()).decode()}"></audio></div>'))
+
+
 def donde(drive):
     """Colab, Kaggle u otro sitio, y la carpeta donde guardar para que nada se pierda."""
     if os.path.isdir('/kaggle/working'):
@@ -1220,6 +1242,8 @@ def cuaderno(pedido='', drive=True):
             p = pedir(sitio, tmp)
         if not tarjetas():
             raise Aviso('No hay tarjeta gráfica. En Colab: menú Entorno de ejecución, Cambiar tipo de entorno, T4 GPU. En Kaggle: Settings, Accelerator, GPU T4 x2. Después ejecuta otra vez.')
+        if sitio == 'colab':
+            despierto()
         instalar()
         carpeta = raiz / f"{re.sub(r'[^A-Za-z0-9 ]+', '', _sin_tildes(p['titulo'])).strip()[:50] or 'Pelea'} {p['id'][-6:]}"
         carpeta.mkdir(parents=True, exist_ok=True)

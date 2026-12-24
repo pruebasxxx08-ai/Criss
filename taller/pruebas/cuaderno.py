@@ -46,6 +46,13 @@ s, t = correr(taller.escribir_pedido(pedido))
 panel = next(x for x in s if 'border-radius:5px' in x)
 assert 'Listo. Vuelve a la app' in panel and '100 %' in panel and panel.count('<img') == 6, panel[:900]
 assert any('DESCARGA marea-contra-ceniza.zip' in x for x in s) and any('Google Drive: Peleas de anime' in x for x in s), s
+# El reproductor que mantiene despierta la pestaña en el celular: uno, antes del panel, con sonido de verdad y casi mudo
+import array, base64, io, re, wave  # noqa: E402
+suena = [i for i, x in enumerate(s) if '<audio' in x]
+assert len(suena) == 1 and suena[0] < s.index(panel) and 'loop' in s[suena[0]] and 'controls' in s[suena[0]], suena
+with wave.open(io.BytesIO(base64.b64decode(re.search(r'data:audio/wav;base64,([^"]+)', s[suena[0]])[1]))) as w:
+    muestras = array.array('h', w.readframes(w.getnframes()))
+    assert w.getnframes() / w.getframerate() > 5 and 30 < max(muestras) < 100 and abs(muestras[0] - muestras[-1]) < 5, 'dura poco, se oye o da un chasquido al repetirse'
 z = zipfile.ZipFile(falso / 'marea-contra-ceniza.zip')
 assert {'clips/01.mp4', 'clips/02.mp4', 'dibujos/03.webp', 'fichas/A.webp', 'manifiesto.json'} <= set(z.namelist())
 (RAIZ / 'panel.html').write_text(f'<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:12px">{panel}')

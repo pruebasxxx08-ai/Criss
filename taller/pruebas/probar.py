@@ -399,6 +399,35 @@ def un_clip_que_se_desborda_se_repite():
 
 
 @prueba
+def el_compresor_que_se_desborda_repite_solo_esa_cuenta():
+    """A media precisión, pasar un dibujo a cuentas (o al revés) puede salirse de la escala: se repite entero y se vuelve a la media."""
+    import torch
+    from torch import nn
+    nan, a = float('nan'), object.__new__(taller.Animador)
+
+    class Vae(nn.Module):
+        def __init__(self, tipo):
+            super().__init__()
+            self.p = nn.Parameter(torch.ones(1, dtype=tipo), requires_grad=False)
+
+        dtype = property(lambda self: self.p.dtype)
+
+    def con(tipo, roto):
+        a.vae, visto = Vae(tipo), []
+
+        def cuenta(t):
+            assert t == a.vae.dtype, 'la cuenta y el modelo van con la misma precisión'
+            visto.append(t)
+            return torch.full((2,), nan if roto and t != torch.float32 else 3.)
+        r = a.con_vae(cuenta).tolist()
+        assert a.vae.dtype == tipo, 'no volvió a la precisión de antes'
+        return r, visto
+    assert con(torch.float16, True) == ([3, 3], [torch.float16, torch.float32])
+    assert con(torch.float16, False) == ([3, 3], [torch.float16])
+    assert con(torch.float32, False) == ([3, 3], [torch.float32])
+
+
+@prueba
 def de_cerca_solo_la_cabeza():
     """Un plano de ojos copia la cabeza de la ficha; los demás, la ficha entera."""
     from PIL import Image
