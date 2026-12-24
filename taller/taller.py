@@ -714,6 +714,14 @@ class Animador:
         self.cargado = cual
         return self.m
 
+    def con_todo(self, cual):
+        """Vuelve a cargar esa mitad para que calcule con la precisión completa."""
+        import torch
+        self.tipo, self.m, self.cargado = torch.float32, None, ''
+        self.guardados.clear()
+        soltar()
+        self.mitad(cual)
+
     def condicion(self, x):
         """El dibujo, como primer fotograma fijo, y una marca que dice que los demás están por hacer."""
         import numpy as np, torch
@@ -767,7 +775,14 @@ class Animador:
                     if (x['f'] - 1) // 4 * (h // 16) * (w // 16) > 20_000 and 0 < self.gigas < 20:
                         ahorrar(self.m)
                     avance.plano(x, cual)
-                    latentes[n] = self.con_red(lambda: self.pasos(x, ruido.to(self.disp), conds[n].to(self.disp), desde, hasta, avance.paso)).cpu()
+                    mover = lambda: self.con_red(lambda: self.pasos(x, ruido.to(self.disp), conds[n].to(self.disp), desde, hasta, avance.paso)).cpu()
+                    latentes[n] = mover()
+                    if not torch.isfinite(latentes[n]).all() and self.tipo != torch.float32:
+                        # A media precisión algún número se salió de la escala: este plano y los que siguen van con la completa.
+                        di(e='paso', t='Repitiendo un plano con más precisión')
+                        avance.hecho -= avance.ahora * (hasta - desde)
+                        self.con_todo(cual)
+                        latentes[n] = mover()
             for x in planos:
                 t0 = time.time()
                 z = latentes[x['n']].to(self.disp)

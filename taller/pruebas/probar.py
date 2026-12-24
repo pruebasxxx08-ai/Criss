@@ -373,6 +373,32 @@ def un_dibujo_que_se_desborda_se_repite():
 
 
 @prueba
+def un_clip_que_se_desborda_se_repite():
+    """Lo mismo con el animador: la mitad que se sale de la escala vuelve a cargarse y el plano sale entero."""
+    import torch
+    c = carpeta('desborda-clip', pedido())
+    taller.etapa_dibujos(taller.Obra(c)); taller.etapa_textos(taller.Obra(c))
+    antes, dicho, hechos = (taller.tarjeta, taller.tronco_video, taller.di), [], []
+
+    def tronco(ruta, disp, calculo):
+        m = antes[1](ruta, disp, calculo)
+        hechos.append(calculo)
+        if calculo != torch.float32 and len(hechos) == 2:  # falla la segunda mitad
+            m.register_forward_hook(lambda _, __, s: (s[0] * float('nan'), *s[1:]))
+        return m
+    taller.tarjeta, taller.tronco_video, taller.di = lambda: ('cpu', torch.bfloat16, 0), tronco, lambda **d: dicho.append(d)
+    try:
+        taller.etapa_clips(taller.Obra(c))
+    finally:
+        taller.tarjeta, taller.tronco_video, taller.di = antes
+    assert hechos == [torch.bfloat16, torch.bfloat16, torch.float32], hechos
+    assert [d['t'] for d in dicho if 'precisión' in d['t']] == ['Repitiendo un plano con más precisión'], 'solo se repite una vez'
+    ks = [d['k'] for d in dicho if d['e'] == 'avance']
+    assert max(ks) <= 1.0001 and abs(ks[-1] - 1) < .001, ks
+    assert not taller.Obra(c).clips_pendientes(), 'faltó un clip'
+
+
+@prueba
 def de_cerca_solo_la_cabeza():
     """Un plano de ojos copia la cabeza de la ficha; los demás, la ficha entera."""
     from PIL import Image
