@@ -61,6 +61,23 @@ Con dos pasos de línea, la mano, la trenza y las puntas del pelo salían con un
 
 Está en `cortes` de la receta `mezcla`. La cuenta de minutos de la app (`PASOS` en `src/motores/gratis.ts`) ya lo incluye.
 
+### La memoria en la tarjeta gratuita
+
+La T4 deja unos 14,7 GiB. La mitad «bajo» con su ajuste ocupa 9,7, así que quedan unos 4,6 para trabajar. Medido con un bloque del ancho del de verdad, 81 fotogramas:
+
+| Qué | Antes | Ahora |
+|---|---|---|
+| Animar en «Normal» | 3,6 GiB | 1,7 GiB |
+| Animar en «Alto» | 5,2 GiB: no cabía | 2,4 GiB |
+| Pasar a imagen en «Normal» / «Alto» | 3,9 / 5,6 GiB con el animador aún dentro | lo mismo, con el animador fuera |
+
+- `a_trozos` cambia la cuenta de cada bloque del animador por la misma hecha a trozos. Las pruebas la comparan con la de la biblioteca.
+- `tanda` saca al animador de la tarjeta antes de pasar a imagen. No cuesta tiempo: la tanda siguiente empieza por la otra mitad.
+- Un plano que no cabe se queda con su dibujo, se avisa y los demás siguen (`cada`).
+- Si algo se rompe, el cuaderno entrega igual el ZIP con lo hecho. Además lo rehace en Drive cada ocho minutos (`AL_DIA`), por si Google corta la sesión.
+- Si el disco va justo, borra los modelos que dibujan antes de bajar los que animan (`PESO_VIDEO`, `tirar_dibujante`).
+- Si Hugging Face está saturado, espera cada vez más, hasta siete minutos en total.
+
 ### Cómo saber si un clip se mueve
 
 Para medirlo sin mirar: el cambio medio entre trozos de tiempo en el espacio latente. Alrededor de 0,2 en todos es una foto; por encima de 0,35 hay movimiento.
@@ -111,7 +128,7 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
-4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 21:49 UTC). Trae la pelea de ejemplo con sus 44 planos dibujados, tres de ellos con video de verdad (9, 36 y 38), la portada con los dos luchadores recortados y el cuaderno del commit `41ff02d`: un reproductor que mantiene despierta la pestaña del celular, repuesto si el compresor de video se desborda y el trazo limpio. Hay 68 pruebas de navegador, 106 internas y 23 del cuaderno.
+4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 21:49 UTC). Trae la pelea de ejemplo con sus 44 planos dibujados, tres de ellos con video de verdad (9, 36 y 38), la portada con los dos luchadores recortados y el cuaderno al que apunta `src/motores/cuaderno.ts`: un reproductor que mantiene despierta la pestaña del celular, repuesto si el compresor de video se desborda y el trazo limpio. Hay 68 pruebas de navegador, 106 internas y 28 del cuaderno.
    - El visor (`src/montaje/medios.ts`, clase `Proyector`) abre por adelantado lo que viene y, si algo tarda, deja en pantalla el dibujo anterior: el boceto no asoma nunca entre dos dibujos.
    - Los clips se bajan enteros (`urlClip`). Con la dirección directa, si el servidor no sabe saltar dentro del archivo, el video se queda en su primer fotograma y un iPhone no lo abre.
 5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
