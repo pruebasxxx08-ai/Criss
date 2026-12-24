@@ -35,3 +35,6 @@ node_modules/
 dist/
 *.local
 .DS_Store
+
+# Capturas de las pruebas que fallan
+tests/e2e/.capturas/
