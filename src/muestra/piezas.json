@@ -1,16 +1,149 @@
 {
  "piezas": [
   {
+   "de": "ej01",
+   "archivo": "ej01.webp",
+   "h": "5f9c9c0d61",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej02",
+   "archivo": "ej02.webp",
+   "h": "ca4cea6723",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej03",
+   "archivo": "ej03.webp",
+   "h": "b9de95a82c",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej04",
+   "archivo": "ej04.webp",
+   "h": "d9f11961dc",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej05",
+   "archivo": "ej05.webp",
+   "h": "ed5f81058a",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej06",
+   "archivo": "ej06.webp",
+   "h": "4dc1c80625",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej07",
+   "archivo": "ej07.webp",
+   "h": "b13cd9fcc4",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej08",
+   "archivo": "ej08.webp",
+   "h": "6693d1bfd9",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
    "de": "ej09",
    "archivo": "ej09.webp",
-   "h": "abddbce487",
+   "h": "402c831360",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej10",
+   "archivo": "ej10.webp",
+   "h": "21dcb35201",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej11",
+   "archivo": "ej11.webp",
+   "h": "74032cf90d",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej12",
+   "archivo": "ej12.webp",
+   "h": "7e5a7175fd",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej13",
+   "archivo": "ej13.webp",
+   "h": "33d8d60173",
    "ancho": 1280,
    "alto": 720
   },
   {
    "de": "ej14",
    "archivo": "ej14.webp",
-   "h": "39bf82910e",
+   "h": "5545b4266c",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej15",
+   "archivo": "ej15.webp",
+   "h": "40dc55917f",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej16",
+   "archivo": "ej16.webp",
+   "h": "6eae694bda",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej17",
+   "archivo": "ej17.webp",
+   "h": "da5a620123",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej18",
+   "archivo": "ej18.webp",
+   "h": "0e2b19a879",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej19",
+   "archivo": "ej19.webp",
+   "h": "57681f58ad",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej20",
+   "archivo": "ej20.webp",
+   "h": "7652c3ffac",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej21",
+   "archivo": "ej21.webp",
+   "h": "30bb2be636",
    "ancho": 1280,
    "alto": 720
   },
@@ -18,6 +151,132 @@
    "de": "ej22",
    "archivo": "ej22.webp",
    "h": "b605605318",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej23",
+   "archivo": "ej23.webp",
+   "h": "4b6b1a95f1",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej24",
+   "archivo": "ej24.webp",
+   "h": "1afc92d409",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej25",
+   "archivo": "ej25.webp",
+   "h": "c210b98db5",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej26",
+   "archivo": "ej26.webp",
+   "h": "e2c37c9187",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej27",
+   "archivo": "ej27.webp",
+   "h": "6a234ab175",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej28",
+   "archivo": "ej28.webp",
+   "h": "dddd7d21e9",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej29",
+   "archivo": "ej29.webp",
+   "h": "7df50883a4",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej30",
+   "archivo": "ej30.webp",
+   "h": "4ffc762b45",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej32",
+   "archivo": "ej32.webp",
+   "h": "5861eb3d46",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej33",
+   "archivo": "ej33.webp",
+   "h": "d16cde8c20",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej34",
+   "archivo": "ej34.webp",
+   "h": "3840794e04",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej35",
+   "archivo": "ej35.webp",
+   "h": "b189b245ef",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej36",
+   "archivo": "ej36.webp",
+   "h": "bc974ab2b6",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej37",
+   "archivo": "ej37.webp",
+   "h": "5be9cda12c",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej38",
+   "archivo": "ej38.webp",
+   "h": "563f0154a2",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej40",
+   "archivo": "ej40.webp",
+   "h": "dca4fd25ae",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej41",
+   "archivo": "ej41.webp",
+   "h": "cf6b1db6ed",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej45",
+   "archivo": "ej45.webp",
+   "h": "ec1682cee3",
    "ancho": 1280,
    "alto": 720
   },

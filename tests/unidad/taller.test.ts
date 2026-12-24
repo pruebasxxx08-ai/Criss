@@ -93,7 +93,7 @@ describe('el pedido al taller gratis', () => {
   });
   it('el puño que entra al cuadro es del otro, con su piel', () => {
     const p = guionEjemplo(), de = (id: string) => ordenImagen(p, p.planos.find((x) => x.id === id)!, ['A']), entra = /^The fist, arm or leg that enters.*$/m;
-    expect(entra.exec(de('ej28'))?.[0]).toBe('The fist, arm or leg that enters from the edge of the frame belongs to somebody else: brown skin, dark boots, fists glowing with orange fire.'); expect(de('ej19')).toMatch(entra);
+    expect(entra.exec(de('ej28'))?.[0]).toBe('The fist, arm or leg that enters from the edge of the frame belongs to somebody else: brown skin, fists glowing with orange fire.'); expect(de('ej19')).toMatch(entra);
     for (const id of ['ej17', 'ej26', 'ej40', 'ejfin', 'ej42']) expect(de(id), id).not.toMatch(entra);
   });
   it('de noche o en rojo el cielo del lugar no lleva la contraria', () => {

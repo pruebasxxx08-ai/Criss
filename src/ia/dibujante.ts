@@ -122,7 +122,7 @@ function ordenDeDos(p: Proyecto, x: Plano, refs: Ref[], marco: string, que: stri
 const ENTRA: ReadonlySet<Accion> = new Set<Accion>(['punetazo', 'patada', 'gancho', 'rafaga', 'bloqueo', 'esquiva']);
 function deQuienEntra(ls: [Luchador, Luchador], x: Plano, en: ('A' | 'B')[], que: string): string {
   if (en.length !== 1 || en[0] === x.quien || !ENTRA.has(x.accion) || !/\b(fists?|arms?|forearm|hand|elbow|legs?|knee|foot|boot|kick|punch|blows?)\b/i.test(que)) return '';
-  const l = trozos(ls[x.quien === 'A' ? 0 : 1].aspectoEn).filter((t) => /\b(skin|fists?|hands?|forearms?|wrists?|gloves?|gauntlets?|sleeves?|boots?)\b/i.test(t) && !/\b(chest|waist|torso|carries|holds|wields|hair|face|bare-handed)\b/i.test(t));
+  const pierna = /\b(legs?|knee|foot|boot|kick)\b/i.test(que), l = trozos(ls[x.quien === 'A' ? 0 : 1].aspectoEn).filter((t) => (pierna ? /\b(skin|boots?|shoes?|sandals|trousers|pants)\b/i : /\b(skin|fists?|hands?|forearms?|wrists?|gloves?|gauntlets?|sleeves?)\b/i).test(t) && !/\b(chest|waist|torso|carries|holds|wields|hair|face|bare-handed)\b/i.test(t));
   return l.length ? `The fist, arm or leg that enters from the edge of the frame belongs to somebody else: ${l.join(', ')}.` : '';
 }
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
