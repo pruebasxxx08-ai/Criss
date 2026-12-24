@@ -8,6 +8,7 @@ import { texto } from '../nucleo/util';
 import { lista, obj, validarEscenario, validarLuchador, validarPlano } from '../nucleo/validar';
 import { objetosListos } from '../nucleo/json';
 import { type Pedido, pedirDatos } from './claude';
+import { sinNombres } from './nombres';
 
 export interface Reparto { titulo: string; sinopsis: string; luchadores: [Luchador, Luchador]; escenario: Escenario; actos: string[] }
 const op = (l: readonly string[]): string => l.join(' | ');
@@ -15,7 +16,7 @@ export const numActos = (s: number): number => (s <= 35 ? 3 : s <= 75 ? 4 : 5);
 
 const datosDe = (p: Proyecto, l: 'A' | 'B'): string => {
   const f = (p.poder as Poder)[l === 'A' ? 'a' : 'b'], propio = l === 'A' ? p.propioA : p.propioB, nombre = l === 'A' ? p.a : p.b;
-  return `Luchador ${l}\n- Tipo de combatiente: ${f.arquetipo}\n- Nivel: ${f.nivel} (${f.rango} de 100). Fuerza ${f.ejes.fuerza}, velocidad ${f.ejes.velocidad}, resistencia ${f.ejes.resistencia}, técnica ${f.ejes.tecnica}, energía ${f.ejes.energia}, estrategia ${f.ejes.estrategia}.${propio ? `\n- Lo creó la persona que usa la app: se llama «${nombre}» y es así: «${propio}». Respeta su nombre, su aspecto y su forma de pelear. Si ese nombre o ese aspecto son de un personaje conocido, trátalo como a los demás: nombre y aspecto nuevos, con la misma forma de pelear.` : ''}`;
+  return `Luchador ${l}\n- Tipo de combatiente: ${sinNombres(p, f.arquetipo)}\n- Nivel: ${f.nivel} (${f.rango} de 100). Fuerza ${f.ejes.fuerza}, velocidad ${f.ejes.velocidad}, resistencia ${f.ejes.resistencia}, técnica ${f.ejes.tecnica}, energía ${f.ejes.energia}, estrategia ${f.ejes.estrategia}.${propio ? `\n- Lo creó la persona que usa la app: se llama «${nombre}» y es así: «${propio}». Respeta su nombre, su aspecto y su forma de pelear. Si ese nombre o ese aspecto son de un personaje conocido, trátalo como a los demás: nombre y aspecto nuevos, con la misma forma de pelear.` : ''}`;
 };
 
 export function promptReparto(p: Proyecto): string {
@@ -25,9 +26,9 @@ export function promptReparto(p: Proyecto): string {
 ${datosDe(p, 'A')}
 ${datosDe(p, 'B')}
 
-Gana ${g}. Cómo se decide: ${po.clave}
-${p.ajustes.lugar ? `Lugar que pidió la persona: «${p.ajustes.lugar}»` : 'El lugar lo eliges tú: que cambie durante la pelea (se inunda, se derrumba, arde, se abre el cielo).'}
-${p.ajustes.extra ? `Petición de la persona: «${p.ajustes.extra}»` : ''}
+Gana ${g}. Cómo se decide: ${sinNombres(p, po.clave)}
+${p.ajustes.lugar ? `Lugar que pidió la persona: «${sinNombres(p, p.ajustes.lugar)}»` : 'El lugar lo eliges tú: que cambie durante la pelea (se inunda, se derrumba, arde, se abre el cielo).'}
+${p.ajustes.extra ? `Petición de la persona: «${sinNombres(p, p.ajustes.extra)}»` : ''}
 
 Reglas de los personajes
 - Son nuevos, inventados por ti: nombre, silueta, peinado, ropa, colores y técnicas propios. No se parecen a ningún personaje de series, videojuegos o cómics, ni son uno conocido con cambios. Si algo te recuerda a uno, cámbialo entero.
@@ -100,8 +101,8 @@ Luchadores
 ${quienEs(a)}
 ${quienEs(b)}
 Lugar: ${e.nombre}. ${e.descripcion}
-Gana ${po.ganador}. Cómo se decide: ${po.clave}
-${p.ajustes.extra ? `Petición de la persona: «${p.ajustes.extra}»` : ''}
+Gana ${po.ganador}. Cómo se decide: ${sinNombres(p, po.clave)}
+${p.ajustes.extra ? `Petición de la persona: «${sinNombres(p, p.ajustes.extra)}»` : ''}
 
 Actos
 ${p.actos.map((x, j) => `${j + 1}. ${x}${j === i ? '  <- este' : ''}`).join('\n')}
@@ -152,7 +153,7 @@ Plano siguiente: ${ve(p.planos[i + 1])}
 Plano actual
 ${JSON.stringify({ titulo: x.titulo, quien: x.quien, accion: x.accion, encuadre: x.encuadre, camara: x.camara, segundos: +(x.dur / FPS).toFixed(2), golpe: x.golpe < 0 ? -1 : +(x.golpe / FPS).toFixed(2), descripcion: x.descripcion, dialogo: x.dialogo ?? null, onoma: x.onoma ?? '', efectos: x.efectos, sonidos: x.sonidos, imagen: x.imagenEn, movimiento: x.videoEn })}
 
-Lo que pide la persona: «${peticion.slice(0, 600)}»
+Lo que pide la persona: «${sinNombres(p, peticion.slice(0, 600))}»
 
 Cambia solo lo necesario.
 

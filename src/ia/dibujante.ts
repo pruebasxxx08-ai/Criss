@@ -4,6 +4,7 @@ import { type Accion, type Camara, type Encuadre, type Estilo, type Hora, type L
 import { numero, texto } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
 import { type Pedido, pedirDatos } from './claude';
+import { sinNombres } from './nombres';
 
 export const ESTILO: Record<Estilo, { nombre: string; que: string; en: string; video: string }> = {
   tv: { nombre: 'Serie de TV', que: 'Línea limpia y color plano, como un gran episodio de pelea.', en: 'Hand-drawn 2D anime key frame from a big-budget TV fight episode. Crisp black ink outlines with varied line weight, flat cel shading with one hard shadow tone, saturated colors, painted background, strong rim light.', video: '2D hand-drawn TV anime, cel shaded, animated on twos' },
@@ -75,7 +76,7 @@ Plano: ${x.titulo}. ${x.descripcion}
 Instrucción de dibujo actual: ${x.imagenEn}
 Instrucción de movimiento actual: ${x.videoEn}
 Lugar: ${p.escenario!.en}
-Petición: «${peticion.slice(0, 600)}»
+Petición: «${sinNombres(p, peticion.slice(0, 600))}»
 
 Reglas: escribe en inglés; llama a los luchadores "fighter A" (izquierda) y "fighter B" (derecha); no repitas su ropa; describe pose, expresión, ángulo, luz y lo que vuela por el aire; de 35 a 70 palabras cada una. Personajes, poses y técnicas originales.
 
