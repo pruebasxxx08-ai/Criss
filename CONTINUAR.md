@@ -49,6 +49,8 @@ Con el ajuste de 4 pasos anterior (`lightx2v/Wan2.2-Lightning`, Seko V1) la imag
 
 Para medirlo sin mirar: el cambio medio entre trozos de tiempo en el espacio latente. Alrededor de 0,2 en todos es una foto; por encima de 0,35 hay movimiento.
 
+**Al ensayar aquí, mirar qué receta se usa.** El taller apunta la receta elegida en `paso/receta-anime.txt` y la respeta. Una nota vieja con `animegen` hizo perder una tanda: a 640×368 y 25 fotogramas, la misma orden da 0,2 (quieto) con `animegen` y de 0,69 a 0,40 con `mezcla`. En Colab esa carpeta nace vacía en cada sesión, así que siempre entra `mezcla`.
+
 `ANIMADO` en `taller.py` entra en la huella de cada clip. Se sube cuando cambia la forma de animar, para no reaprovechar clips viejos de su Drive.
 
 ### Cómo se escriben las órdenes de dibujo
