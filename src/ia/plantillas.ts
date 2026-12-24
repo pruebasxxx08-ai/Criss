@@ -119,7 +119,7 @@ const M: Record<Accion, Molde[]> = {
     { t: 'Todo listo', d: 'Una línea de luz recorre el brazo de {q}.', im: 'macro close-up of the forearm and grip of fighter {Q}, a thin line of light sliding along the edge, everything else in shadow', mo: 'the arm lifts slowly, the line of light slides along the edge and flares', e: 'detalle', c: 'fija', s: 1.6, ef: [], so: ['zumbido'] },
   ],
   impacto: [
-    { t: 'Impacto', d: 'El golpe de {q} llena la pantalla.', im: 'side view, the attack of fighter {Q} lands on fighter {R}, whose body bends around the point of contact with the feet off the ground, ink splashing outward', mo: '', e: 'medio', c: 'temblor', s: 0.3, ef: [], so: ['golpe_fuerte'] },
+    { t: 'Impacto', d: 'El golpe de {q} llena la pantalla.', im: 'side view, the body of fighter {R} bent in half in the air around a blow, feet off the ground, arms and legs thrown forward, thick strokes bursting out of the point of contact', mo: '', e: 'medio', c: 'temblor', s: 0.3, ef: [], so: ['golpe_fuerte'] },
     { t: 'La pantalla se parte', d: 'Un trazo enorme corta el cuadro en dos.', im: 'one huge brush stroke splits the frame in two, fighter A thrown back on the left side, fighter B thrown back on the right side, dry ink dust along the cut', mo: '', e: 'entero', c: 'temblor', s: 0.3, ef: [], so: ['golpe_fuerte'] },
     { t: 'Contacto', d: 'Solo se ve el punto donde se tocan.', im: 'extreme close view of the point where the attacks of fighter A and fighter B touch, cracks of light bursting around it in every direction', mo: '', e: 'detalle', c: 'temblor', s: 0.25, ef: [], so: ['golpe_fuerte'] },
   ],

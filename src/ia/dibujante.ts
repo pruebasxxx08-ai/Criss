@@ -123,7 +123,7 @@ function deQuienEntra(ls: [Luchador, Luchador], x: Plano, en: ('A' | 'B')[], que
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'cartel') return '';
   if (x.accion === 'impacto') {
-    const t = deTinta(x.id), que = x.imagenEn || x.descripcion, en = enPantalla({ ...x, accion: 'choque' });
+    const t = deTinta(x.id), que = x.imagenEn || x.descripcion, en = x.imagenEn && !/\bfighter [AB]\b/i.test(x.imagenEn) && !OTRO.test(x.imagenEn) ? [] : enPantalla({ ...x, accion: 'choque' });
     return [`Anime impact frame, one single flash drawing. ${t.papel}`, punto(que.trim().replace(/^[a-z]/, (l) => l.toUpperCase())), ...en.map((l) => `Fighter ${l} is ${t.figura}: ${punto(soloForma(p.luchadores![l === 'A' ? 0 : 1].aspectoEn))}`), `${t.solo}: no skin color, no clothing color, no gradients, no shading, no background, no scenery. Violent diagonal composition.`, SIN].join('\n');
   }
   const ls = p.luchadores!, e = p.escenario!, s = ESTILO[p.ajustes.estilo], v = vistaDe(x), que = x.imagenEn || x.descripcion, cerca = v !== 'cuerpo';
