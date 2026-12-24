@@ -7,25 +7,52 @@ import { type Pedido, pedirDatos } from './claude';
 import { sinNombres } from './nombres';
 
 export const ESTILO: Record<Estilo, { nombre: string; que: string; en: string; video: string }> = {
-  tv: { nombre: 'Serie de TV', que: 'Línea limpia y color plano, como un gran episodio de pelea.', en: 'Hand-drawn 2D anime key frame from a big-budget TV fight episode. Crisp black ink outlines with varied line weight, flat cel shading with one hard shadow tone, saturated colors, painted background, strong rim light.', video: '2D hand-drawn TV anime, cel shaded, animated on twos' },
-  cine: { nombre: 'Película', que: 'Luz de cine, fondos pintados y mucho detalle.', en: 'Hand-drawn 2D anime film key frame. Fine clean linework, refined cel shading with two shadow tones, lush painted background, cinematic lighting, atmospheric depth, subtle film grain.', video: '2D hand-drawn anime film, rich painted backgrounds, fluid key animation' },
+  tv: { nombre: 'Serie de TV', que: 'Línea limpia y color plano, como un gran episodio de pelea.', en: 'Frame from a modern Japanese TV anime, sakuga quality. Thin clean dark linework, refined cel shading with crisp shadow shapes, luminous color grading, glowing bloom around energy and light, sharp expressive eyes, detailed hand-painted background with atmospheric depth.', video: '2D hand-drawn TV anime, cel shaded, animated on twos' },
+  cine: { nombre: 'Película', que: 'Luz de cine, fondos pintados y mucho detalle.', en: 'Frame from a Japanese anime feature film. Very fine clean linework, refined cel shading with two shadow tones, lush painted background full of detail, cinematic light with long soft rays, atmospheric depth, subtle film grain.', video: '2D hand-drawn anime film, rich painted backgrounds, fluid key animation' },
   retro: { nombre: 'Años 90', que: 'Celuloide, grano y colores cálidos de cinta.', en: 'Original 1990s cel-animation look. Hand-painted cels over gouache background, thick confident ink outlines, warm slightly faded colors, visible film grain, soft halation on bright areas.', video: '1990s hand-painted cel animation, film grain, limited animation with strong poses' },
   tinta: { nombre: 'Tinta', que: 'Pincel, manchas y casi sin color.', en: 'Anime key frame drawn with expressive brush and ink. Black ink strokes, dry-brush texture, splashes of ink, near-monochrome palette with one accent color per fighter, plenty of negative space.', video: '2D ink-brush anime, expressive smears, brush-stroke trails' },
   oscuro: { nombre: 'Oscuro', que: 'Sombras duras, noche y tensión.', en: 'Hand-drawn 2D dark-fantasy anime key frame. Heavy black shadows, high contrast, sharp ink lines, desaturated palette broken by the glow of the fighters, moody backlight, dust and embers in the air.', video: '2D dark anime, heavy shadows, glowing accents, animated on twos' },
 };
-const ENC: Record<Encuadre, string> = { general: 'Extreme wide shot, small figures in a huge place', entero: 'Full-body shot of both fighters', medio: 'Medium shot from the waist up', primer: 'Close-up on the face', detalle: 'Extreme close-up on the eyes', picado: 'High-angle shot looking down', contrapicado: 'Low-angle shot from the ground looking up, strong foreshortening', holandes: 'Tilted dutch angle, dynamic diagonal composition', hombro: 'Over-the-shoulder shot' };
-const CAM: Record<Camara, string> = { fija: 'locked camera', empuje: 'fast push-in', alejar: 'quick pull-back that reveals the scale', paneo_izq: 'whip pan to the left', paneo_der: 'whip pan to the right', subir: 'camera rises from the ground', orbita: 'camera orbits around the fighters', seguir: 'camera tracks the fighter at full speed', temblor: 'handheld shake that peaks at the hit' };
+const ENC: Record<Encuadre, string> = { general: 'Extreme wide shot of a huge place', entero: 'Full-body shot', medio: 'Medium shot', primer: 'Close-up on the face', detalle: 'Extreme close-up on the eyes', picado: 'High-angle shot looking down', contrapicado: 'Low-angle shot from the ground looking up, strong foreshortening', holandes: 'Tilted dutch angle, dynamic diagonal composition', hombro: 'Over-the-shoulder shot' };
+const CAM: Record<Camara, string> = { fija: 'locked camera', empuje: 'fast push-in', alejar: 'quick pull-back that shows the scale', paneo_izq: 'whip pan to the left', paneo_der: 'whip pan to the right', subir: 'rising from the ground', orbita: 'orbiting around the action', seguir: 'tracking at full speed', temblor: 'handheld shake that peaks at the hit' };
+/** En un plano quieto la cámara también se calma. */
+const CAM_QUIETA: Partial<Record<Camara, string>> = { empuje: 'very slow push-in', alejar: 'slow pull-back', paneo_izq: 'slow pan to the left', paneo_der: 'slow pan to the right', seguir: 'slow tracking move', temblor: 'slight handheld sway' };
+const camara = (x: Plano): string => (QUIETAS.has(x.accion) && CAM_QUIETA[x.camara]) || CAM[x.camara];
 const HORA: Record<Hora, string> = { amanecer: 'early dawn light', dia: 'clear daylight', atardecer: 'golden dusk light', noche: 'night, moonlight and glow', tormenta: 'storm light, dark clouds, wind and rain' };
 const SON: Record<Sonido, string> = { golpe: 'punches', golpe_fuerte: 'a heavy bass hit', explosion: 'an explosion', espada: 'a blade cutting the air', choque_metal: 'metal clashing', zumbido: 'an energy hum', carga: 'energy building up', rayo: 'crackling thunder', viento: 'rushing wind', pasos: 'fast footsteps', derrumbe: 'crumbling rock', latido: 'a heartbeat', disparo: 'an energy blast', agua: 'splashing water', silencio: 'near silence' };
 /** Qué personajes salen de verdad en cada acción. */
 const SOLO: Partial<Record<Accion, 'quien' | 'rival'>> = { presentacion: 'quien', mirada: 'quien', detalle: 'quien', carga: 'quien', carrera: 'quien', vuelo: 'rival', caida: 'rival' };
 export function enPantalla(x: Plano): ('A' | 'B')[] {
   if (x.accion === 'cartel') return [];
+  // Manda lo que dice el dibujo: si nombra a uno, sale ese. Un paisaje sin nadie se queda vacío.
+  const dichos = (['A', 'B'] as const).filter((l) => new RegExp(`\\bfighter ${l}\\b`, 'i').test(x.imagenEn)); if (dichos.length) return [...dichos];
+  if (x.accion === 'paisaje') return !x.imagenEn || /\b(two|both|figures|fighters|silhouettes|rivals)\b/i.test(x.imagenEn) ? ['A', 'B'] : [];
   if (x.accion === 'dialogo') return [x.dialogo && x.dialogo.quien !== 'narrador' ? x.dialogo.quien : x.quien];
   const s = SOLO[x.accion]; if (!s) return ['A', 'B'];
   return [s === 'quien' ? x.quien : x.quien === 'A' ? 'B' : 'A'];
 }
-const SIN = 'No text, no letters, no captions, no speech bubbles, no logo, no watermark, no comic panels, no border, no extra characters, correct hands and limbs.';
+const SIN = 'Clean picture: no text, no captions, no logo, no panels, no border.';
+/** Cuánto del personaje entra en el cuadro. Decide qué se describe de él y qué parte de su ficha se copia:
+ *  con la ficha entera delante, un plano de ojos acaba con el cuerpo dibujado encima. */
+export type Vista = 'cuerpo' | 'cara' | 'ojos' | 'pieza';
+export const vistaDe = (x: Plano): Vista => (x.accion === 'detalle' ? 'pieza' : enPantalla(x).length !== 1 ? 'cuerpo' : x.encuadre === 'detalle' ? 'ojos' : x.encuadre === 'primer' ? 'cara' : 'cuerpo');
+/** Con los dos en el cuadro, «de cerca» es el golpe, no una cara. */
+const ENC_DOS: Partial<Record<Encuadre, string>> = { general: 'Extreme wide shot, small figures in a huge place', entero: 'Full-body shot of both fighters', primer: 'Tight close shot of the two fighters, cropped at the chest', detalle: 'Extreme close shot of the point where the two fighters touch' };
+const LLENA: Record<Vista, string> = {
+  cuerpo: '', ojos: 'Only the eyes, the eyebrows and the bridge of the nose fill the whole wide frame, from edge to edge. No body, no second figure.',
+  cara: 'The face fills the frame from the hair to the chin, the shoulders are barely visible. No full body.', pieza: 'That single detail fills the whole frame, nothing else is visible. No face, no full body.',
+};
+const trozos = (s: string): string[] => s.replace(/[.;]/g, ',').split(',').map((t) => t.trim()).filter(Boolean);
+/** Palabras que no dicen de qué pieza se habla: colores, tamaños y enlaces. */
+const VAGAS = /^(with|from|dark|long|pale|ligh|deep|brig|warm|cold|figh|arou|abou|oran|whit|blac|blue|gree|crea|gold|silv|yell|purp|viol|teal|indi|copp|bron|crim|scar|ivor|grey|gray|larg|smal|shor|thin|thic|heav|huge|open|clos|slow|glow|burn|half|left|righ|fron|back|very|carr|their)/;
+const raices = (s: string): Set<string> => new Set((s.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !VAGAS.test(w)).map((w) => w.slice(0, 4)));
+const DE_CARA = /\b(hair\w*|haired|eyes?|eyed|skin\w*|beard\w*|m(o)?ustache|stubble|scar\w*|\w*brows?|face|head|bald|braids?|ponytails?|bangs|fringe|masks?|glasses|goggles|freckles|tattoo\w*|ears?|horns?|hood\w*|earrings?|fangs|lips|woman|man|person|years|twenties|thirties|forties|fifties|sixties)\b/i;
+/** Solo lo que se ve en ese cuadro: nombrar las botas en un plano de ojos hace que aparezcan las botas. */
+function loQueSeVe(aspecto: string, v: Vista, plano: string): string {
+  if (v === 'cuerpo') return aspecto; const l = trozos(aspecto);
+  if (v !== 'pieza') return l.filter((t) => DE_CARA.test(t)).join(', ') || aspecto; const de = raices(plano);
+  return l.filter((t) => /\bskin/i.test(t) || [...raices(t)].some((r) => de.has(r))).join(', ');
+}
 const TONO: Record<Tono, string> = {
   normal: '', noche: 'Color of the whole picture: cold night blue with deep shadows and one single small warm accent.', rojo: 'Color of the whole picture: only black and burning red, hard shadows, no other hue.',
   recuerdo: 'It is a memory: sepia ink wash on old paper, rough brush lines, almost no color, edges fading to blank paper.', dorado: 'Color of the whole picture: low golden sun, long soft shadows, dust floating in the light, quiet mood.',
@@ -36,24 +63,25 @@ const deTinta = (id: string): string => { let n = 0; for (const c of id) n = (n 
 const punto = (s: string): string => { const t = s.trim(); return !t || /[.!?]$/.test(t) ? t : t + '.'; };
 
 const QUIETAS: ReadonlySet<Accion> = new Set<Accion>(['paisaje', 'presentacion', 'mirada', 'guardia', 'dialogo', 'final', 'detalle']);
-/** Orden para el dibujo de un plano. `refs` dice qué fichas acompañan a la orden y en qué orden. */
-export type Ref = 'A' | 'B' | 'anterior' | 'boceto';
-const PAPEL: Record<Ref, string> = { A: 'the character sheet of fighter A', B: 'the character sheet of fighter B', anterior: 'the previous shot: keep its light and place', boceto: 'a rough pose sketch: copy only its composition, camera angle and poses, never its drawing style or flat colors' };
+/** Orden para el dibujo de un plano. `refs` dice qué imágenes acompañan a la orden y en qué orden. */
+export type Ref = 'A' | 'B' | 'cara A' | 'cara B' | 'anterior' | 'boceto';
+const PAPEL: Record<Ref, string> = { A: 'the character sheet of fighter A', B: 'the character sheet of fighter B', 'cara A': 'the face of fighter A', 'cara B': 'the face of fighter B', anterior: 'the previous shot: keep its light and place', boceto: 'a rough pose sketch: copy only its composition, camera angle and poses, never its drawing style or flat colors' };
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   if (x.accion === 'cartel') return '';
   if (x.accion === 'impacto') return [`Hand-drawn anime impact frame, one single full-screen drawing, extreme contrast. ${deTinta(x.id)}`, punto(x.imagenEn || x.descripcion), ...(['A', 'B'] as const).map((l) => `Shape of fighter ${l}: ${punto(p.luchadores![l === 'A' ? 0 : 1].aspectoEn)}`), 'No background, no scenery, no color fills, violent diagonal composition.', SIN].join('\n');
-  const ls = p.luchadores!, e = p.escenario!, en = enPantalla(x), quien = (l: 'A' | 'B') => ls[l === 'A' ? 0 : 1], s = ESTILO[p.ajustes.estilo];
-  const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => r === 'A' || r === 'B') ? ' Copy face, hair, outfit and colors exactly from the character sheets.' : ''}` : '';
+  const ls = p.luchadores!, e = p.escenario!, s = ESTILO[p.ajustes.estilo], v = vistaDe(x), que = x.imagenEn || x.descripcion, cerca = v !== 'cuerpo';
+  const en = enPantalla(x), marco = /^\W*(extreme |low |tight |very )*(macro|close)/i.test(que) ? '' : `${v === 'pieza' ? 'Extreme macro close-up of one detail' : (en.length > 1 && ENC_DOS[x.encuadre]) || ENC[x.encuadre]}. `;
+  const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
-    s.en, `${x.accion === 'detalle' ? 'Extreme macro close-up, one single detail fills the frame, no face' : ENC[x.encuadre]}. ${punto(x.imagenEn || x.descripcion)}`,
-    ...en.map((l) => `Fighter ${l}: ${punto(quien(l).aspectoEn)}`),
-    en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side.' : 'Only this one fighter is in the frame.',
-    `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
-    QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, clear silhouette, motion lines and debris in depth. The frame shows the instant before the strongest moment.', SIN,
+    s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
+    ...en.map((l) => { const d = loQueSeVe(ls[l === 'A' ? 0 : 1].aspectoEn, v, que); return d && `Fighter ${l}: ${punto(d)}`; }),
+    cerca || !en.length ? '' : en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side. Exactly two people, each with two arms and two legs.' : 'Only this one fighter is in the frame, with two arms and two legs.',
+    cerca ? `Background: soft blur${v === 'cara' ? ` of ${(e.en || e.descripcion).split(/[,.;]/)[0]!.trim()}` : ''}, ${HORA[e.hora]}.` : x.tono === 'recuerdo' ? '' : `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
+    v === 'pieza' ? '' : QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, strong foreshortening, clear silhouette, motion lines and debris flying toward the viewer. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');
 }
 export function ordenFicha(p: Proyecto, l: Luchador, guia = false): string {
-  return [ESTILO[p.ajustes.estilo].en, `Character design sheet of one single original fighter, shown three times side by side at the same scale: front view, three-quarter view and back view, full body, standing in a neutral pose, plus one large head close-up on the right.`, `Design: ${punto(l.aspectoEn)}`, guia ? 'The reference image is a simple design guide made by the author: keep its hair shape, outfit pieces and color placement, and redraw everything in a refined professional anime style.' : '', l.aspecto.arma !== 'ninguna' ? 'Empty hands in every view. The weapon is drawn once on its own, upright, beside the figures.' : '', 'Same face, hair, outfit and colors in every view. Plain light grey background, even light, no scenery, no effects.', 'No text, no letters, no labels, no logo, no watermark, no color swatches.'].filter(Boolean).join('\n');
+  return [ESTILO[p.ajustes.estilo].en, `Character design sheet of one single original fighter, shown three times side by side at the same scale: front view, three-quarter view and back view, full body, standing in a neutral pose, plus one large head close-up on the right.`, `Design: ${punto(l.aspectoEn)}`, guia ? 'The reference image is a simple design guide made by the author: keep its hair shape, outfit pieces and color placement, and redraw everything in a refined professional anime style.' : '', l.aspecto.arma !== 'ninguna' ? 'Empty hands in every view. The weapon is drawn once on its own, upright, beside the figures.' : '', 'Same face, hair, outfit and colors in every view. Plain light grey background, even light, no scenery, no effects.', 'No text, no labels, no logo, no dividing lines, no color swatches.'].filter(Boolean).join('\n');
 }
 /** Orden de movimiento: parte de la imagen del plano y cuenta qué pasa, segundo a segundo. */
 export function ordenVideo(p: Proyecto, x: Plano, seg: number, op: { sonido: boolean; final: boolean }): string {
@@ -61,12 +89,13 @@ export function ordenVideo(p: Proyecto, x: Plano, seg: number, op: { sonido: boo
   const s = ESTILO[p.ajustes.estilo], k = seg / (x.dur / FPS), g = x.golpe >= 0 ? (x.golpe / FPS) * Math.min(k, 1.6) : -1, r = (n: number) => String(Math.round(n * 10) / 10);
   const ritmo = g >= 0 ? `Timing: 0-${r(Math.max(0.3, g - 0.3))}s anticipation; at ${r(g)}s the hit lands with one white impact frame and a two-frame freeze; then a fast reaction with debris and a settling pose until ${r(seg)}s.` : `Timing: one continuous action over ${r(seg)}s, with hair, cloth and light always moving.`;
   const son = op.sonido ? `Sound: ${x.sonidos.filter((q) => q !== 'silencio').map((q) => SON[q]).join(', ') || 'wind and cloth'}. No music, no voices, no narration.` : 'No sound.';
-  return [`${s.video}. Start exactly from the first frame and keep the same characters, outfits, colors and line style.`, punto(x.videoEn || x.imagenEn || x.descripcion), `Camera: ${CAM[x.camara]}.`, ritmo, op.final ? 'End exactly on the last frame.' : 'One single shot, no cuts.', 'Snappy key poses, smear frames on fast moves, strong follow-through, speed lines. It must look drawn by hand, not like 3D.', son, 'No burned-in subtitles, no text, clean frame.'].join(' ');
+  return [`${s.video}. Start exactly from the first frame and keep the same characters, outfits, colors and line style.`, punto(x.videoEn || x.imagenEn || x.descripcion), `Camera: ${camara(x)}.`, ritmo, op.final ? 'End exactly on the last frame.' : 'One single shot, no cuts.', 'Snappy key poses, smear frames on fast moves, strong follow-through, speed lines. It must look drawn by hand, not like 3D.', son, 'No burned-in subtitles, no text, clean frame.'].join(' ');
 }
-/** Orden de movimiento para el animador del taller gratis: corta, sin sonido y con las notas que ese modelo espera al final. */
-export function ordenMovimiento(p: Proyecto, x: Plano, motor: 'anime' | 'rapido', fuerte: boolean): string {
-  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, ritmo = g < 0 ? 'One continuous action; hair, cloth and light never stop moving.' : `Quick wind-up, ${g < 0.45 ? 'the hit lands early' : 'the hit lands past the middle'} with a white flash, then a hard recoil with flying debris.`;
-  return [`${ESTILO[p.ajustes.estilo].video}. ${punto(x.videoEn || x.imagenEn || x.descripcion)}`, `Camera: ${CAM[x.camara]}.`, ritmo, 'Same characters, outfits and colors in every frame. Snappy key poses, smear frames, speed lines, strong follow-through. One single shot.', motor === 'anime' ? `aesthetic score: 5.5. motion score: ${fuerte ? '4.0' : '3.0'}. There is no text in the video.` : 'No text.'].join(' ');
+/** Orden de movimiento para el taller gratis: corta y sin sonido. Lo que espera cada animador al principio o al final lo pone el propio taller. */
+export function ordenMovimiento(p: Proyecto, x: Plano): string {
+  const g = x.golpe >= 0 ? x.golpe / x.dur : -1, quieto = QUIETAS.has(x.accion) && g < 0;
+  const ritmo = quieto ? 'Calm, subtle motion: hair, cloth, water and light keep moving while the pose holds.' : g < 0 ? 'One continuous fast action, snappy key poses, smear frames, speed lines.' : `Quick wind-up, then ${x.accion === 'esquiva' ? 'the blow cuts the air and misses' : `the hit lands ${g < 0.45 ? 'early' : 'past the middle'} with a white flash and a hard recoil with flying debris`}. Snappy key poses, smear frames, speed lines.`;
+  return [`${ESTILO[p.ajustes.estilo].video}. ${punto(x.videoEn || x.imagenEn || x.descripcion)}`, `Camera: ${camara(x)}.`, ritmo, `Same ${enPantalla(x).length ? 'characters, outfits and' : 'place and'} colors in every frame. One single shot.`].join(' ');
 }
 
 export interface Revision { nota: number; texto: string; arreglo: string }

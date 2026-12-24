@@ -9,7 +9,7 @@ import { recursoImagen, recursoVideo } from '../nucleo/importar';
 import { errorPropio } from '../nucleo/plataforma';
 import { megas, numero, texto, u8ABase64 } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
-import { enPantalla, ordenFicha, ordenImagen, ordenMovimiento } from '../ia/dibujante';
+import { type Ref, enPantalla, ordenFicha, ordenImagen, ordenMovimiento, vistaDe } from '../ia/dibujante';
 import { cuadrar } from '../montaje/compas';
 import { paradaDe } from '../montaje/linea';
 import { CUADERNO } from './cuaderno';
@@ -34,7 +34,7 @@ export interface Falta { x: Plano; n: number; dibujo: boolean; clip: boolean }
 export const pendientes = (p: Proyecto, que: OpTaller['que'] = 'todo'): Falta[] => p.planos.map((x, i) => ({ x, n: i + 1, dibujo: conDibujo(x) && (!x.imagen || x.rehacer === 'imagen'), clip: que === 'todo' && conClip(x) && (!x.video || !!x.rehacer) })).filter((q) => q.dibujo || q.clip);
 
 interface FichaPedida { l: 'A' | 'B'; en: string; s: number; usa?: string; trae?: true }
-interface PlanoPedido { n: number; id: string; img: string; ref: ('A' | 'B')[]; s: number; sv?: number; vid?: string; f?: number; fps?: number; usa?: string; trae?: true }
+interface PlanoPedido { n: number; id: string; img: string; ref: ('A' | 'B')[]; /** El dibujante copia solo la cabeza de la ficha. */ cara?: true; s: number; sv?: number; vid?: string; f?: number; fps?: number; usa?: string; trae?: true }
 export interface Orden { v: 1; id: string; titulo: string; formato: string; motor: Motor; calidad: Calidad; solo?: 'dibujos'; fichas: FichaPedida[]; planos: PlanoPedido[] }
 export interface Pedido { orden: Orden; texto: string; /** Dibujos tuyos que viajan dentro: si hay alguno, el pedido va en archivo. */ adjuntos: { nombre: string; blob: string }[]; fichas: number; dibujos: number; clips: number; minutos: number }
 /** Una pieza que hizo el taller se nombra por su huella; un dibujo tuyo se envía entero. */
@@ -49,9 +49,9 @@ export function armarPedido(p: Proyecto, op: OpTaller): Pedido {
   const ls = p.luchadores; if (!ls || !p.escenario || !p.planos.length) throw errorPropio('Primero hace falta el guion.');
   const hace = pendientes(p, op.que), adjuntos: Pedido['adjuntos'] = [], salen = new Set<'A' | 'B'>(); let cuadros = 0, clips = 0, dibujos = 0;
   const planos = hace.map(({ x, n, dibujo, clip }): PlanoPedido => {
-    // La tinta de un impacto sale de la descripción: sin fichas delante se dibuja en la mitad de tiempo.
-    const ref = x.accion === 'impacto' ? [] : enPantalla(x), m = medidaClip(x); for (const l of ref) salen.add(l); if (dibujo) dibujos++; if (clip) { clips++; cuadros += m.f; }
-    return { n, id: x.id, img: ordenImagen(p, x, ref), ref, s: semilla(x.id, x.semilla), ...(dibujo ? {} : yaEsta(x.imagen, `dibujos/${String(n).padStart(2, '0')}`, adjuntos)), ...(clip ? { vid: ordenMovimiento(p, x, op.motor, m.fps === 24), f: m.f, fps: m.fps, sv: semilla(`v${x.id}`, x.semillaVideo) } : {}) };
+    // La tinta de un impacto y los detalles sueltos salen de la descripción: con la ficha delante aparece el personaje entero.
+    const v = vistaDe(x), ref = x.accion === 'impacto' || v === 'pieza' ? [] : enPantalla(x), cara = ref.length > 0 && v !== 'cuerpo' && !ref.some((l) => p.luchadores![l === 'A' ? 0 : 1].ficha?.origen === 'archivo'), m = medidaClip(x); for (const l of ref) salen.add(l); if (dibujo) dibujos++; if (clip) { clips++; cuadros += m.f; }
+    return { n, id: x.id, img: ordenImagen(p, x, ref.map((l): Ref => (cara ? `cara ${l}` : l))), ref, ...(cara ? { cara: true as const } : {}), s: semilla(x.id, x.semilla), ...(dibujo ? {} : yaEsta(x.imagen, `dibujos/${String(n).padStart(2, '0')}`, adjuntos)), ...(clip ? { vid: ordenMovimiento(p, x), f: m.f, fps: m.fps, sv: semilla(`v${x.id}`, x.semillaVideo) } : {}) };
   });
   const pide = (l: Luchador): boolean => !l.ficha || l.rehacer === 'imagen';
   const fichas = ls.filter((l) => salen.has(l.lado) || pide(l)).map((l): FichaPedida => ({ l: l.lado, en: ordenFicha(p, l), s: semilla(`${p.id}${l.lado}`, l.semilla), ...(pide(l) ? {} : yaEsta(l.ficha, `dibujos/ficha-${l.lado}`, adjuntos)) }));

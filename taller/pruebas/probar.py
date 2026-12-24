@@ -94,13 +94,88 @@ def animador_igual_que_el_original():
     for cual in ('alto', 'bajo'):
         m = WanTransformer3DModel(num_attention_heads=2, attention_head_dim=32, in_channels=36, out_channels=16, text_dim=64, freq_dim=64, ffn_dim=128, num_layers=2).eval()
         m.load_state_dict(sd[cual])
-        g = taller.tronco_video(taller.elegir(cat('anime', cual)), 'cpu', torch.float32)
+        g = taller.tronco_video(taller.elegir(cat('animegen', cual)), 'cpu', torch.float32)
         assert type(g.blocks[0].attn1.to_q).__name__ == 'GGUFLinear' and g.condition_embedder.time_embedder.linear_1.weight.dtype == torch.float32
         with torch.inference_mode():
             a, b = m(**x)[0], g(**x)[0]
             parecidos(b, a, .03)
             taller.ahorrar(g, 7)
             parecidos(g(**x)[0], b, 1e-5)
+
+
+@prueba
+def ajuste_de_4_pasos():
+    """El ajuste puesto al lado de las capas da lo mismo que metido dentro de los pesos."""
+    import torch
+    from diffusers import WanTransformer3DModel
+    from diffusers.loaders.single_file_utils import convert_wan_transformer_to_diffusers
+    from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+    from safetensors.torch import load_file
+    x = {'hidden_states': torch.randn(1, 36, 3, 8, 12), 'timestep': torch.tensor([937.5]), 'encoder_hidden_states': torch.randn(1, 512, 64), 'return_dict': False}
+    for cual in ('alto', 'bajo'):
+        ruta, prisa = taller.elegir(cat('animegen', cual)), taller.elegir(cat('animegen', 'prisa', cual))
+        a, pesos = load_file(prisa), {k: dequantize_gguf_tensor(v).clone().float() for k, v in taller.tensores_gguf(ruta).items()}
+        antes = {k: v.clone() for k, v in pesos.items()}
+        for k in [k for k in a if k.endswith('lora_down.weight')]:
+            capa = k.removeprefix('diffusion_model.').removesuffix('.lora_down.weight')
+            pesos[f'{capa}.weight'] += a[k.replace('down', 'up')] @ a[k] * (a[k.replace('lora_down.weight', 'alpha')].item() / a[k].shape[0])
+        salidas = []
+        for p in (pesos, antes):
+            m = WanTransformer3DModel(num_attention_heads=2, attention_head_dim=32, in_channels=36, out_channels=16, text_dim=64, freq_dim=64, ffn_dim=128, num_layers=2).eval()
+            d = convert_wan_transformer_to_diffusers(p)
+            m.load_state_dict({k: d[k].reshape(v.shape) for k, v in m.state_dict().items()})
+            with torch.inference_mode():
+                salidas.append(m(**x)[0])
+        g = taller.ajustar(taller.tronco_video(ruta, 'cpu', torch.float32), prisa, taller.CAPAS_VIDEO, 'cpu', torch.float32)
+        with torch.inference_mode():
+            parecidos(g(**x)[0], salidas[0], 1e-4)
+            taller.ahorrar(g, 7)
+            parecidos(g(**x)[0], salidas[0], 1e-4)
+        assert (salidas[0] - salidas[1]).norm() / salidas[1].norm() > .02, 'el ajuste no cambia nada'
+
+
+@prueba
+def ajuste_de_estilo():
+    """El estilo anime del dibujante, puesto al lado de las capas, da lo mismo que metido dentro de los pesos."""
+    import torch
+    from diffusers import Flux2Transformer2DModel
+    from diffusers.loaders.single_file_utils import convert_flux2_transformer_checkpoint_to_diffusers
+    from diffusers.quantizers.gguf.utils import dequantize_gguf_tensor
+    from safetensors.torch import load_file
+    base, ruta, estilo = cat('dibujo', 'base'), taller.elegir(cat('dibujo', 'tronco')), taller.elegir(cat('dibujo', 'estilo', 'archivo'))
+    x = {'hidden_states': torch.randn(1, 24, 16), 'timestep': torch.tensor([.7]), 'guidance': None, 'encoder_hidden_states': torch.randn(1, 10, 192), 'txt_ids': torch.zeros(1, 10, 4), 'img_ids': torch.zeros(1, 24, 4), 'return_dict': False}
+    a, pesos = load_file(estilo), {k: dequantize_gguf_tensor(v).clone().float() for k, v in taller.tensores_gguf(ruta).items()}
+    salidas = {}
+    for peso in (0, .6, 1.0):
+        p = {k: v.clone() for k, v in pesos.items()}
+        for k in [k for k in a if k.endswith('lora_A.weight')]:
+            p[k.removeprefix('diffusion_model.').replace('lora_A.', '')] += peso * (a[k.replace('lora_A', 'lora_B')] @ a[k])
+        m = Flux2Transformer2DModel.from_config(Flux2Transformer2DModel.load_config(base, subfolder='transformer')).eval()
+        d = convert_flux2_transformer_checkpoint_to_diffusers(p)
+        m.load_state_dict({k: d[k].reshape(v.shape) for k, v in m.state_dict().items()})
+        with torch.inference_mode():
+            salidas[peso] = m(**x)[0]
+            g = taller.tronco_dibujo(ruta, base, 'cpu', torch.float32)
+            parecidos((taller.ajustar(g, estilo, taller.CAPAS_DIBUJO, 'cpu', torch.float32, peso) if peso else g)(**x)[0], salidas[peso], 1e-4)
+    assert (salidas[1.0] - salidas[0]).norm() / salidas[0].norm() > .02, 'el estilo no cambia nada'
+
+
+@prueba
+def receta_de_repuesto():
+    """Si un animador ya no está en internet, se usa el siguiente, y todas las etapas el mismo."""
+    malo = json.loads(Path(os.environ['TALLER_CATALOGO']).read_text()); malo['animegen']['bajo'] = [[str(E / 'anime'), 'no-existe']]
+    (RAIZ / 'repuesto.json').write_text(json.dumps(malo))
+    antes, paso = os.environ['TALLER_CATALOGO'], RAIZ / 'repuesto'
+    shutil.rmtree(paso, ignore_errors=True); paso.mkdir()
+    assert taller.receta('anime')['pasos'] == 4
+    os.environ['TALLER_CATALOGO'] = str(RAIZ / 'repuesto.json')
+    try:
+        assert taller.receta('anime', paso)['pasos'] == 8
+    finally:
+        os.environ['TALLER_CATALOGO'] = antes
+    assert taller.receta('anime', paso)['pasos'] == 8 and taller.receta('rapido', paso)['nombre'] == 'enano rápido'
+    x = {'vid': 'She  runs.', 'fps': 24}
+    assert taller.orden_de(x, cat('animegen')) == 'Japanese anime style, She runs.' and taller.orden_de(x, cat('anisora')) == 'She runs. motion score: 4.0.' and taller.orden_de({**x, 'fps': 16}, cat('anisora')).endswith('3.0.')
 
 
 @prueba
@@ -162,12 +237,14 @@ def igual_que_la_tuberia_oficial():
         cond = a.condicion(x)
         ruido = torch.randn((1, 16, 9, 8, 12), generator=torch.Generator().manual_seed(1))
         a.mitad('alto'); z = a.pasos(x, ruido, cond, 0, a.corte, lambda: None)
-        a.mitad('bajo'); z = a.pasos(x, z, cond, a.corte, 8, lambda: None)
-        texto = torch.load(o.paso / f"texto-{taller.huella(x['vid'])}.pt", weights_only=True)
-        tubo = WanImageToVideoPipeline(tokenizer=None, text_encoder=None, vae=a.vae, scheduler=FlowMatchEulerDiscreteScheduler(shift=5.0), transformer=taller.tronco_video(taller.elegir(cat('anime', 'alto')), 'cpu', torch.float32), transformer_2=taller.tronco_video(taller.elegir(cat('anime', 'bajo')), 'cpu', torch.float32), boundary_ratio=.9)
-        tubo.scheduler.set_timesteps = lambda n, device=None, _f=tubo.scheduler.set_timesteps: _f(sigmas=[1 - i / 8 for i in range(8)], device=device)
+        n = len(a.s) - 1
+        a.mitad('bajo'); z = a.pasos(x, z, cond, a.corte, n, lambda: None)
+        texto = torch.load(o.paso / f'texto-{taller.huella(taller.orden_de(x, a.receta))}.pt', weights_only=True)
+        troncos = [taller.ajustar(taller.tronco_video(taller.elegir(cat('animegen', q)), 'cpu', torch.float32), taller.elegir(cat('animegen', 'prisa', q)), taller.CAPAS_VIDEO, 'cpu', torch.float32) for q in ('alto', 'bajo')]
+        tubo = WanImageToVideoPipeline(tokenizer=None, text_encoder=None, vae=a.vae, scheduler=FlowMatchEulerDiscreteScheduler(shift=5.0), transformer=troncos[0], transformer_2=troncos[1], boundary_ratio=.9)
+        tubo.scheduler.set_timesteps = lambda n, device=None, _f=tubo.scheduler.set_timesteps: _f(sigmas=[1 - i / n for i in range(n)], device=device)
         tubo.set_progress_bar_config(disable=True)
-        b = tubo(image=Image.open(o.dibujo(1)), prompt_embeds=torch.nn.functional.pad(texto, (0, 0, 0, 512 - len(texto)))[None], height=64, width=96, num_frames=33, num_inference_steps=8, guidance_scale=1.0, latents=ruido, output_type='latent').frames
+        b = tubo(image=Image.open(o.dibujo(1)), prompt_embeds=torch.nn.functional.pad(texto, (0, 0, 0, 512 - len(texto)))[None], height=64, width=96, num_frames=33, num_inference_steps=n, guidance_scale=1.0, latents=ruido, output_type='latent').frames
     parecidos(z, b, 1e-4)
 
 
@@ -254,6 +331,28 @@ def solo_dibujos_y_vertical():
     zip_, m = taller.fabricar(c, lambda **d: None)
     assert not m['faltan'] and {q['tipo'] for q in m['piezas']} == {'ficha', 'dibujo'}
     assert Image.open(taller.Obra(c).dibujo(1)).size == (64, 128)
+    assert Image.open(taller.Obra(c).ficha('A')).size == (128, 64), 'la ficha tiene que ir apaisada'
+
+
+@prueba
+def de_cerca_solo_la_cabeza():
+    """Un plano de ojos copia la cabeza de la ficha; los demás, la ficha entera."""
+    from PIL import Image
+    p = pedido()
+    p['planos'][2]['cara'] = True
+    c = carpeta('cabeza', p)
+    o = taller.Obra(c)
+    assert [x['cara'] for x in o.p['planos']] == [False, False, True]
+    assert taller.Obra(carpeta('cabeza2', pedido())).h_dibujo[3] != o.h_dibujo[3], 'es otro dibujo: necesita otro nombre'
+    f = Image.new('RGB', (1280, 720), (200, 200, 200))
+    f.paste((250, 30, 30), (870, 0, 1280, 720))
+    f.save(c / 'f.webp', quality=95)
+    lado = 1024 * 576
+    entera, cabeza = (taller.referencia(c / 'f.webp', k, lado) for k in (False, True))
+    assert entera.size == (1024, 576) and cabeza.size == (416, 720), (entera.size, cabeza.size)
+    assert cabeza.getpixel((60, 300))[0] > 230 and cabeza.getpixel((60, 300))[1] < 60 and entera.getpixel((60, 300))[1] > 180
+    f.resize((720, 720)).save(c / 'g.webp', quality=95)
+    assert taller.referencia(c / 'g.webp', True, lado).size == (720, 720), 'una ficha que no es apaisada va entera'
 
 
 @prueba

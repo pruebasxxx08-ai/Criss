@@ -22,23 +22,35 @@ CATALOGO = {
         'base': 'black-forest-labs/FLUX.2-klein-4B', 'pasos': 4,
         'tronco': [('unsloth/FLUX.2-klein-4B-GGUF', r'Q8_0\.gguf$'), ('unsloth/FLUX.2-klein-4B-GGUF', r'Q[4-6]_K(_M|_S)?\.gguf$')],
         'texto': [('unsloth/Qwen3-4B-GGUF', r'Q8_0\.gguf$'), ('Qwen/Qwen3-4B-GGUF', r'(?i)Q8_0\.gguf$'), ('unsloth/Qwen3-4B-GGUF', r'Q[4-6]_K(_M|_S)?\.gguf$')],
+        # Sin este ajuste, el dibujante hace historieta occidental aunque se le pida anime.
+        'estilo': {'archivo': [('Sawata97/flux2_4b_koni_animestyle', r'\.safetensors$'), ('Atomic-Germ/flux2_4b_koni_animestyle-lora', r'\.safetensors$')], 'antes': 'anime_style, ', 'peso': 1.0},
     },
     'video': {
         'base': 'Wan-AI/Wan2.2-I2V-A14B-Diffusers',
         'texto': [('city96/umt5-xxl-encoder-gguf', r'(?i)Q8_0\.gguf$'), ('city96/umt5-xxl-encoder-gguf', r'(?i)Q[4-6]_K(_M|_S)?\.gguf$')],
     },
-    'anime': {
-        'pasos': 8, 'desplazo': 5.0,
+    # Animadores. Todos parten del mismo modelo base y caben en una tarjeta de 16 GB, de mitad en mitad.
+    # `prisa` es el ajuste que les deja trabajar en 4 pasos; `antes` y `despues` van alrededor de la orden de movimiento.
+    'animegen': {
+        'nombre': 'AnimeGen I2V', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ',
+        'alto': [('NullpoLab/AnimeGen-I2V-GGUF', rf'(?i)high[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q5_K_M')],
+        'bajo': [('NullpoLab/AnimeGen-I2V-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q5_K_M')],
+        'prisa': {'alto': [('lightx2v/Wan2.2-Lightning', r'I2V-A14B-4steps[^/]*/high_noise_model\.safetensors$')], 'bajo': [('lightx2v/Wan2.2-Lightning', r'I2V-A14B-4steps[^/]*/low_noise_model\.safetensors$')]},
+    },
+    'anisora': {
+        'nombre': 'AniSora V3.2', 'pasos': 8, 'desplazo': 5.0, 'despues': ' aesthetic score: 5.5. motion score: {fuerza}. There is no text in the video.',
         'alto': [('youcef079/Index-Anisora-V3.2-GGUF', rf'(?i)high[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q4_0', 'Q3_K_M')],
         'bajo': [('youcef079/Index-Anisora-V3.2-GGUF', rf'(?i)low[^/]*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q4_0', 'Q3_K_M')],
     },
-    'rapido': {
-        'pasos': 4, 'desplazo': 5.0,
+    'wan': {
+        'nombre': 'Wan 2.2 de 4 pasos', 'pasos': 4, 'desplazo': 5.0, 'despues': ' No text.',
         'alto': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)high_noise.*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
         'bajo': [('jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF', rf'(?i)low_noise.*{q}\.gguf$') for q in ('Q4_K_M', 'Q4_K_S', 'Q3_K_M')],
     },
     'lupa': 'https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth',
 }
+# Qué recetas prueba cada opción de la app, por orden: se usa la primera cuyos archivos sigan en su sitio.
+MOTORES = {'anime': ('animegen', 'anisora', 'wan'), 'rapido': ('wan', 'animegen')}
 FRONTERA = 0.9  # por encima de este ruido trabaja la mitad «alto»; por debajo, la mitad «bajo»
 MEDIDAS = {
     '16:9': {'dibujo': (1280, 720), 'borrador': (640, 368), 'normal': (848, 480), 'alta': (1024, 576)},
@@ -109,7 +121,7 @@ def validar(d):
         vistos.add(n)
         f = ent(p.get('f'), 0, 121, 0)
         r['planos'].append({
-            'n': n, 'id': re.sub(r'[^A-Za-z0-9_-]', '', txt(p.get('id'), 60)), 'img': txt(p.get('img'), 5000), 'ref': [x for x in (p.get('ref') or []) if x in ('A', 'B')][:2],
+            'n': n, 'id': re.sub(r'[^A-Za-z0-9_-]', '', txt(p.get('id'), 60)), 'img': txt(p.get('img'), 5000), 'ref': [x for x in (p.get('ref') or []) if x in ('A', 'B')][:2], 'cara': p.get('cara') is True,
             's': ent(p.get('s'), 0, 2**31 - 1, n), 'usa': pieza(p.get('usa')), 'sv': ent(p.get('sv'), 0, 2**31 - 1, ent(p.get('s'), 0, 2**31 - 1, n)), 'vid': txt(p.get('vid'), 3000), 'f': max(9, (f + 2) // 4 * 4 + 1) if f and p.get('vid') else 0,
             'fps': ent(p.get('fps'), 8, 30, 16), 'trae': bool(p.get('trae')), 'dibujo': p.get('dibujo') is not False,
         })
@@ -138,12 +150,14 @@ class Obra:
         self.formato = MEDIDAS[self.p['formato']]
         if os.environ.get('TALLER_MEDIDAS'):  # pruebas con modelos enanos
             self.formato = json.loads(os.environ['TALLER_MEDIDAS'])[self.p['formato']]
+        # Las fichas van siempre apaisadas: tres vistas y una cabeza grande no caben en un dibujo vertical.
+        self.apaisada = tuple(sorted(self.formato['dibujo'], reverse=True))
         # `usa` es la pieza que la persona ya tiene en la app: si sigue aquí, se anima esa misma y no otra parecida.
         ya = {'-'.join((a.name.split('-')[0], a.stem.split('-')[-1])): a for a in self.piezas.glob('*.webp')}
         self.ya_ficha = {f['l']: ya[f"ficha-{f['usa']}"] for f in self.p['fichas'] if f"ficha-{f['usa']}" in ya}
         self.ya_dibujo = {x['n']: ya[f"dibujo-{x['usa']}"] for x in self.p['planos'] if f"dibujo-{x['usa']}" in ya}
-        self.h_ficha = {f['l']: f['usa'] if f['l'] in self.ya_ficha else huella('ficha', f['en'], f['s'], self.formato['dibujo'], self._traido(f"ficha-{f['l']}") if f['trae'] else '') for f in self.p['fichas']}
-        self.h_dibujo = {x['n']: x['usa'] if x['n'] in self.ya_dibujo else huella('dibujo', x['img'], x['s'], self.formato['dibujo'], [self.h_ficha.get(l, '') for l in x['ref']], self._traido(f"{x['n']:02d}") if x['trae'] else '') for x in self.p['planos']}
+        self.h_ficha = {f['l']: f['usa'] if f['l'] in self.ya_ficha else huella('ficha', f['en'], f['s'], self.apaisada, self._traido(f"ficha-{f['l']}") if f['trae'] else '') for f in self.p['fichas']}
+        self.h_dibujo = {x['n']: x['usa'] if x['n'] in self.ya_dibujo else huella('dibujo', x['img'], x['s'], self.formato['dibujo'], [self.h_ficha.get(l, '') + ('c' if x['cara'] else '') for l in x['ref']], self._traido(f"{x['n']:02d}") if x['trae'] else '') for x in self.p['planos']}
         self.h_clip = {x['n']: huella('clip', self.h_dibujo[x['n']], x['vid'], x['f'], x['fps'], x['sv'], self.p['motor'], self.formato[self.p['calidad']]) for x in self.p['planos'] if x['f']}
 
     def _traido(self, nombre):
@@ -180,9 +194,9 @@ def guardar(ruta, escribir):
 
 
 # ---------- archivos de los modelos ----------
-def elegir(opciones):
+def elegir(opciones, bajar=True):
     """Busca el primer archivo que exista de la lista y lo baja. Con una ruta local, la usa."""
-    from huggingface_hub import HfApi, hf_hub_download
+    from huggingface_hub import hf_hub_download
     fallos = []
     for repo, patron in opciones:
         if Path(repo).is_dir():
@@ -196,7 +210,7 @@ def elegir(opciones):
         hay = sorted((n for n in nombres if re.search(patron, n)), key=lambda n: (n.count('/'), n), reverse=False)
         if hay:
             elegido = hay[-1] if len({n.count('/') for n in hay}) == 1 else hay[0]
-            return str(Path(repo) / elegido) if Path(repo).is_dir() else hf_hub_download(repo, elegido)
+            return str(Path(repo) / elegido) if Path(repo).is_dir() or not bajar else hf_hub_download(repo, elegido)
         fallos.append(f'{repo}: sin {patron}')
     raise Aviso(f'No encuentro uno de los modelos. Prueba más tarde. ({"; ".join(fallos)[:400]})')
 
@@ -206,11 +220,14 @@ _listas = {}
 
 def _lista(repo):
     from huggingface_hub import HfApi
+    from huggingface_hub.errors import RepositoryNotFoundError
     if repo not in _listas:
         for intento in range(4):
             try:
                 _listas[repo] = HfApi().list_repo_files(repo)
                 break
+            except RepositoryNotFoundError:
+                raise  # no existe o es privado: esperar no lo arregla
             except Exception:
                 if intento == 3:
                     raise
@@ -223,7 +240,26 @@ def catalogo():
     return {**CATALOGO, **json.loads(Path(extra).read_text())} if extra else CATALOGO
 
 
-def bajar(que):
+def receta(motor, paso=None):
+    """La receta del animador: la primera que tenga todos sus archivos. Se apunta para que todas las etapas usen la misma."""
+    c, nota, fallos = catalogo(), Path(paso) / f'receta-{motor}.txt' if paso else None, []
+    if nota and nota.exists() and (nombre := nota.read_text('utf-8').strip()) in c:
+        return c[nombre]
+    for nombre in MOTORES[motor]:
+        r = c[nombre]
+        try:
+            for q in (r['alto'], r['bajo'], *(r.get('prisa') or {}).values()):
+                elegir(q, bajar=False)
+        except Aviso as e:
+            fallos.append(str(e))
+            continue
+        if nota:
+            guardar(nota, lambda t: t.write_text(nombre, 'utf-8'))
+        return r
+    raise Aviso(fallos[0])
+
+
+def bajar(que, paso=None):
     """Trae los modelos por adelantado, mientras la tarjeta trabaja en otra cosa."""
     from huggingface_hub import snapshot_download
     c = catalogo()
@@ -231,10 +267,14 @@ def bajar(que):
         if not Path(c['dibujo']['base']).is_dir():
             snapshot_download(c['dibujo']['base'], allow_patterns=['vae/*', 'tokenizer/*', 'scheduler/*', '*/config.json', 'model_index.json'])
         elegir(c['dibujo']['texto']); elegir(c['dibujo']['tronco'])
+        estilo_dibujo(c['dibujo'])
     else:
         if not Path(c['video']['base']).is_dir():
             snapshot_download(c['video']['base'], allow_patterns=['vae/*', 'tokenizer/*', 'text_encoder/config.json', 'model_index.json'])
-        elegir(c['video']['texto']); elegir(c[que]['alto']); elegir(c[que]['bajo'])
+        elegir(c['video']['texto'])
+        r = receta(que, paso)
+        for q in (r['alto'], r['bajo'], *(r.get('prisa') or {}).values()):
+            elegir(q)
 
 
 # ---------- cargar modelos comprimidos ----------
@@ -313,6 +353,44 @@ def tronco_video(ruta, disp, calculo):
     m = vacio(WanTransformer3DModel, patch_size=(1, 2, 2), num_attention_heads=ancho // cabeza, attention_head_dim=cabeza, in_channels=entra, out_channels=talla('head.head.weight')[0] // 4,
               text_dim=talla('text_embedding.0.weight')[1], freq_dim=talla('time_embedding.0.weight')[1], ffn_dim=talla('blocks.0.ffn.0.weight')[0], num_layers=capas, cross_attn_norm=True, qk_norm='rms_norm_across_heads', eps=1e-6)
     return volcar(m, convert_wan_transformer_to_diffusers(crudo), disp, calculo, fp32=m._keep_in_fp32_modules or ())
+
+
+CAPAS_VIDEO = [(r'\.self_attn\.([qkv])$', r'.attn1.to_\1'), (r'\.self_attn\.o$', '.attn1.to_out.0'), (r'\.cross_attn\.([qkv])$', r'.attn2.to_\1'), (r'\.cross_attn\.o$', '.attn2.to_out.0'), (r'\.ffn\.0$', '.ffn.net.0.proj'), (r'\.ffn\.2$', '.ffn.net.2')]
+CAPAS_DIBUJO = [(r'^single_blocks\.(\d+)\.linear1$', r'single_transformer_blocks.\1.attn.to_qkv_mlp_proj'), (r'^single_blocks\.(\d+)\.linear2$', r'single_transformer_blocks.\1.attn.to_out'), (r'^double_blocks\.', 'transformer_blocks.'),
+                (r'^(.+)\.img_attn\.qkv$', r'\1.attn.to_q|\1.attn.to_k|\1.attn.to_v'), (r'^(.+)\.txt_attn\.qkv$', r'\1.attn.add_q_proj|\1.attn.add_k_proj|\1.attn.add_v_proj'), (r'\.img_attn\.proj$', '.attn.to_out.0'), (r'\.txt_attn\.proj$', '.attn.to_add_out'),
+                (r'\.img_mlp\.0$', '.ff.linear_in'), (r'\.img_mlp\.2$', '.ff.linear_out'), (r'\.txt_mlp\.0$', '.ff_context.linear_in'), (r'\.txt_mlp\.2$', '.ff_context.linear_out')]
+
+
+def ajustar(modelo, ruta, cambios, disp, calculo, peso=1.0):
+    """Suma un ajuste (LoRA) al lado de cada capa: los pesos comprimidos no se tocan. `cambios` traduce los nombres; una barra
+    reparte una capa original entre varias de la biblioteca."""
+    from safetensors import safe_open
+    from torch.nn import functional as F
+    puestas = 0
+    with safe_open(str(ruta), 'pt') as f:
+        claves = set(f.keys())
+        for k in sorted(claves):
+            m = re.fullmatch(r'(.+)\.(lora_down|lora_A)\.weight', k)
+            if not m:
+                continue
+            raiz = m[1]
+            donde = re.sub(r'^(diffusion_model|transformer)\.', '', raiz)
+            for de, a in cambios:
+                donde = re.sub(de, a, donde)
+            abajo, arriba = f.get_tensor(k), f.get_tensor(f"{raiz}.{'lora_up' if m[2] == 'lora_down' else 'lora_B'}.weight")
+            fuerza = peso * (float(f.get_tensor(f'{raiz}.alpha')) / abajo.shape[0] if f'{raiz}.alpha' in claves else 1.0)
+            abajo, destinos = abajo.to(disp, calculo), donde.split('|')
+            for d, trozo in zip(destinos, arriba.chunk(len(destinos))):
+                try:
+                    capa = modelo.get_submodule(d)
+                except AttributeError:
+                    raise Aviso(f'El ajuste no encaja con el modelo: no conozco {d}.') from None
+                trozo = (trozo.float() * fuerza).to(disp, calculo)
+                capa.register_forward_hook(lambda m, entra, sale, a=abajo, b=trozo: sale + F.linear(F.linear(entra[0].to(a.dtype), a), b).to(sale.dtype))
+                puestas += 1
+    if not puestas:
+        raise Aviso('El ajuste llegó vacío.')
+    return modelo
 
 
 def tronco_dibujo(ruta, base, disp, calculo):
@@ -400,6 +478,27 @@ def imagen(ruta, medida=None):
 
 
 # ---------- dibujar ----------
+def estilo_dibujo(c):
+    """El archivo del ajuste anime. Si un día deja de estar en internet, se dibuja sin él antes que no dibujar."""
+    if not c.get('estilo'):
+        return None
+    try:
+        return elegir(c['estilo']['archivo'])
+    except Aviso:
+        di(e='aviso', t='No encuentro el ajuste de estilo anime. Los dibujos saldrán con un acabado más sencillo.')
+        return None
+
+
+def referencia(ruta, cara, lado):
+    """La ficha que copia el dibujante. En los planos de cara o de ojos, solo la cabeza grande de la derecha:
+    con la ficha entera delante, encima de los ojos aparece el cuerpo."""
+    r = imagen(ruta)
+    if cara and r.width > r.height * 1.4:
+        r = r.crop((round(r.width * 0.67), 0, r.width, r.height))
+    k = min(1, math.sqrt(lado / (r.width * r.height)))
+    return r.resize((max(64, round(r.width * k / 16) * 16), max(64, round(r.height * k / 16) * 16)))
+
+
 def etapa_dibujos(o):
     """Primero las fichas de los personajes; después, un dibujo por plano que las copia."""
     import torch
@@ -417,21 +516,25 @@ def etapa_dibujos(o):
         return
     c, (disp, tipo, _) = catalogo()['dibujo'], tarjeta()
     di(e='paso', t='Preparando al dibujante')
-    ruta_texto, ruta_tronco = elegir(c['texto']), elegir(c['tronco'])
+    ruta_texto, ruta_tronco, estilo = elegir(c['texto']), elegir(c['tronco']), estilo_dibujo(c)
     tok = AutoTokenizer.from_pretrained(c['base'], subfolder='tokenizer')
     lector = lector_qwen(ruta_texto, c['base'], disp)
-    ordenes = {('f', f['l']): f['en'] for f in fichas} | {('p', x['n']): x['img'] for x in planos}
+    antes = c['estilo']['antes'] if estilo else ''
+    ordenes = {('f', f['l']): antes + f['en'] for f in fichas} | {('p', x['n']): antes + x['img'] for x in planos}
     largo = 512
     with torch.inference_mode():
         textos = {k: Flux2KleinPipeline._get_qwen3_prompt_embeds(lector, tok, t, dtype=torch.float32, max_sequence_length=largo, hidden_states_layers=tuple(c.get('capas', (9, 18, 27)))).to('cpu', tipo) for k, t in ordenes.items()}
     del lector
     soltar()
     vae = AutoencoderKLFlux2.from_pretrained(c['base'], subfolder='vae', torch_dtype=torch.float32).to(disp)
-    tubo = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(c['base'], subfolder='scheduler'), vae=vae, text_encoder=None, tokenizer=None, transformer=tronco_dibujo(ruta_tronco, c['base'], disp, tipo), is_distilled=True)
+    tronco = tronco_dibujo(ruta_tronco, c['base'], disp, tipo)
+    if estilo:
+        ajustar(tronco, estilo, CAPAS_DIBUJO, disp, tipo, c['estilo']['peso'])
+    tubo = Flux2KleinPipeline(scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(c['base'], subfolder='scheduler'), vae=vae, text_encoder=None, tokenizer=None, transformer=tronco, is_distilled=True)
     tubo.set_progress_bar_config(disable=True)
     w, h = o.formato['dibujo']
 
-    def dibujar(clave, semilla, refs):
+    def dibujar(clave, semilla, refs, w=w, h=h):
         with torch.inference_mode():
             z = tubo(prompt_embeds=textos[clave].to(disp), image=refs or None, width=w, height=h, num_inference_steps=c['pasos'], guidance_scale=1.0, generator=torch.Generator('cpu').manual_seed(semilla), output_type='latent').images
             px = vae.decode(z.to(disp, torch.float32), return_dict=False)[0]
@@ -442,7 +545,7 @@ def etapa_dibujos(o):
     hechos = 0
     for f in fichas:
         t0 = time.time()
-        im = dibujar(('f', f['l']), f['s'], None)
+        im = dibujar(('f', f['l']), f['s'], None, *o.apaisada)
         guardar(o.ficha(f['l']), lambda t: im.save(t, 'WEBP', quality=95))
         hechos += 1
         di(e='pieza', tipo='ficha', archivo=str(o.ficha(f['l'])), t=f"Ficha del luchador {f['l']}", k=hechos / total, seg=time.time() - t0)
@@ -452,9 +555,7 @@ def etapa_dibujos(o):
         refs = []
         for l in x['ref']:
             if l in o.h_ficha and o.ficha(l).exists():
-                r = imagen(o.ficha(l))
-                k = min(1, math.sqrt(lado / (r.width * r.height)))
-                refs.append(r.resize((max(64, round(r.width * k / 16) * 16), max(64, round(r.height * k / 16) * 16))))
+                refs.append(referencia(o.ficha(l), x['cara'], lado))
         im = dibujar(('p', x['n']), x['s'], refs)
         guardar(o.dibujo(x['n']), lambda t: im.save(t, 'WEBP', quality=95))
         hechos += 1
@@ -471,16 +572,23 @@ def limpiar(t):
     return re.sub(r'\s+', ' ', html.unescape(html.unescape(t))).strip()
 
 
+def orden_de(x, r):
+    """La orden de movimiento de un plano, con las notas que espera el animador elegido."""
+    return limpiar(f"{r.get('antes', '')}{x['vid']}{r.get('despues', '').replace('{fuerza}', '4.0' if x['fps'] >= 24 else '3.0')}")
+
+
 def etapa_textos(o):
     """Lee todas las órdenes de movimiento de una vez, para cargar ese modelo solo una vez."""
     import torch
     from transformers import AutoTokenizer
     c = catalogo()
-    faltan = {}
-    for x in o.clips_pendientes():
-        a = o.paso / f"texto-{huella(limpiar(x['vid']))}.pt"
+    faltan, pend = {}, o.clips_pendientes()
+    r = receta(o.p['motor'], o.paso) if pend else {}
+    for x in pend:
+        t = orden_de(x, r)
+        a = o.paso / f'texto-{huella(t)}.pt'
         if not a.exists():
-            faltan[a] = limpiar(x['vid'])
+            faltan[a] = t
     if not faltan:
         return
     di(e='paso', t='Leyendo las órdenes de movimiento')
@@ -521,7 +629,7 @@ class Animador:
         from diffusers import AutoencoderKLWan
         self.o, self.c, self.m = o, catalogo(), None
         self.disp, self.tipo, self.gigas = tarjeta()
-        self.receta = self.c[o.p['motor']]
+        self.receta = receta(o.p['motor'], o.paso)
         self.medida = tuple(o.formato[o.p['calidad']])
         self.s = horario(self.receta['pasos'], self.receta['desplazo'])
         self.corte = next((i for i, v in enumerate(self.s) if v < FRONTERA), len(self.s) - 1)
@@ -542,7 +650,10 @@ class Animador:
                 self.guardados.clear()
                 soltar()
             di(e='paso', t='Cargando al animador' + (' (1 de 2)' if cual == 'alto' else ' (2 de 2)'))
-            self.m = self.guardados[cual] = tronco_video(elegir(self.receta[cual]), self.disp, self.tipo)
+            self.m = tronco_video(elegir(self.receta[cual]), self.disp, self.tipo)
+            if self.receta.get('prisa'):
+                ajustar(self.m, elegir(self.receta['prisa'][cual]), CAPAS_VIDEO, self.disp, self.tipo)
+            self.guardados[cual] = self.m
         self.cargado = cual
         return self.m
 
@@ -559,7 +670,7 @@ class Animador:
 
     def pasos(self, x, z, cond, desde, hasta, avisar):
         import torch
-        m, texto = self.m, torch.load(self.o.paso / f"texto-{huella(limpiar(x['vid']))}.pt", weights_only=True).to(self.disp, self.tipo)
+        m, texto = self.m, torch.load(self.o.paso / f'texto-{huella(orden_de(x, self.receta))}.pt', weights_only=True).to(self.disp, self.tipo)
         texto = torch.nn.functional.pad(texto, (0, 0, 0, 512 - texto.shape[0]))[None]
         for i in range(desde, hasta):
             v = m(hidden_states=torch.cat([z, cond], 1).to(self.tipo), timestep=torch.tensor([self.s[i] * 1000], device=self.disp), encoder_hidden_states=texto, return_dict=False)[0].float()
@@ -1109,7 +1220,7 @@ def main():
     k = a.parse_args()
     try:
         if k.orden == 'bajar':
-            bajar(k.que)
+            bajar(k.que, Obra(k.carpeta).paso)
         elif k.orden == 'fabricar':
             print(fabricar(k.carpeta)[0])
         else:

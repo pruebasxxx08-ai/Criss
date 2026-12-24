@@ -131,6 +131,21 @@ def fabricar(raiz):
         w[cual] = WanTransformer3DModel(num_attention_heads=2, attention_head_dim=32, in_channels=36, out_channels=16, text_dim=64, freq_dim=64, ffn_dim=128, num_layers=2).eval()
         for tipo in (Q.Q8_0, Q.Q4_0):
             escribir_gguf(raiz / 'anime' / f'Enano-{cual[:-5]}-{tipo.name}.gguf', a_wan(w[cual].state_dict()), tipo, sin_5d=bool(i))
+    # El ajuste de 4 pasos, con los nombres de capa que trae el de verdad.
+    from safetensors.torch import save_file
+    (raiz / 'prisa').mkdir(exist_ok=True)
+    for cual in ('high', 'low'):
+        d = {}
+        for i in range(2):
+            for capa, (sale, entra) in {**{f'{a}_attn.{p}': (64, 64) for a in ('self', 'cross') for p in 'qkvo'}, 'ffn.0': (128, 64), 'ffn.2': (64, 128)}.items():
+                n_ = f'diffusion_model.blocks.{i}.{capa}'
+                d |= {f'{n_}.lora_down.weight': torch.randn(4, entra) * .2, f'{n_}.lora_up.weight': torch.randn(sale, 4) * .2, f'{n_}.alpha': torch.tensor(8)}
+        save_file(d, str(raiz / 'prisa' / f'{cual}_noise_model.safetensors'))
+    # El ajuste de estilo del dibujante: nombres del modelo original, con las tres entradas de atención en una sola capa.
+    (raiz / 'estilo').mkdir(exist_ok=True)
+    medidas = {'double_blocks.0.' + a: b for a, b in {'img_attn.qkv': (192, 64), 'txt_attn.qkv': (192, 64), 'img_attn.proj': (64, 64), 'txt_attn.proj': (64, 64), 'img_mlp.0': (384, 64), 'img_mlp.2': (64, 192), 'txt_mlp.0': (384, 64), 'txt_mlp.2': (64, 192)}.items()}
+    medidas |= {f'single_blocks.{i}.{a}': b for i in range(2) for a, b in {'linear1': (576, 64), 'linear2': (64, 256)}.items()}
+    save_file({f'diffusion_model.{k}.lora_{x}.weight': torch.randn(*((4, entra) if x == 'A' else (sale, 4))) * .15 for k, (sale, entra) in medidas.items() for x in 'AB'}, str(raiz / 'estilo' / 'anime.safetensors'))
     # La lupa enana: los mismos nombres de piezas que la de verdad.
     k = {'body.0.weight': torch.randn(64, 3, 3, 3) * .01, 'body.0.bias': torch.zeros(64), 'body.1.weight': torch.full((64,), .2)}
     for i in range(16):
@@ -139,9 +154,10 @@ def fabricar(raiz):
     torch.save({'params': k}, raiz / 'lupa.pth')
     torch.save({'qwen': q.state_dict(), 'flux': f.state_dict(), 't5': t5.state_dict(), 'alto': w['HighNoise'].state_dict(), 'bajo': w['LowNoise'].state_dict()}, raiz / 'originales.pt')
     r = str
-    cat = {'dibujo': {'base': r(kb), 'pasos': 2, 'capas': [1, 2, 3], 'tronco': [[r(raiz / 'klein-gguf'), r'Q8_0\.gguf$']], 'texto': [[r(raiz / 'qwen'), r'Q8_0\.gguf$']]}, 'video': {'base': r(vb), 'texto': [[r(raiz / 't5'), r'Q8_0\.gguf$']]},
-           'anime': {'pasos': 8, 'desplazo': 5.0, 'alto': [[r(raiz / 'anime'), r'(?i)high[^/]*Q8_0\.gguf$']], 'bajo': [[r(raiz / 'anime'), r'(?i)low[^/]*Q8_0\.gguf$']]},
-           'rapido': {'pasos': 4, 'desplazo': 5.0, 'alto': [[r(raiz / 'anime'), r'(?i)high[^/]*Q4_0\.gguf$']], 'bajo': [[r(raiz / 'anime'), r'(?i)low[^/]*Q4_0\.gguf$']]}, 'lupa': r(raiz / 'lupa.pth')}
+    mitades = lambda q: {'alto': [[r(raiz / 'anime'), rf'(?i)high[^/]*{q}\.gguf$']], 'bajo': [[r(raiz / 'anime'), rf'(?i)low[^/]*{q}\.gguf$']]}
+    cat = {'dibujo': {'base': r(kb), 'pasos': 2, 'capas': [1, 2, 3], 'tronco': [[r(raiz / 'klein-gguf'), r'Q8_0\.gguf$']], 'texto': [[r(raiz / 'qwen'), r'Q8_0\.gguf$']], 'estilo': {'archivo': [[r(raiz / 'estilo'), r'\.safetensors$']], 'antes': 'anime_style, ', 'peso': 1.0}}, 'video': {'base': r(vb), 'texto': [[r(raiz / 't5'), r'Q8_0\.gguf$']]},
+           'animegen': {'nombre': 'enano de 4 pasos', 'pasos': 4, 'desplazo': 5.0, 'antes': 'Japanese anime style, ', **mitades('Q8_0'), 'prisa': {'alto': [[r(raiz / 'prisa'), r'high_noise_model\.safetensors$']], 'bajo': [[r(raiz / 'prisa'), r'low_noise_model\.safetensors$']]}},
+           'anisora': {'nombre': 'enano de 8 pasos', 'pasos': 8, 'desplazo': 5.0, 'despues': ' motion score: {fuerza}.', **mitades('Q8_0')}, 'wan': {'nombre': 'enano rápido', 'pasos': 4, 'desplazo': 5.0, **mitades('Q4_0')}, 'lupa': r(raiz / 'lupa.pth')}
     (raiz / 'catalogo.json').write_text(json.dumps(cat, indent=1))
     return raiz / 'catalogo.json'
 
