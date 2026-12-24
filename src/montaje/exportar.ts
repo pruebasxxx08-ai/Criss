@@ -17,30 +17,30 @@ export type Avance = (texto: string, k: number) => void;
 /** Medidas de salida: 720 o 1080 puntos en el lado corto. */
 export const salida = (p: Pick<Proyecto, 'ajustes'>, corto: number): [number, number] => { const l = Math.round((corto * 16) / 9 / 2) * 2; return p.ajustes.formato === '16:9' ? [l, corto] : [corto, l]; };
 
-/** Recorre los fotogramas de un tramo y entrega la imagen de cada uno, exacta aunque sea un clip. */
-async function* cuadros(t: Tramo, w: number, h: number): AsyncGenerator<{ i: number; f: number; im: Imagen | null }> {
+/** Recorre los fotogramas de un tramo y entrega la imagen de cada uno, exacta aunque sea un clip. Si su archivo ya no se puede abrir lo dice y sigue con lo que haya. */
+async function* cuadros(t: Tramo, w: number, h: number, falta: () => void = () => undefined): AsyncGenerator<{ i: number; f: number; im: Imagen | null }> {
   const x = t.plano;
   if (t.fuente === 'video' && x.video?.blob) {
-    const c = await abrirClip(await leerArchivo(x.video.blob)).catch(() => null);
+    const c = await leerArchivo(x.video.blob).then(abrirClip).catch(() => null); if (!c) falta();
     if (c) { const s = lector(c, w, h), ss = t.cuadros.map((f) => Math.min(segundoClip(x, f), Math.max(0, c.dur - 0.02))); let i = 0, ult: Imagen | null = null; try { for await (const q of s.canvasesAtTimestamps(ss)) { if (q) ult = { src: q.canvas as HTMLCanvasElement, w: q.canvas.width, h: q.canvas.height }; yield { i, f: t.cuadros[i]!, im: ult }; i++; } } finally { c.entrada.dispose?.(); } if (i >= t.largo) return; for (; i < t.largo; i++) yield { i, f: t.cuadros[i]!, im: null }; return; }
   }
-  const id = t.fuente === 'boceto' ? null : x.imagen?.blob ?? x.video?.portada ?? null, im = id ? await mapa(id) : null; for (let i = 0; i < t.largo; i++) yield { i, f: t.cuadros[i]!, im };
+  const id = t.fuente === 'boceto' ? null : x.imagen?.blob ?? x.video?.portada ?? null, im = id ? await mapa(id).catch(() => null) : null; if (id && !im && t.fuente !== 'video') falta(); for (let i = 0; i < t.largo; i++) yield { i, f: t.cuadros[i]!, im };
 }
 const mirar = (s?: AbortSignal): void => { if (s?.aborted) throw cancelado(); };
 
-export interface Pelicula { blob: Blob; ancho: number; alto: number; dur: number; sonido: boolean }
+export interface Pelicula { blob: Blob; ancho: number; alto: number; dur: number; sonido: boolean; /** Números de los planos cuyo archivo no se pudo abrir. */ faltan: number[] }
 export async function exportarMP4(p: Proyecto, corto: number, avance: Avance, senal?: AbortSignal, conSonido = true): Promise<Pelicula> {
   const ts = tramos(p), total = largoDe(ts), [w, h] = salida(p, corto); if (!total) throw errorPropio('La pelea todavía no tiene planos.', 'vacia');
   await letras(); const suena = conSonido && p.montaje.volEfectos + p.montaje.volMusica + p.montaje.volClips > 0; let son: AudioBuffer | null = null;
   if (suena) { avance('Mezclando el sonido', 0.01); son = aBuffer(await bandaSonora(p, ts)); mirar(senal); }
-  const e = await abrirEscritor(w, h, FPS, suena); let hechos = 0, desc = performance.now();
+  const e = await abrirEscritor(w, h, FPS, suena), faltan: number[] = []; let hechos = 0, desc = performance.now();
   try {
     if (son) await e.sonido(son);
-    for (const t of ts) for await (const { i, f, im } of cuadros(t, w, h)) {
+    for (const t of ts) for await (const { i, f, im } of cuadros(t, w, h, () => faltan.push(t.i + 1))) {
       mirar(senal); pintar(e.g, e.lienzo.width, e.lienzo.height, p, im ? t : { ...t, fuente: 'boceto' }, f, im); await e.fotograma(t.desde + i); hechos++;
       const ya = performance.now(); if (ya - desc > 40) { avance(`Fotograma ${hechos} de ${total}`, 0.03 + (0.94 * hechos) / total); await espera(0); desc = performance.now(); }
     }
-    avance('Cerrando el archivo', 0.98); const blob = await e.cerrar(); avance('Listo', 1); return { blob, ancho: e.lienzo.width, alto: e.lienzo.height, dur: total / FPS, sonido: e.conSonido };
+    avance('Cerrando el archivo', 0.98); const blob = await e.cerrar(); avance('Listo', 1); return { blob, ancho: e.lienzo.width, alto: e.lienzo.height, dur: total / FPS, sonido: e.conSonido, faltan };
   } catch (x) { await e.tirar(); throw x; }
 }
 const soloPlano = (p: Proyecto, x: Plano): Tramo[] => tramos({ planos: [x] }).map((t) => ({ ...t, i: p.planos.findIndex((q) => q.id === x.id) }));

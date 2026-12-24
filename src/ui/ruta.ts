@@ -17,7 +17,9 @@ export const borrador = signal<Borrador>((() => { const p = proyectoNuevo(); ret
 
 const ULTIMA = 'peleas-ultima'; const recuerda = (id: string): void => { try { localStorage.setItem(ULTIMA, id); } catch { /* sin memoria local */ } };
 export const ultima = (): string => { try { return localStorage.getItem(ULTIMA) ?? ''; } catch { return ''; } };
-export function irA(n: number): void { estacion.value = Math.max(0, Math.min(6, n)); abierto.value = null; scrollTo({ top: 0 }); }
+/** La estación donde te quedaste en la última pelea: cambiar de estación no modifica la pelea, así que se apunta aparte. */
+const LUGAR = 'peleas-lugar', lugarDe = (id: string): number => { try { const [q, n] = (localStorage.getItem(LUGAR) ?? '').split('|'); return q === id && /^[0-6]$/.test(n ?? '') ? Number(n) : -1; } catch { return -1; } };
+export function irA(n: number): void { estacion.value = Math.max(0, Math.min(6, n)); abierto.value = null; scrollTo({ top: 0 }); if (!proyecto.value.ejemplo) try { localStorage.setItem(LUGAR, `${proyecto.value.id}|${estacion.value}`); } catch { /* sin memoria local */ } }
 export function entrar(): void { vista.value = 'fabrica'; if (location.hash !== '#pelea') location.hash = 'pelea'; scrollTo({ top: 0 }); if (!proyecto.value.ejemplo) recuerda(proyecto.value.id); if (kling.value.fase === 'lista' && activas(proyecto.value).length) vigilar(true); }
 export function salir(): void { vista.value = 'inicio'; abierto.value = null; if (location.hash === '#pelea') location.hash = 'inicio'; scrollTo({ top: 0 }); }
 addEventListener('hashchange', () => { const q = location.hash === '#pelea' ? 'fabrica' : 'inicio'; if (q === vista.value) return; if (q === 'fabrica' && !proyecto.value.planos.length && !proyecto.value.poder && !obra.value) return; vista.value = q; abierto.value = null; });
@@ -25,7 +27,7 @@ addEventListener('hashchange', () => { const q = location.hash === '#pelea' ? 'f
 export async function verEjemplo(): Promise<void> { pararObra(); tropiezo.value = null; await abrir(peleaEjemplo()); estacion.value = 6; entrar(); }
 export async function verPelea(id: string): Promise<boolean> {
   pararObra(); tropiezo.value = null;
-  try { if (!(await abrirGuardada(id))) { avisar('Esa pelea ya no está guardada.', 'mal'); return false; } entrar(); return true; } catch (e) { avisar(`No pude abrir la pelea. ${fallo(e, 'guardado').texto}`, 'mal'); return false; }
+  try { if (!(await abrirGuardada(id))) { avisar('Esa pelea ya no está guardada.', 'mal'); return false; } const n = lugarDe(id); if (n >= 0) estacion.value = n; entrar(); return true; } catch (e) { avisar(`No pude abrir la pelea. ${fallo(e, 'guardado').texto}`, 'mal'); return false; }
 }
 /** Empieza una pelea nueva con lo que hay en la portada y pone la fábrica en marcha. */
 export async function armar(): Promise<void> {
