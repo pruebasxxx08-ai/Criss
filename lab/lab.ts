@@ -69,3 +69,33 @@ const rep: Reparto = { A: SUZU, B: DOGEN, sA: 11, sB: 23 };
   const p = { id: 'p' + accion, quien, accion, encuadre, camara, dur: 48, golpe: -1, efectos: ['velocidad', 'aura'], sonidos: [], dialogo: accion === 'dialogo' ? { quien, texto: 'x' } : undefined } as PlanoDibujo;
   dibujarPlano(c.getContext('2d')!, w, h, p, rep, { tipo, hora, semilla: 7 }, f, { modo, impacto });
 };
+
+// ---------- peleas enteras ----------
+import { clave, pintarBoceto, pintarFicha, medidas } from '../src/montaje/bocetos';
+import { peleaEjemplo } from '../src/nucleo/ejemplo';
+import { guionLocal, poderLocal, repartoLocal } from '../src/ia/plantillas';
+import { proyectoNuevo } from '../src/nucleo/validar';
+import type { Proyecto } from '../src/nucleo/tipos';
+export const local = (sem: number, formato: '16:9' | '9:16' = '16:9', seg = 60): Proyecto => { const p = proyectoNuevo('Uno', 'Otro'); p.id = 'lab' + sem; p.ajustes = { ...p.ajustes, formato, segundos: seg }; p.poder = poderLocal(p); Object.assign(p, repartoLocal(p, sem)); p.planos = guionLocal(p, sem); return p; };
+(window as never as Record<string, unknown>).pelea = (sem: number | 'ej', cols = 5, modo: 'color' | 'lapiz' = 'color', formato: '16:9' | '9:16' = '16:9') => {
+  const p = sem === 'ej' ? { ...peleaEjemplo() } : local(sem, formato); if (sem === 'ej') p.ajustes = { ...p.ajustes, formato };
+  const cw = Math.floor(1900 / cols), [w, h] = formato === '16:9' ? medidas(p, cw) : [cw, Math.round((cw * 16) / 9)], c = document.createElement('canvas'); c.width = 1920; c.height = (h + 24) * Math.ceil(p.planos.length / cols); document.body.replaceChildren(c); const g = c.getContext('2d')!; g.fillStyle = '#222'; g.fillRect(0, 0, c.width, c.height);
+  const t0 = performance.now(); p.planos.forEach((x, i) => { g.save(); g.translate((i % cols) * cw, Math.floor(i / cols) * (h + 24)); g.beginPath(); g.rect(0, 0, w - 4, h - 4); g.clip(); pintarBoceto(g, w - 4, h - 4, p, x, clave(x), modo); g.restore(); g.fillStyle = '#fff'; g.font = '13px sans-serif'; g.fillText(`${i + 1} ${x.titulo} · ${x.accion} ${x.quien} · ${(x.dur / 24).toFixed(1)}`, (i % cols) * cw + 4, Math.floor(i / cols) * (h + 24) + h + 13); });
+  return { ms: Math.round((performance.now() - t0) / p.planos.length), planos: p.planos.length, seg: p.planos.reduce((s, x) => s + x.dur, 0) / 24, titulo: p.titulo };
+};
+(window as never as Record<string, unknown>).fichas = (sem: number | 'ej') => {
+  const p = sem === 'ej' ? peleaEjemplo() : local(sem), c = document.createElement('canvas'); c.width = 1920; c.height = 1080; document.body.replaceChildren(c); const g = c.getContext('2d')!;
+  p.luchadores!.forEach((l, i) => { g.save(); g.translate(i * 960, 0); pintarFicha(g, 960, 540, l); g.restore(); }); return p.luchadores!.map((l) => [l.nombre, l.aspectoEn]);
+};
+
+// ---------- montaje ----------
+import { pintar, type Imagen } from '../src/montaje/pintar';
+import { largoDe, localDe, tramoEn, tramos } from '../src/montaje/linea';
+import '@fontsource/dela-gothic-one/latin-400.css'; import '@fontsource/dela-gothic-one/latin-ext-400.css'; import '@fontsource/m-plus-2/latin-500.css'; import '@fontsource/m-plus-2/latin-700.css';
+const letras = () => Promise.all([document.fonts.load('40px "Dela Gothic One"', 'Ñañéó¡¿'), document.fonts.load('700 40px "M PLUS 2"', 'Ñañéó¡¿')]);
+(window as never as Record<string, unknown>).cine = async (lista: number[], cols = 4, w = 480, formato: '16:9' | '9:16' = '16:9', falsa = false, sem: number | 'ej' = 'ej') => {
+  await letras(); const p = sem === 'ej' ? peleaEjemplo() : local(sem, formato); p.ajustes.formato = formato; const [W, H] = medidas(p, formato === '16:9' ? w : Math.round((w * 16) / 9));
+  let im: Imagen | null = null; if (falsa) { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; const [cw, ch] = [1280, 720]; pintarBoceto(c.getContext('2d')!, cw, ch, p, p.planos[6]!, clave(p.planos[6]!), 'color'); im = { src: c, w: cw, h: ch }; for (const x of p.planos) x.imagen = { id: 'x', tipo: 'imagen', origen: 'archivo', blob: 'm:x', creado: 0 }; }
+  const ts = tramos(p), c = document.createElement('canvas'); c.width = cols * W; c.height = Math.ceil(lista.length / cols) * H; document.body.replaceChildren(c); const g = c.getContext('2d')!, uno = document.createElement('canvas'); uno.width = W - 4; uno.height = H - 4; const q = uno.getContext('2d')!; const t0 = performance.now();
+  lista.forEach((f, i) => { const t = tramoEn(ts, f)!; pintar(q, uno.width, uno.height, p, t, localDe(t, f), im); g.drawImage(uno, (i % cols) * W, Math.floor(i / cols) * H); }); return { largo: largoDe(ts), ms: +((performance.now() - t0) / lista.length).toFixed(1), inicios: ts.map((t) => t.desde) };
+};
