@@ -1,6 +1,7 @@
 // Efectos de animación: líneas de velocidad, impactos, auras, rayos, humo, escombros y técnicas.
 import type { Elemento } from '../nucleo/tipos';
 import { type V3, TAU, clamp, ease, lerp, rnd, rnds } from './mates';
+import { mezcla } from './fondo';
 import { type P2, type Trazo, type Vista, casco, circulo, elipse, poli } from './trazo';
 
 /** Colores de cada elemento: núcleo, cuerpo y borde. */
@@ -95,17 +96,16 @@ export function polvo(T: Trazo, V: Vista, p: V3, r: number, t: number, sm: numbe
   for (let i = 0; i < m; i++) {
     const a = (i / m) * TAU + rnds(i, sm) * 0.3, d = r * e * (0.72 + rnd(i, sm, 2) * 0.5), vida = clamp(1 - t * (0.75 + rnd(i, sm, 5) * 0.5)) ** 0.55;
     const k = r * (0.07 + 0.12 * rnd(i, sm, 4)) * (0.5 + 0.9 * e) * vida, q = V.p([p[0] + Math.cos(a) * d + dir * e * r * 0.7, p[1] + k * 0.7 + r * 0.16 * rnd(i, sm, 3) * e, p[2] + Math.sin(a) * d * 0.5]);
-    if (q.z > 0.5) lejos.push({ x: q.x, y: q.y, r: q.s * k });
+    if (q.z <= 0.5) continue; const R = q.s * k, u = rnds(i, sm, 6) < 0 ? -1 : 1;
+    lejos.push({ x: q.x, y: q.y, r: R }, { x: q.x + u * R * 0.95, y: q.y + R * 0.3, r: R * (0.5 + 0.2 * rnd(i, sm, 7)) }, { x: q.x - u * R * 0.85, y: q.y + R * 0.42, r: R * (0.38 + 0.2 * rnd(i, sm, 8)) });
   }
-  humo(T, lejos, color, sombra, 0.95 * (1 - clamp((t - 0.8) / 0.2)), r * V.p(p).s * 0.008);
+  humo(T, lejos, color, sombra, 1 - clamp((t - 0.55) / 0.45), r * V.p(p).s * 0.008);
 }
-/** Conjunto de bolas de humo dibujadas como una sola masa. */
-export function humo(T: Trazo, bolas: { x: number; y: number; r: number }[], color: string, sombra: string, alfa: number, w = 0): void {
-  if (alfa <= 0.02) return; const g = T.g, ps = bolas.filter((b) => b.r > 0.5).map((b) => circulo(b.x, b.y, b.r)); if (!ps.length) return;
-  g.globalAlpha = alfa; const lw = clamp(w, 0.8 * T.esc, 3.2 * T.esc);
-  if (T.modo === 'lapiz') { g.strokeStyle = '#5b689a'; g.lineWidth = 1.6 * T.esc; for (const p of ps) g.stroke(p); g.fillStyle = '#fbfbf8'; for (const p of ps) g.fill(p); }
-  else { g.strokeStyle = sombra; g.lineWidth = lw * 2; for (const p of ps) g.stroke(p); g.fillStyle = sombra; for (const p of ps) g.fill(p); g.fillStyle = color; for (const b of bolas) if (b.r > 0.5) g.fill(circulo(b.x + T.luz[0] * b.r * 0.2, b.y + T.luz[1] * b.r * 0.2, b.r * 0.82)); }
-  g.globalAlpha = 1;
+/** Bolas de humo pintadas como una sola masa opaca. `vida` 1–0: se deshace encogiendo, como en el dibujo a mano. `alfa` apaga la masa entera a la vez, sin que se vean las bolas de dentro. */
+export function humo(T: Trazo, bolas: { x: number; y: number; r: number }[], color: string, sombra: string, vida: number, w = 0, alfa = 1): void {
+  if (vida <= 0.02 || alfa <= 0.02) return; const g = T.g, k = clamp(vida) ** 0.6, vivas = bolas.filter((b) => b.r * k > 0.6), lw = clamp(w, 0.8 * T.esc, 3.2 * T.esc); if (!vivas.length) return;
+  const masa = (mas: number, por = 1, dx = 0, dy = 0): Path2D => { const p = new Path2D(); for (const b of vivas) { const r = b.r * k; p.addPath(circulo(b.x + dx * r, b.y + dy * r, Math.max(0.1, r * por + mas))); } return p; };
+  const lap = T.modo === 'lapiz'; g.globalAlpha = alfa; g.fillStyle = lap ? '#5b689a' : mezcla(sombra, '#1a1626', 0.45); g.fill(masa(lap ? 0.8 * T.esc : lw * 0.8)); g.fillStyle = lap ? '#fbfbf8' : sombra; g.fill(masa(0)); if (!lap) { g.fillStyle = color; g.fill(masa(0, 0.8, T.luz[0] * 0.2, T.luz[1] * 0.2)); } g.globalAlpha = 1;
 }
 /** Piedras que saltan; `s` son segundos desde el golpe. */
 export function escombros(T: Trazo, V: Vista, p: V3, s: number, sm: number, color: string, n = 14, fuerza = 1, dir = 0): void {
@@ -152,7 +152,7 @@ export function explosion(T: Trazo, x: number, y: number, r: number, t: number, 
   const masa = (k: number, sm: number, sube = 0) => Array.from({ length: n }, (_, i) => { const a = suelo ? Math.PI + (i / (n - 1)) * Math.PI : (i / n) * TAU, d = R * k * (0.6 + 0.28 * rnd(i, sm)); return { x: x + Math.cos(a) * d * 1.12, y: y + Math.sin(a) * d - sube * R, r: R * k * (0.3 + 0.17 * rnd(i, sm, 2)) }; }).concat([{ x, y: y - (suelo ? R * k * 0.34 : 0) - sube * R, r: R * k * 0.68 }]);
   const f = clamp((t - 0.34) / 0.5);
   if (t < 0.5 && !lap) { g.globalAlpha = 0.5 * (1 - t * 2); g.fillStyle = col[0]; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + rnds(i, 3) * 0.2, w = 0.03 + rnd(i, 4) * 0.05; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a - w) * r * 3.4, y + Math.sin(a - w) * r * 3.4); g.lineTo(x + Math.cos(a + w) * r * 3.4, y + Math.sin(a + w) * r * 3.4); g.closePath(); g.fill(); } g.globalAlpha = 1; }
-  humo(T, masa(1.12, 1, f * 0.12), lap ? '#fff' : '#8d8087', '#5c5160', 1 - clamp((t - 0.7) / 0.3), 3); humo(T, masa(0.98, 4, f * 0.2), lap ? '#fff' : col[1], col[2], 1 - f, 2); humo(T, masa(0.72, 8, f * 0.24), lap ? '#fff' : '#ffffff', col[0], 1 - clamp(f * 1.5), 0);
+  const u = clamp((t - 0.66) / 0.34); humo(T, masa(1.12 + 0.1 * u, 1, f * 0.12 + u * 0.14), lap ? '#fff' : '#8d8087', '#5c5160', 1 - 0.2 * u, 3, (1 - u) ** 1.2); const fuego = 1 - f, nucleo = 1 - clamp(f * 1.4); humo(T, masa(0.98 * fuego ** 0.7, 4, f * 0.2), lap ? '#fff' : col[1], col[2], fuego > 0.04 ? 1 : 0, 2); humo(T, masa(0.72 * nucleo ** 0.7, 8, f * 0.24), lap ? '#fff' : '#ffffff', col[0], nucleo > 0.04 ? 1 : 0, 0);
   if (suelo && t < 0.7) { g.globalAlpha = 1 - t / 0.7; g.strokeStyle = lap ? '#5b689a' : '#ffffff'; g.lineWidth = Math.max(1, r * 0.05 * (1 - t)); g.stroke(elipse(x, y, R * 1.9, R * 0.34)); g.globalAlpha = 1; } void fase;
 }
 
