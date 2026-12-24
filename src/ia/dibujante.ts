@@ -60,7 +60,7 @@ const TONO: Record<Tono, string> = {
   recuerdo: '', dorado: 'Color of the whole picture: low golden sun, long soft shadows, dust floating in the light, quiet mood.',
 };
 /** Un recuerdo cambia de acabado entero: con el estilo normal delante, el sepia pierde y sale a todo color. */
-const RECUERDO = 'Memory scene from a Japanese anime, the whole picture in monochrome sepia: brown ink wash on old cream paper, rough brush lines, only brown and cream tones, soft edges fading to blank paper.';
+const RECUERDO = 'Memory scene from a Japanese anime, the whole picture in monochrome sepia: brown ink wash on old cream paper, rough brush lines, only brown and cream tones, the scene fills the whole frame.';
 /** Dibujos de impacto: pura tinta. Cada plano usa siempre el mismo de estos acabados: papel, cómo salen las figuras y qué colores hay. */
 const TINTA = [
   { papel: 'Pure black ink on blank white paper, dry brush texture, thick black strokes radiating from the point of contact.', figura: 'a solid black silhouette with no inner detail', solo: 'Strictly black and white' },
