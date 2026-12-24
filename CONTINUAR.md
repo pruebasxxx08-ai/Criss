@@ -47,6 +47,22 @@ Con el ajuste de 4 pasos anterior (`lightx2v/Wan2.2-Lightning`, Seko V1) la imag
 | AnimeGen + ajuste 1022 | Se mueve mucho, pero el primer segundo está casi parado |
 | **Wan 2.2 de octubre (1030)** | **Corre desde el primer fotograma.** Terminado con la mitad «bajo» de AnimeGen, líneas limpias y cara estable |
 
+### Por qué lo que se movía rápido salía punteado
+
+Con dos pasos de línea, la mano, la trenza y las puntas del pelo salían con una malla de puntos. Se compararon seis repartos con el mismo arranque (plano 38, 848×480). La textura fina de más se mide contra el primer fotograma; 1 es la del dibujo:
+
+| Ruido que queda tras cada paso | Textura | Tiempo |
+|---|---|---|
+| 1 · 0,9375 · 0,8333 · 0,625 · 0 (el de antes) | 1,091 | igual |
+| 1 · 0,9375 · 0,8333 · 0,45 · 0 → **borrador** | 1,078 | igual |
+| 1 · 0,9375 · 0,8333 · 0,625 · 0,3125 · 0 | 1,062 | un paso más |
+| **1 · 0,9375 · 0,8333 · 0,5 · 0,2 · 0 → normal y alta** | **1,046** | un paso más |
+| Mitad «bajo» con el ajuste Seko, dos pasos | 1,094 | igual |
+
+Está en `cortes` de la receta `mezcla`. La cuenta de minutos de la app (`PASOS` en `src/motores/gratis.ts`) ya lo incluye.
+
+### Cómo saber si un clip se mueve
+
 Para medirlo sin mirar: el cambio medio entre trozos de tiempo en el espacio latente. Alrededor de 0,2 en todos es una foto; por encima de 0,35 hay movimiento.
 
 **Al ensayar aquí, mirar qué receta se usa.** El taller apunta la receta elegida en `paso/receta-anime.txt` y la respeta. Una nota vieja con `animegen` hizo perder una tanda: a 640×368 y 25 fotogramas, la misma orden da 0,2 (quieto) con `animegen` y de 0,69 a 0,40 con `mezcla`. En Colab esa carpeta nace vacía en cada sesión, así que siempre entra `mezcla`.
@@ -95,12 +111,14 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
-4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 18:03 UTC), con las 66 pruebas de navegador, las 106 internas y las 22 del cuaderno pasando. Trae la pelea de ejemplo con sus 44 planos dibujados y la portada con los dos luchadores recortados.
+4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 21:49 UTC). Trae la pelea de ejemplo con sus 44 planos dibujados, tres de ellos con video de verdad (9, 36 y 38), la portada con los dos luchadores recortados y el cuaderno del commit `41ff02d`: un reproductor que mantiene despierta la pestaña del celular, repuesto si el compresor de video se desborda y el trazo limpio. Hay 68 pruebas de navegador, 106 internas y 23 del cuaderno.
+   - El visor (`src/montaje/medios.ts`, clase `Proyector`) abre por adelantado lo que viene y, si algo tarda, deja en pantalla el dibujo anterior: el boceto no asoma nunca entre dos dibujos.
+   - Los clips se bajan enteros (`urlClip`). Con la dirección directa, si el servidor no sabe saltar dentro del archivo, el video se queda en su primer fotograma y un iPhone no lo abre.
 5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
    - [x] Dibujos reales en este equipo (sin tarjeta gráfica, de 3 a 7 minutos cada uno): fichas y planos con aspecto de anime moderno.
    - [x] Un clip real que se mueve (prueba pequeña de 416×240). Se le mandó al dueño.
-   - [x] La precisión de la tarjeta gratis (la T4 calcula en `float16`; aquí todo iba en `bfloat16`). Se probó con los modelos de verdad: dibujante a 640×368 y animador a 256×144, sin un solo número desbordado. Por si acaso, si un dibujo o un plano sale con números rotos, el cuaderno carga el modelo con la precisión completa y lo repite solo.
-   - [ ] Animar a 640×368 los planos que más lucen del ejemplo (media hora cada uno aquí): 9, 36 y 38; luego 1, 2 y 7; luego 24 y 25. Entran con `taller/a_muestra.py`. Se hacen en el equipo temporal: si se pierde, la app ya sirve con lo que lleva.
+   - [x] La precisión de la tarjeta gratis (la T4 calcula en `float16`; aquí todo iba en `bfloat16`). Se probó con los modelos de verdad: dibujante a 640×368 y animador a 256×144, sin un solo número desbordado. El compresor de video también se comprobó: se separa 0,02 de 255 de la precisión completa. Por si acaso, si un dibujo o un plano sale con números rotos, el cuaderno carga el modelo con la precisión completa y lo repite solo.
+   - [ ] Animar a 640×368 los planos que más lucen del ejemplo (media hora cada uno aquí). Hechos: 9, 36 y 38. En marcha: 1, 2 y 7. Luego, si hay tiempo, 24 y 25. Entran con `taller/a_muestra.py`. Se hacen en el equipo temporal: si se pierde, la app ya sirve con lo que lleva.
 6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
 7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
 
