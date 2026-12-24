@@ -30,12 +30,26 @@ Modelos elegidos. Todos se han abierto en su página de Hugging Face; las licenc
 |---|---|---|
 | Dibujar | FLUX.2 klein 4B | `black-forest-labs/FLUX.2-klein-4B` (partes pequeñas), `unsloth/FLUX.2-klein-4B-GGUF` Q8_0, `unsloth/Qwen3-4B-GGUF` Q8_0. 4 pasos y hasta 512 trozos de texto. Acepta las fichas como referencia |
 | Acabado anime | Ajuste de estilo para klein | `Sawata97/flux2_4b_koni_animestyle` (0,18 GB), palabra clave `anime_style`. **Sin él, klein dibuja historieta occidental** por mucho que se le pida anime. Copia de repuesto: `Atomic-Germ/flux2_4b_koni_animestyle-lora` |
-| Animar | AnimeGen I2V, hecho para anime sobre Wan 2.2 | `NullpoLab/AnimeGen-I2V-GGUF` Q4_K_M (dos mitades) más el ajuste de 4 pasos `lightx2v/Wan2.2-Lightning` (Seko V1) |
-| Animar, de repuesto | AniSora V3.2, 8 pasos | `youcef079/Index-Anisora-V3.2-GGUF`. La dirección `QuantStack/…` que salía en las búsquedas no existe |
-| Animar, de repuesto | Wan 2.2 de 4 pasos | `jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF`, con la licencia de los modelos destilados de lightx2v |
+| Animar, mitad «alto» (decide el movimiento) | Wan 2.2 de 4 pasos, de octubre | `jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF`, archivo `…high_noise…_1030-Q4_K_M.gguf` (9,7 GB) |
+| Animar, mitad «bajo» (dibuja las líneas) | AnimeGen I2V, hecho para anime sobre Wan 2.2 | `NullpoLab/AnimeGen-I2V-GGUF` `I2V_low_noise_Q4_K_M.gguf`, con el ajuste de 4 pasos `lightx2v/Wan2.2-Distill-Loras` `…low_noise_lora…1022` |
+| Animar, de repuesto y por este orden | Wan 2.2 de 4 pasos entero; AnimeGen entero con los ajustes 1022; AniSora V3.2 de 8 pasos | `youcef079/Index-Anisora-V3.2-GGUF` para el último. La dirección `QuantStack/…` que salía en las búsquedas no existe |
 | Texto del video | umT5 XXL | `city96/umt5-xxl-encoder-gguf` Q8_0 |
 
-Los ajustes (LoRA) se suman al lado de cada capa con `ajustar()`: los pesos comprimidos no se tocan.
+Los ajustes (LoRA) se suman al peso al abrirlo, antes de redondearlo (`ajustar()` y `con_ajustes()`); el archivo comprimido no se toca. También entiende los cambios directos de sesgos y normas que traen los ajustes 1022.
+
+### Por qué el primer clip salía quieto
+
+Con el ajuste de 4 pasos anterior (`lightx2v/Wan2.2-Lightning`, Seko V1) la imagen se queda congelada, también cuando se aplica exacto. Se comprobó con el mismo dibujo, la misma orden y la misma semilla (plano 9 del ejemplo, 416×240, 33 fotogramas):
+
+| Mitad «alto» | Qué hace |
+|---|---|
+| AnimeGen + Lightning Seko V1 | Quieto de principio a fin |
+| AnimeGen + ajuste 1022 | Se mueve mucho, pero el primer segundo está casi parado |
+| **Wan 2.2 de octubre (1030)** | **Corre desde el primer fotograma.** Terminado con la mitad «bajo» de AnimeGen, líneas limpias y cara estable |
+
+Para medirlo sin mirar: el cambio medio entre trozos de tiempo en el espacio latente. Alrededor de 0,2 en todos es una foto; por encima de 0,35 hay movimiento.
+
+`ANIMADO` en `taller.py` entra en la huella de cada clip. Se sube cuando cambia la forma de animar, para no reaprovechar clips viejos de su Drive.
 
 ### Cómo se escriben las órdenes de dibujo
 
@@ -45,6 +59,11 @@ Aprendido mirando dibujos reales del modelo:
 - Un detalle suelto (mano, bota, arma) va sin ficha y nombra solo esa pieza.
 - Mandan los nombres `fighter A` y `fighter B` del texto: quien no se nombra no sale. Un paisaje sin nadie va vacío.
 - Las fichas se dibujan siempre apaisadas, también en peleas verticales.
+- Cada luchador lleva una sola arma y se dice en la orden; si no, sale otra suelta por el aire.
+
+### Cómo se escriben las órdenes de movimiento
+
+Frases enteras con sujeto y verbo: quién se mueve, qué hacen piernas, brazos y cara, qué arrastra (pelo, abrigo, agua) y cómo acaba. La cámara va en su propia frase. Nada de «quieto», «congelado» ni «mantiene la pose». Los luchadores se nombran por su aspecto (`the woman with short teal hair`), no por letra.
 
 ### Qué enseña el video de referencia
 
@@ -63,14 +82,15 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
-4. [x] Versión nueva en el mismo artefacto (24 de diciembre), con las 66 pruebas de navegador y las 94 internas pasando.
+4. [x] Versión nueva en el mismo artefacto (24 de diciembre), con las 66 pruebas de navegador y las 99 internas pasando.
 5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
    - [x] Dibujos reales en este equipo (sin tarjeta gráfica, de 3 a 7 minutos cada uno): fichas y planos con aspecto de anime moderno.
-   - [ ] Un clip real con AnimeGen en este equipo.
+   - [x] Un clip real que se mueve (prueba pequeña de 416×240). Se le mandó al dueño.
+   - [ ] La pelea de ejemplo entera dibujada con el modelo real, y algunos de sus planos animados a 640×368, para enseñarla en la app (`src/muestra/`, con `taller/a_muestra.py`).
 6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
 7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
 
-**Sin probar todavía:** el animador con sus pesos de verdad, Colab y Kaggle de verdad (el enlace responde, pero hace falta una cuenta de Google), Claude dentro de la app y su Kling. No decirle que eso funciona hasta verlo.
+**Sin probar todavía:** el cuaderno entero con los modelos grandes en una tarjeta gráfica, Colab y Kaggle de verdad (el enlace responde, pero hace falta una cuenta de Google), Claude dentro de la app y su Kling. No decirle que eso funciona hasta verlo.
 
 ## Mensaje para pegar en la sesión nueva
 
