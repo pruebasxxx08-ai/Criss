@@ -2,7 +2,7 @@
 import { type Montaje, type Proyecto, type Sonido, FPS } from '../nucleo/tipos';
 import { golpeDe } from '../dibujo/escena';
 import { hashString } from '../dibujo/mates';
-import { type Tramo, largoDe } from '../montaje/linea';
+import { type Tramo, largoDe, paradaDe } from '../montaje/linea';
 import type { Seccion } from './musica';
 
 export interface Evento { s: Sonido; t: number; dur: number; g: number; pan: number; sem: number }
@@ -12,10 +12,15 @@ export interface PlanSonido { dur: number; sem: number; eventos: Evento[]; secci
 
 const FUERTES: Sonido[] = ['golpe_fuerte', 'explosion', 'disparo', 'choque_metal', 'derrumbe'];
 export function planDeSonido(p: Proyecto, ts: readonly Tramo[]): PlanSonido {
-  const eventos: Evento[] = [], huecos: Hueco[] = [], total = largoDe(ts) / FPS, m = p.montaje;
+  const eventos: Evento[] = [], huecos: Hueco[] = [], total = largoDe(ts) / FPS, m = p.montaje; let despues = false;
   for (const t of ts) {
     const x = t.plano, sem = hashString(x.id), t0 = t.desde / FPS, D = t.largo / FPS, h = golpeDe(x), en = (f: number) => { const i = t.cuadros.findIndex((c) => c >= f); return (t.desde + (i < 0 ? t.largo - 1 : i)) / FPS; };
     const golpe = h >= 0 ? en(h) : -1, centro = golpe >= 0 ? golpe : t0 + D * 0.3, pan = (x.quien === 'A' ? 1 : -1) * 0.16, pon = (s: Sonido, seg: number, dur: number, g = 1, pa = pan, v = 0) => { if (seg < total && dur > 0.05) eventos.push({ s, t: Math.max(0, seg), dur, g, pan: pa, sem: sem + v }); };
+    // El cartel corta la música y la escena de después se queda casi en silencio. Los recuerdos suenan lejos y la furia, a corazón.
+    if (x.accion === 'cartel') { despues = true; huecos.push({ t0: Math.max(0, t0 - 0.5), t1: t0 + D, f: 0.02 }); continue; } if (despues) huecos.push({ t0, t1: t0 + D, f: 0.05 });
+    if (x.tono === 'recuerdo') huecos.push({ t0, t1: t0 + D, f: 0.3 }); if (x.tono === 'rojo') { huecos.push({ t0, t1: t0 + D, f: 0.5 }); if (D > 0.6 && !x.sonidos.includes('latido')) pon('latido', t0, D); }
+    // En la tanda de impactos se corta todo; al soltarse la imagen llega el estallido.
+    if (golpe >= 0 && x.efectos.includes('remate')) { const suelta = golpe + paradaDe(x) / FPS; huecos.push({ t0: Math.max(t0, golpe - 0.35), t1: suelta, f: 0.02 }); if (!x.sonidos.includes('explosion')) pon('explosion', suelta, 2.4, 0.85); }
     for (const s of new Set(x.sonidos)) switch (s) {
       case 'golpe': if (x.accion === 'rafaga') { let v = 0; for (let f = 3; f < (h < 0 ? x.dur : h) - 1; f += 4, v++) pon('golpe', en(f), 0.3, 0.62 + 0.3 * ((v * 7) % 3) / 2, (v % 2 ? -1 : 1) * 0.3, v); if (h >= 0 && !x.sonidos.includes('golpe_fuerte')) pon('golpe', golpe, 0.3, 1.2); } else pon('golpe', centro, 0.3); break;
       case 'golpe_fuerte': pon(s, centro, 1); break;
@@ -44,7 +49,7 @@ export function seccionesDe(p: Proyecto, ts: readonly Tramo[], total: number): S
   const n = actos.length, g = p.poder?.ganador; actos.forEach((a, i) => {
     const ult = i === n - 1, nivel = n === 1 ? 0.85 : i === 0 ? 0.34 : ult ? 0.95 : n === 3 ? 0.8 : 0.58 + (0.34 * i) / (n - 2);
     if (!ult) { r.push({ t0: a.t0, t1: a.t1, nivel, papel: i === 0 ? 'intro' : i === n - 2 ? 'alto' : 'sube' }); return; }
-    const golpes = a.ts.filter((t) => golpeDe(t.plano) >= 0 && t.plano.accion !== 'carga'), k = [...golpes].reverse().find((t) => t.plano.quien === g && t.plano.accion !== 'explosion' && t.plano.accion !== 'caida') ?? golpes[golpes.length - 1], fin = a.ts.find((t) => t.plano.accion === 'final');
+    const golpes = a.ts.filter((t) => golpeDe(t.plano) >= 0 && t.plano.accion !== 'carga' && t.plano.accion !== 'impacto'), k = [...golpes].reverse().find((t) => t.plano.quien === g && t.plano.accion !== 'explosion' && t.plano.accion !== 'caida') ?? golpes[golpes.length - 1], fin = a.ts.find((t) => t.plano.accion === 'final');
     const c = k ? (k.desde + Math.max(0, k.cuadros.findIndex((q) => q >= golpeDe(k.plano)))) / FPS : fin ? fin.desde / FPS : Math.max(a.t0, a.t1 - 3); if (c - a.t0 > 0.4) r.push({ t0: a.t0, t1: c, nivel, papel: 'cima' }); r.push({ t0: c, t1: Math.max(c + 0.1, a.t1), nivel: 0.5, papel: 'final' });
   });
   if (r.length) r[r.length - 1]!.t1 = total; return r;

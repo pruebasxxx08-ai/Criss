@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
-import type { Plano, Proyecto } from '../../src/nucleo/tipos';
+import { type Plano, type Proyecto, conClip, conDibujo } from '../../src/nucleo/tipos';
 import { proyectoNuevo, validarPlano, validarProyecto } from '../../src/nucleo/validar';
 import { poderLocal, repartoLocal, guionLocal } from '../../src/ia/plantillas';
 import { peleaEjemplo } from '../../src/nucleo/ejemplo';
-import { type OpTaller, abrirZip, armarPedido, conClip, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
+import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
 import { rato } from '../../src/nucleo/util';
 
 const TODO: OpTaller = { que: 'todo', motor: 'anime', calidad: 'normal' };
@@ -21,8 +21,8 @@ const enPython = (codigo: string, entrada: string): string => execFileSync('pyth
 describe('el pedido al taller gratis', () => {
   it('el cuaderno lo lee entero y entiende lo mismo que la app', () => {
     const p = pelea(), q = armarPedido(p, TODO), leido = JSON.parse(enPython('print(json.dumps(taller.leer_pedido(t)))', `Pega esto:\n${q.texto.slice(0, 90)}\n${q.texto.slice(90)}\n`));
-    expect(leido.planos).toHaveLength(p.planos.length); expect(leido.fichas.map((f: { l: string }) => f.l)).toEqual(['A', 'B']); expect([leido.id, leido.motor, leido.calidad, leido.formato]).toEqual([p.id, 'anime', 'normal', '16:9']);
-    leido.planos.forEach((x: Record<string, unknown>, i: number) => { const o = q.orden.planos[i]!; expect([x.id, x.n, x.img, x.s, x.ref, x.f, x.fps, x.vid]).toEqual([p.planos[i]!.id, i + 1, o.img, o.s, o.ref, o.f ?? 0, o.fps ?? 16, o.vid ?? '']); });
+    const pide = p.planos.map((x, i) => ({ x, n: i + 1 })).filter((y) => conDibujo(y.x)); expect(pide).toHaveLength(p.planos.length - 1); expect(leido.planos).toHaveLength(pide.length); expect(leido.fichas.map((f: { l: string }) => f.l)).toEqual(['A', 'B']); expect([leido.id, leido.motor, leido.calidad, leido.formato]).toEqual([p.id, 'anime', 'normal', '16:9']);
+    leido.planos.forEach((x: Record<string, unknown>, i: number) => { const o = q.orden.planos[i]!; expect([x.id, x.n, x.img, x.s, x.ref, x.f, x.fps, x.vid]).toEqual([pide[i]!.x.id, pide[i]!.n, o.img, o.s, o.ref, o.f ?? 0, o.fps ?? 16, o.vid ?? '']); });
   });
   it('un pedido cortado se nota', () => { const t = armarPedido(pelea(30), TODO).texto; for (const malo of [t.slice(0, -40), t.slice(0, 200) + t.slice(210)]) expect(enPython('try:\n    taller.leer_pedido(t); print("entra")\nexcept taller.Aviso as e:\n    print(e)', malo)).toContain('cortado'); });
   it('lo que escribiste en la portada nunca llega a los dibujos', () => { for (const [a, b] of [['Zafira del Norte', 'Orlán Quebracho'], ['Tormenta', 'El Gran Quebrantahuesos']] as const) { const q = armarPedido(pelea(60, a, b), TODO), t = JSON.stringify([q.orden.fichas, q.orden.planos]).toLowerCase(); for (const n of [a, b]) expect(t).not.toContain(n.toLowerCase()); } });
@@ -39,6 +39,7 @@ describe('el pedido al taller gratis', () => {
     expect([x!.usa, y!.usa, z!.usa]).toEqual(['c000000000', undefined, 'c000000002']); expect(y!.s).not.toBe(semilla(b.id)); expect(z!.sv).toBe(semilla(`v${c.id}`, 2)); expect(z!.s).toBe(semilla(c.id));
     const solo = armarPedido(p, { ...TODO, que: 'dibujos' }); expect([solo.orden.solo, solo.orden.planos.length, solo.clips]).toEqual(['dibujos', 1, 0]);
   });
+  it('un impacto se dibuja con tinta y sin fichas, y los colores del plano llegan al dibujante', () => { const p = pelea(60), q = armarPedido(p, TODO), de = (id: string) => q.orden.planos.find((x) => x.id === id)!; for (const x of p.planos) { if (x.accion === 'cartel') { expect(de(x.id)).toBeUndefined(); continue; } const o = de(x.id); if (x.accion === 'impacto') { expect(o.ref).toEqual([]); expect(o.f).toBeUndefined(); expect(o.img).toMatch(/impact frame/); } if (x.tono === 'dorado') expect(o.img).toContain('golden sun'); if (x.accion === 'detalle') expect(o.img).toContain('no face'); } expect(p.planos.filter((x) => x.accion === 'impacto').length).toBeGreaterThan(1); });
   it('un dibujo tuyo viaja dentro del pedido', () => { const p = pelea(30); p.planos[1]!.imagen = { id: 'r1', tipo: 'imagen', origen: 'archivo', blob: 'n:mio', creado: 1 }; p.luchadores![0].ficha = { id: 'r2', tipo: 'imagen', origen: 'archivo', blob: 'n:ficha', creado: 1 }; const q = armarPedido(p, TODO); expect(q.adjuntos).toEqual([{ nombre: 'dibujos/02', blob: 'n:mio' }, { nombre: 'dibujos/ficha-A', blob: 'n:ficha' }]); expect(q.orden.planos[1]!.trae).toBe(true); expect(q.orden.planos[0]!.trae).toBeUndefined(); expect(q.fichas).toBe(1); });
   it('la versión que se repite sobrevive al guardado', () => { const p = pelea(30); Object.assign(p.planos[0]!, { rehacer: 'video', semillaVideo: 3, semilla: 2 }); Object.assign(p.luchadores![1], { rehacer: 'imagen', semilla: 1 }); const q = validarProyecto(JSON.parse(JSON.stringify(p))); expect(q).toEqual(p); });
   it('sin guion no hay pedido', () => { expect(() => armarPedido(proyectoNuevo('a', 'b'), TODO)).toThrow('guion'); });

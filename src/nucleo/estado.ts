@@ -1,6 +1,6 @@
 // Estado de la app: la pelea abierta, el historial de deshacer y el guardado automático.
 import { computed, signal } from '@preact/signals';
-import type { Luchador, Plano, Proyecto } from './tipos';
+import type { Luchador, Plano, Proyecto, Recurso } from './tipos';
 import { donde, type Donde, type Ficha, alLlegarCuenta, blobsDe, borrarArchivo, fichaDe, guardarPelea, leerPelea, listarPeleas, recursosDe, subirLocales } from './almacen';
 import { fallo } from './plataforma';
 import { uid, unoAUno } from './util';
@@ -43,10 +43,12 @@ export async function editarEn(id: string, fn: (p: Proyecto) => void): Promise<v
   const p = await leerPelea(id); if (!p) return; if (proyecto.value.id === id) { editar(fn, false); return; } fn(p); p.actualizado = Date.now(); await guardarPelea(p); if (peleas.value) apuntar(p);
 }
 /** Al deshacer no se pierde nada pagado: imágenes, videos, tareas y gastos se conservan. Tus archivos dejan de estar elegidos, pero siguen en Versiones. */
+/** Lo que costó créditos u horas de taller no se pierde al deshacer. */
+const valioso = (r: Recurso | undefined): boolean => r?.origen === 'kling' || r?.origen === 'taller';
 export function fusionar(viejo: Proyecto, hoy: Proyecto): Proyecto {
   const n = structuredClone(viejo); n.gasto = hoy.gasto; n.id = hoy.id; delete n.ejemplo;
-  for (const x of n.planos) { const y = hoy.planos.find((q) => q.id === x.id); if (!y) { delete x.tarea; continue; } x.imagenes = y.imagenes; x.videos = y.videos; if (y.tarea) x.tarea = y.tarea; else delete x.tarea; if (!x.imagen && y.imagen?.origen === 'kling') x.imagen = y.imagen; if (!x.video && y.video?.origen === 'kling') x.video = y.video; }
-  if (n.luchadores && hoy.luchadores) n.luchadores.forEach((l, i) => { const m = hoy.luchadores![i]!; l.fichas = m.fichas; if (m.tarea) l.tarea = m.tarea; else delete l.tarea; if (!l.ficha && m.ficha?.origen === 'kling') l.ficha = m.ficha; });
+  for (const x of n.planos) { const y = hoy.planos.find((q) => q.id === x.id); if (!y) { delete x.tarea; continue; } x.imagenes = y.imagenes; x.videos = y.videos; if (y.tarea) x.tarea = y.tarea; else delete x.tarea; if (!x.imagen && valioso(y.imagen)) x.imagen = y.imagen!; if (!x.video && valioso(y.video)) x.video = y.video!; }
+  if (n.luchadores && hoy.luchadores) n.luchadores.forEach((l, i) => { const m = hoy.luchadores![i]!; l.fichas = m.fichas; if (m.tarea) l.tarea = m.tarea; else delete l.tarea; if (!l.ficha && valioso(m.ficha)) l.ficha = m.ficha!; });
   return n;
 }
 const salta = (de: Proyecto[], a: Proyecto[]) => { const x = de.pop(); if (!x) return; a.push(proyecto.value); proyecto.value = { ...fusionar(x, proyecto.value), actualizado: Date.now() }; clave = ''; avisaHist(); guardarPronto(); };

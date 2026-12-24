@@ -1,8 +1,8 @@
 // Convierte lo que llega de fuera (IA, archivos, base de datos) en datos correctos.
 // Nada entra en el proyecto sin pasar por aquí: así una respuesta rara nunca rompe la app.
 import {
-  type Accion, type Aspecto, type Camara, type Efecto, type Eje, type Encuadre, type Escenario, type FichaPoder, type Lado, type Luchador, type Marca, type Montaje, type Plano, type Poder, type Proyecto, type Recurso, type Sonido, type TareaGen, type Tecnica, type TipoFondo, type Trazado,
-  ACCIONES, ARMAS, ATUENDOS, CAMARAS, COMPLEXIONES, EFECTOS, EJES, ELEMENTOS, ENCUADRES, ESTILOS, EXTRAS, FPS, HORAS, MIRADAS, PEINADOS, SONIDOS, TIPOS_FONDO,
+  type Accion, type Aspecto, type Camara, type Efecto, type Eje, type Encuadre, type Escenario, type FichaPoder, type Lado, type Luchador, type Marca, type Montaje, type Plano, type Poder, type Proyecto, type Recurso, type Sonido, type TareaGen, type Tecnica, type TipoFondo, type Tono, type Trazado,
+  ACCIONES, ARMAS, ATUENDOS, CAMARAS, COMPLEXIONES, EFECTOS, EJES, ELEMENTOS, ENCUADRES, ESTILOS, EXTRAS, FPS, HORAS, MIRADAS, PEINADOS, SONIDOS, TIPOS_FONDO, TONOS,
 } from './tipos';
 import { llano, numero, texto, uid } from './util';
 
@@ -94,16 +94,20 @@ export function validarEscenario(v: unknown): Escenario {
 }
 
 // ---------- planos ----------
-const ALIAS_ACCION: Record<string, Accion> = { paisaje_general: 'paisaje', establecimiento: 'paisaje', entrada: 'presentacion', aparicion: 'presentacion', ojos: 'mirada', cara_a_cara: 'mirada', pose: 'guardia', reune: 'carga', transform: 'carga', aura: 'carga', corre: 'carrera', embestida: 'carrera', colision: 'choque', punetazo: 'punetazo', puno: 'punetazo', golpe: 'punetazo', rodillazo: 'patada', uppercut: 'gancho', combo: 'rafaga', lluvia_de_golpes: 'rafaga', espadazo: 'tajo', corte: 'tajo', estocada: 'tajo', defensa: 'bloqueo', parada: 'bloqueo', evasion: 'esquiva', sale_volando: 'vuelo', lanzado: 'vuelo', rayo: 'energia', disparo: 'energia', proyectil: 'energia', estalla: 'explosion', aereo: 'aire', salto: 'aire', derribo: 'caida', cae: 'caida', especial: 'tecnica', ultimate: 'tecnica', definitiva: 'tecnica', habla: 'dialogo', charla: 'dialogo', victoria: 'final', cierre: 'final', desenlace: 'final' };
+const ALIAS_ACCION: Record<string, Accion> = { paisaje_general: 'paisaje', establecimiento: 'paisaje', entrada: 'presentacion', aparicion: 'presentacion', ojos: 'mirada', cara_a_cara: 'mirada', pose: 'guardia', reune: 'carga', transform: 'carga', aura: 'carga', corre: 'carrera', embestida: 'carrera', colision: 'choque', punetazo: 'punetazo', puno: 'punetazo', golpe: 'punetazo', rodillazo: 'patada', uppercut: 'gancho', combo: 'rafaga', lluvia_de_golpes: 'rafaga', espadazo: 'tajo', corte: 'tajo', estocada: 'tajo', defensa: 'bloqueo', parada: 'bloqueo', evasion: 'esquiva', sale_volando: 'vuelo', lanzado: 'vuelo', rayo: 'energia', disparo: 'energia', proyectil: 'energia', estalla: 'explosion', aereo: 'aire', salto: 'aire', derribo: 'caida', cae: 'caida', especial: 'tecnica', ultimate: 'tecnica', definitiva: 'tecnica', habla: 'dialogo', charla: 'dialogo', manos: 'detalle', objeto: 'detalle', arma_en_mano: 'detalle', fotograma_de_impacto: 'impacto', tinta: 'impacto', rotulo: 'cartel', pantalla_negra: 'cartel', negro: 'cartel', victoria: 'final', cierre: 'final', desenlace: 'final' };
 const ALIAS_ENC: Record<string, Encuadre> = { gran_plano: 'general', plano_general: 'general', cuerpo: 'entero', completo: 'entero', cintura: 'medio', primer_plano: 'primer', cara: 'primer', primerisimo: 'detalle', ojos: 'detalle', cenital: 'picado', arriba: 'picado', abajo: 'contrapicado', inclinado: 'holandes', sobre_el_hombro: 'hombro' };
 const ALIAS_CAM: Record<string, Camara> = { zoom_in: 'empuje', acercar: 'empuje', acerca: 'empuje', zoom_out: 'alejar', aleja: 'alejar', izquierda: 'paneo_izq', derecha: 'paneo_der', sube: 'subir', gira: 'orbita', sigue: 'seguir', sacud: 'temblor', quieta: 'fija' };
-const ALIAS_EF: Record<string, Efecto> = { lineas_de_velocidad: 'velocidad', lineas: 'velocidad', concentracion: 'foco', flash: 'destello', sacudida: 'temblor', camara_lenta: 'lento', humo: 'polvo', piedras: 'escombros', onda_expansiva: 'onda', fuego: 'brasas', silueta: 'negativo' };
+const ALIAS_EF: Record<string, Efecto> = { lineas_de_velocidad: 'velocidad', lineas: 'velocidad', concentracion: 'foco', flash: 'destello', sacudida: 'temblor', camara_lenta: 'lento', humo: 'polvo', piedras: 'escombros', onda_expansiva: 'onda', fuego: 'brasas', silueta: 'negativo', remate_de_impactos: 'remate', tanda: 'remate' };
 const ALIAS_SON: Record<string, Sonido> = { punetazo: 'golpe', impacto: 'golpe_fuerte', metal: 'choque_metal', corte: 'espada', trueno: 'rayo', corazon: 'latido', aura: 'carga', energia: 'disparo', rocas: 'derrumbe', salpic: 'agua', silencio: 'silencio' };
 /** Acciones con un golpe claro: si el guion no lo marca, se usa el punto natural de cada una. */
-export const GOLPE_EN: Partial<Record<Accion, number>> = { choque: 0.42, punetazo: 0.36, patada: 0.38, gancho: 0.38, rafaga: 0.7, tajo: 0.4, bloqueo: 0.36, esquiva: 0.36, vuelo: 0.55, energia: 0.42, explosion: 0.18, aire: 0.45, caida: 0.4, tecnica: 0.5, carga: 0.55 };
-export const DUR_MIN = 12, DUR_MAX = 15 * FPS;
+export const GOLPE_EN: Partial<Record<Accion, number>> = { choque: 0.42, punetazo: 0.36, patada: 0.38, gancho: 0.38, rafaga: 0.7, tajo: 0.4, bloqueo: 0.36, esquiva: 0.36, vuelo: 0.55, energia: 0.42, explosion: 0.18, aire: 0.45, caida: 0.4, tecnica: 0.5, carga: 0.55, impacto: 0 };
+/** Lo más corto que se ve: un corte de cuatro fotogramas. */
+export const DUR_MIN = 4, DUR_MAX = 15 * FPS;
+/** Tres minutos a ritmo de episodio son unos cien planos. */
+export const PLANOS_MAX = 160;
 
-const MARCAS: readonly Marca[] = ['impacto', 'negativo', 'blanco', 'rojo', 'repetir', 'quitar'];
+const MARCAS: readonly Marca[] = ['impacto', 'negativo', 'lapiz', 'cruz', 'rojo', 'blanco', 'negro', 'repetir', 'quitar'];
+const ALIAS_TONO: Record<string, Tono> = { azul: 'noche', nocturno: 'noche', furia: 'rojo', sangre: 'rojo', ira: 'rojo', sepia: 'recuerdo', flashback: 'recuerdo', pasado: 'recuerdo', oro: 'dorado', calido: 'dorado', atardecer: 'dorado' };
 function marcas(v: unknown, dur: number): Record<string, Marca> {
   const r: Record<string, Marca> = {}; for (const [k, m] of Object.entries(obj(v))) { const f = Number(k); if (Number.isInteger(f) && f >= 0 && f < dur && MARCAS.includes(m as Marca)) r[f] = m as Marca; } return r;
 }
@@ -149,6 +153,7 @@ export function validarPlano(v: unknown, acto = 0): Plano {
   if (dt) p.dialogo = { quien: dq === 'narrador' || dq === 'narradora' ? 'narrador' : lado(dq, quien), texto: dt };
   if (on) p.onoma = on; if (im) p.imagen = im; if (vi) p.video = vi; if (ta) p.tarea = ta;
   Object.assign(p, version('semilla', o.semilla), version('semillaVideo', o.semillaVideo)); if (o.rehacer === 'imagen' || o.rehacer === 'video') p.rehacer = o.rehacer;
+  const to = deLista(TONOS, o.tono, 'normal', ALIAS_TONO); if (to !== 'normal') p.tono = to;
   if (rv.texto) p.revision = { nota: numero(rv.nota, 0, 10, 5), texto: texto(rv.texto, 600) };
   return p;
 }
@@ -165,7 +170,7 @@ export function validarProyecto(v: unknown): Proyecto {
     v: 1, id: texto(o.id, 40, n.id).replace(/[^A-Za-z0-9_-]/g, '') || n.id, titulo: texto(o.titulo, 90), creado: numero(o.creado, 0, 9e15, n.creado), actualizado: numero(o.actualizado, 0, 9e15, n.actualizado),
     a: texto(o.a, 80), b: texto(o.b, 80), propioA: texto(o.propioA, 700), propioB: texto(o.propioB, 700),
     ajustes: { formato: aj.formato === '9:16' ? '9:16' : '16:9', segundos: Math.round(numero(aj.segundos, 15, 180, 60)), estilo: deLista(ESTILOS, aj.estilo, 'tv'), resultado: aj.resultado === 'A' || aj.resultado === 'B' ? aj.resultado : 'auto', lugar: texto(aj.lugar, 200), extra: texto(aj.extra, 600) },
-    actos: lista(o.actos).map((x) => texto(x, 240)).filter(Boolean).slice(0, 6), planos: lista(o.planos).slice(0, 80).map((x) => validarPlano(x)),
+    actos: lista(o.actos).map((x) => texto(x, 240)).filter(Boolean).slice(0, 6), planos: lista(o.planos).slice(0, PLANOS_MAX).map((x) => validarPlano(x)),
     montaje: {
       musica: (['taiko', 'electrica', 'tension', 'ninguna'] as const).find((x) => x === mo.musica) ?? md.musica, volMusica: numero(mo.volMusica, 0, 1, md.volMusica), volEfectos: numero(mo.volEfectos, 0, 1, md.volEfectos), volClips: numero(mo.volClips, 0, 1, md.volClips),
       subtitulos: mo.subtitulos !== false, onomatopeyas: mo.onomatopeyas !== false, franjas: mo.franjas === true, rotulos: mo.rotulos !== false, cadencia: mo.cadencia === 24 ? 24 : mo.cadencia === 8 ? 8 : 12,

@@ -11,8 +11,10 @@ import { ESPEJO, POSES, type PoseId } from './poses';
 import { type Ctx, type Modo, type P2, Trazo, Vista, casco, elipse, poli } from './trazo';
 
 export interface Reparto { A: Aspecto; B: Aspecto; sA: number; sB: number }
-export type PlanoDibujo = Pick<Plano, 'id' | 'quien' | 'accion' | 'encuadre' | 'camara' | 'dur' | 'golpe' | 'efectos' | 'sonidos' | 'dialogo'>;
-export interface OpEscena { modo: Modo; /** Fotograma de impacto dibujado en silueta. */ impacto?: 'claro' | 'oscuro' | null }
+export type PlanoDibujo = Pick<Plano, 'id' | 'quien' | 'accion' | 'encuadre' | 'camara' | 'dur' | 'golpe' | 'efectos' | 'sonidos' | 'dialogo'> & Partial<Pick<Plano, 'descripcion' | 'imagenEn'>>;
+/** Lo que se ve en un detalle: un pie si el texto habla de pasos; si no, la mano con su arma. */
+const DE_PIE = /\b(foot|feet|boots?|shoes?|heels?|toes?|pie|pies|botas?|pisadas?|pasos?|talón|suela)\b/i;
+export interface OpEscena { modo: Modo; /** Fotograma de impacto dibujado en silueta. */ impacto?: 'claro' | 'oscuro' | null; /** El lugar solo, sin nadie, o con quien lleva el plano nada más. */ quienes?: 'nadie' | 'uno' | undefined }
 
 type Col = [string, string, string];
 interface Est {
@@ -21,9 +23,9 @@ interface Est {
 }
 interface Kit { T: Trazo; V: Vista; W: number; H: number; f: number; a: Est; d: Est; sa: Solved; sd: Solved; col: Col; cold: Col; L: Luz; lugar: Lugar; en: (v: V3) => P2; esc: number }
 type Pinta = (k: Kit) => void;
-interface Toma { a: Est; d: Est; foco: V3; solo: Lado | null; mira?: V3; dist?: number; az?: number; el?: number; fuerza?: Encuadre; fondo: 'lugar' | 'velocidad'; antes: Pinta[]; luego: Pinta[]; golpe: number }
+interface Toma { a: Est; d: Est; foco: V3; solo: Lado | null; mira?: V3; dist?: number; az?: number; el?: number; fuerza?: Encuadre; fondo: 'lugar' | 'velocidad'; antes: Pinta[]; luego: Pinta[]; golpe: number; /** Parte del cuerpo que llena el cuadro en un detalle. */ parte?: number }
 
-const PORDEF: Partial<Record<Accion, number>> = { choque: 0.42, punetazo: 0.36, patada: 0.38, gancho: 0.38, rafaga: 0.7, tajo: 0.4, bloqueo: 0.36, esquiva: 0.36, vuelo: 0.55, energia: 0.42, explosion: 0.18, aire: 0.45, caida: 0.4, tecnica: 0.5, carga: 0.55 };
+const PORDEF: Partial<Record<Accion, number>> = { choque: 0.42, punetazo: 0.36, patada: 0.38, gancho: 0.38, rafaga: 0.7, tajo: 0.4, bloqueo: 0.36, esquiva: 0.36, vuelo: 0.55, energia: 0.42, explosion: 0.18, aire: 0.45, caida: 0.4, tecnica: 0.5, carga: 0.55, impacto: 0 };
 /** Fotograma del golpe del plano, o el que corresponde a la acción si el guion no lo marcó. */
 export function golpeDe(p: Pick<Plano, 'golpe' | 'dur' | 'accion'>): number {
   if (p.golpe >= 0) return Math.min(p.golpe, p.dur - 1);
@@ -77,6 +79,12 @@ export function dibujarPlano(g: Ctx, W: number, H: number, plano: PlanoDibujo, r
         return { ...base, a: est('a', 0, Ka([[0, p]]), { expr: aspA.mirada === 'vivo' ? EXPR.burla : EXPR.calma, aura: plano.efectos.includes('aura') ? 0.25 + 0.5 * smooth(t) : 0, viento: [-0.16 * s + Math.sin(f * 0.1) * 0.03, 0.02, 0.05] }), d: est('d', 5 * s, Kd([[0, 'firme']]), { ver: false }), foco: [0, 1.05, 0], solo: ata };
       }
       case 'mirada': return { ...base, a: est('a', 0, Ka([[0, 'guardia']]), { expr: { ...EXPR.furia, boca: 'cerrada', ojos: f < 5 ? 0.35 + f * 0.13 : 0.92, mirar: [0.15 * s, 0] }, aura: plano.efectos.includes('aura') ? 0.7 : 0 }), d: est('d', 4 * s, Kd([[0, 'guardia']]), { ver: false }), solo: ata, fondo: vel ? 'velocidad' : 'lugar', fuerza: ['primer', 'medio', 'detalle'].includes(plano.encuadre) ? plano.encuadre : 'detalle' };
+      case 'detalle': {
+        const pie = DE_PIE.test(plano.imagenEn || plano.descripcion || ''), corre = pie && plano.efectos.includes('velocidad'), p: PoseId = corre ? 'embestida' : pie ? 'firme' : arm(aspA) ? 'guardia_arma' : 'guardia';
+        return { ...base, a: est('a', 0, Ka([[0, p]]), { aura: plano.efectos.includes('aura') ? 0.5 : 0, viento: [-0.12 * s + Math.sin(f * 0.12) * 0.04, 0.02, 0.03] }), d: est('d', 5 * s, Kd([[0, 'firme']]), { ver: false }), solo: ata, fuerza: 'detalle', parte: pie ? (mia ? Bn.footR : Bn.footL) : mia ? Bn.handR : Bn.handL, dist: pie ? 0.95 : 0.72 };
+      }
+      case 'impacto': return { ...base, a: est('a', -0.5 * s, Ka([[0, 'puno']]), { expr: EXPR.grito, viento: [-0.4 * s, 0.05, 0], alcanza: hacia(cara, 1) }), d: est('d', 0.52 * s, Kd([[0, 'golpe_cara']]), { expr: EXPR.dolor, viento: [-0.3 * s, 0.05, 0] }), foco: [0.1 * s, 1.3, 0], fuerza: 'medio' };
+      case 'cartel': return { ...base, a: est('a', 0, Ka([[0, 'firme']]), { ver: false }), d: est('d', 0, Kd([[0, 'firme']]), { ver: false }) };
       case 'guardia': { const m = Math.sin(f * 0.22) * 0.05, dx = 1.35 - 0.12 * smooth(t); return { ...base, a: est('a', (-dx + m) * s, Ka([[0, gua(aspA)]])), d: est('d', (dx + Math.sin(f * 0.19 + 1) * 0.05) * s, Kd([[0, gua(aspD)]])) }; }
       case 'carga': {
         const p = est('a', 0, Ka([[0, 'carga'], [h - 5, 'carga', 'io'], [h, 'carga_alta', 'back'], [dur, 'carga_alta']]), { expr: tg < 0 ? EXPR.esfuerzo : EXPR.grito, aura: tg < 0 ? 0.35 + 0.55 * smooth(u / Math.max(1, h)) : 1.25, viento: [0, 0.35 + 0.1 * Math.sin(f * 0.7), 0] });
@@ -157,20 +165,23 @@ export function dibujarPlano(g: Ctx, W: number, H: number, plano: PlanoDibujo, r
     }
   })();
 
+  if (op.quienes) { toma.d.ver = false; if (op.quienes === 'nadie') toma.a.ver = false; else if (plano.accion === 'paisaje') toma.a.p = [-0.9 * s, 0, 0]; }
+
   // ---------- cuerpos ----------
   const raiz = (e: Est) => ({ p: e.p, q: e.gira ? qmul(qeuler(e.yaw, 0, 0), e.gira) : qeuler(e.yaw, 0, 0) });
   let sd = solve(kd.ctx, toma.d.pose, raiz(toma.d), undefined, !toma.d.suelta); const sa = solve(ka.ctx, toma.a.pose, raiz(toma.a), toma.a.alcanza?.(sd), !toma.a.suelta);
   if (toma.d.alcanza) sd = solve(kd.ctx, toma.d.pose, raiz(toma.d), toma.d.alcanza(sa), !toma.d.suelta);
 
   // ---------- cámara ----------
-  const kEsc = (toma.solo ? (toma.solo === ata ? ka : kd).b.scale : (ka.b.scale + kd.b.scale) / 2), cab = toma.solo ? (toma.solo === ata ? sa : sd).pos[Bn.head]! : null;
+  const kEsc = (toma.solo ? (toma.solo === ata ? ka : kd).b.scale : (ka.b.scale + kd.b.scale) / 2), suyo = toma.solo ? (toma.solo === ata ? sa : sd) : null, cab: V3 | null = !suyo ? null : toma.parte === undefined ? suyo.pos[Bn.head]! : add(suyo.pos[toma.parte]!, [0, -0.1 * kEsc, 0]);
   const V = camara(W, H, plano, toma, kEsc, t, f, tg, s, idn, cab);
   g.save();
   if (V.cam.giro) { g.translate(W / 2, H / 2); g.rotate(V.cam.giro); const c = Math.abs(Math.cos(V.cam.giro)) + Math.abs(Math.sin(V.cam.giro)) * Math.max(W / H, H / W); g.scale(c, c); g.translate(-W / 2, -H / 2); }
   const T = new Trazo(g, op.modo, esc, L.dir, '#14121c', Math.floor(f / 3)), en = (v: V3): P2 => { const q = V.p(v); return [q.x, q.y]; };
   const K: Kit = { T, V, W, H, f, a: toma.a, d: toma.d, sa, sd, col, cold, L, lugar, en, esc };
 
-  if (op.impacto) { cuadroImpacto(K, op.impacto, aspA, aspD, sem, toma); g.restore(); return; }
+  const imp = op.impacto ?? (plano.accion === 'impacto' ? (Math.floor(f / 3) % 2 ? 'oscuro' : 'claro') : null);
+  if (imp) { cuadroImpacto(K, imp, aspA, aspD, sem, toma); g.restore(); return; }
 
   if (toma.fondo === 'velocidad') E.lineasVelocidad(T, W, H, plano.accion === 'gancho' ? -Math.PI / 2 : 0, Math.floor(f / 2), mirarFondo(col, L), true, 1.2);
   else dibujarFondo(T, V, lugar, f);

@@ -1,6 +1,6 @@
 // Armazón de la app: cabecera, línea de producción y la estación abierta.
 import { useEffect, useMemo } from 'preact/hooks';
-import type { Proyecto } from '../nucleo/tipos';
+import { type Proyecto, conClip, conDibujo } from '../nucleo/tipos';
 import { deshacer, estacion, guardado, proyecto, puede, rehacer } from '../nucleo/estado';
 import { obra } from '../nucleo/fabrica';
 import { peleaEjemplo } from '../nucleo/ejemplo';
@@ -36,10 +36,10 @@ function Cabecera() {
 }
 /** Estado de cada estación: lo que lleva hecho y si ya se puede entrar. */
 export function avance(p: Proyecto): { hecho: number; de: number; abre: boolean; nota: string }[] {
-  const n = p.planos.length, im = p.planos.filter((x) => x.imagen).length, vi = p.planos.filter((x) => x.video).length, fi = (p.luchadores ?? []).filter((l) => l.ficha).length, u = (si: boolean) => (si ? 1 : 0);
+  const n = p.planos.length, pi = p.planos.filter(conDibujo), pv = p.planos.filter((x) => x.video || conClip(x)), im = pi.filter((x) => x.imagen).length, vi = pv.filter((x) => x.video).length, fi = (p.luchadores ?? []).filter((l) => l.ficha).length, u = (si: boolean) => (si ? 1 : 0);
   return [
     { hecho: u(!!(p.a && p.b)), de: 1, abre: true, nota: p.a && p.b ? 'Listo' : 'Falta elegir' }, { hecho: u(!!p.poder), de: 1, abre: true, nota: p.poder ? `Gana ${p.poder.ganador === 'A' ? p.a || 'A' : p.b || 'B'}` : 'Sin medir' }, { hecho: u(n > 0), de: 1, abre: !!p.poder, nota: n ? `${n} planos` : 'Sin escribir' },
-    { hecho: fi, de: 2, abre: !!p.luchadores, nota: p.luchadores ? `${fi} de 2 fichas` : 'Falta el guion' }, { hecho: im, de: n || 1, abre: n > 0, nota: n ? `${im} de ${n}` : 'Falta el guion' }, { hecho: vi, de: n || 1, abre: n > 0, nota: n ? `${vi} de ${n}` : 'Falta el guion' }, { hecho: 0, de: 1, abre: n > 0, nota: n ? 'Ya se puede ver' : 'Falta el guion' },
+    { hecho: fi, de: 2, abre: !!p.luchadores, nota: p.luchadores ? `${fi} de 2 fichas` : 'Falta el guion' }, { hecho: im, de: pi.length || 1, abre: n > 0, nota: n ? `${im} de ${pi.length}` : 'Falta el guion' }, { hecho: vi, de: pv.length || 1, abre: n > 0, nota: n ? `${vi} de ${pv.length}` : 'Falta el guion' }, { hecho: 0, de: 1, abre: n > 0, nota: n ? 'Ya se puede ver' : 'Falta el guion' },
   ];
 }
 function Linea() {

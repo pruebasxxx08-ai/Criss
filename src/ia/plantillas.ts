@@ -2,9 +2,9 @@
 // También sirve para sacar otra versión al momento.
 import { type Accion, type Aspecto, type Camara, type Efecto, type Elemento, type Encuadre, type Escenario, type Hora, type Lado, type Luchador, type Plano, type Poder, type Proyecto, type Sonido, type TipoFondo, EJES, FPS } from '../nucleo/tipos';
 import { Rng, hashString } from '../dibujo/mates';
-import { ESCALA, nivelDe, validarPlano } from '../nucleo/validar';
+import { DUR_MIN, ESCALA, nivelDe, validarPlano } from '../nucleo/validar';
 import { describir } from './describir';
-import { type Reparto, cuantosPlanos, numActos, repartir } from './guionista';
+import { type Reparto, ajustarDuracion, conEpilogo, cuantosPlanos, cuidarRitmo, numActos, repartir } from './guionista';
 
 // ---------- poder ----------
 /** Vuelve a decidir el combate cuando la persona mueve las barras. */
@@ -79,6 +79,17 @@ const M: Record<Accion, Molde[]> = {
   caida: [{ t: '{r} cae', d: '{r} cae como una piedra y abre un cráter.', im: 'the rival falls head first toward the ground trailing smoke, the ground already bending below', mo: 'the fall accelerates, the ground caves into a crater, slabs and dust shoot up', e: 'entero', c: 'temblor', s: 2.3, ef: ['velocidad', 'onda', 'escombros', 'polvo'], so: ['viento', 'explosion'], on: '¡DGOOOM!' }],
   tecnica: [{ t: '{tec}', d: '{q} usa su técnica: {que}', im: 'fighter {Q} at the peak of a special technique: {ten}. The whole scene is lit by its glow', mo: '{ten}; the technique builds for a moment, then releases toward the rival', e: 'entero', c: 'temblor', s: 3.6, ef: ['aura', 'foco', 'temblor'], so: ['carga', 'explosion'], on: '¡ZZZRAAA!' }],
   dialogo: [{ t: 'Palabra de {q}', d: '{q} habla sin bajar la guardia.', im: 'close shot of fighter {Q} speaking with a steady look, light from the side, dust drifting', mo: 'the mouth moves naturally, eyes stay fixed, hair moves with the wind', e: 'primer', c: 'empuje', s: 2.6, ef: [], so: ['viento'] }],
+  detalle: [
+    { t: 'La mano de {q}', d: 'Los dedos de {q} se cierran despacio.', im: 'macro close-up of one hand of fighter {Q} slowly closing into a fist, sleeve and wrist drawn in fine detail, the place blurred behind', mo: 'the fingers close one by one, the cloth trembles, a drop falls from the knuckles', e: 'detalle', c: 'empuje', s: 1.8, ef: [], so: ['viento'] },
+    { t: 'Un paso', d: 'El pie de {q} se hunde en el suelo.', im: 'low macro close-up of one foot of fighter {Q} pressing into the ground, pebbles jumping around it, shallow depth of field', mo: 'the foot presses down, pebbles jump, a thin line of dust spreads', e: 'detalle', c: 'fija', s: 1.6, ef: [], so: ['pasos'] },
+    { t: 'Todo listo', d: 'Una línea de luz recorre el brazo de {q}.', im: 'macro close-up of the forearm and grip of fighter {Q}, a thin line of light sliding along the edge, everything else in shadow', mo: 'the light slides along the edge and flares for an instant', e: 'detalle', c: 'fija', s: 1.6, ef: [], so: ['zumbido'] },
+  ],
+  impacto: [
+    { t: 'Impacto', d: 'El golpe de {q} llena la pantalla.', im: 'the attack of fighter {Q} reaches the rival, two bold silhouettes thrown apart by the contact, ink splashing outward from the point of contact', mo: '', e: 'medio', c: 'temblor', s: 0.3, ef: [], so: ['golpe_fuerte'] },
+    { t: 'La pantalla se parte', d: 'Un trazo enorme corta el cuadro en dos.', im: 'one huge brush stroke splits the frame in two, a silhouette on each side, dry ink dust along the cut', mo: '', e: 'entero', c: 'temblor', s: 0.3, ef: [], so: ['golpe_fuerte'] },
+    { t: 'Contacto', d: 'Solo se ve el punto donde se tocan.', im: 'extreme close silhouette of the point of contact, cracks of light bursting around it in every direction', mo: '', e: 'detalle', c: 'temblor', s: 0.25, ef: [], so: ['golpe_fuerte'] },
+  ],
+  cartel: [{ t: 'Fin', d: 'Pantalla en negro.', im: '', mo: '', e: 'general', c: 'fija', s: 1.7, ef: [], so: ['silencio'] }],
   final: [{ t: 'Quien queda en pie', d: '{q} respira de pie mientras el polvo baja. {r} no se levanta.', im: 'fighter {Q} stands exhausted among broken ground, back light, the rival lying in a crater behind, dust settling', mo: 'dust settles, the standing fighter breathes, cloth moves slowly, light breaks through', e: 'general', c: 'alejar', s: 4, ef: ['polvo'], so: ['viento'] }],
 };
 const FRASES: Record<'tension' | 'duro' | 'vuelta', string[]> = { tension: ['Si parpadeas, se acaba.', 'Pensé que serías más alto.', 'No he venido a hablar.', 'Un paso más y no hay vuelta.'], duro: ['¿Eso era todo?', 'Todavía no he empezado.', 'Vas a tener que hacerlo mejor.', 'Te oigo respirar.'], vuelta: ['Ahora me toca a mí.', 'Gracias. Ya sé cómo peleas.', 'Este es el último.', 'Mira bien. Solo sale una vez.'] };
@@ -88,20 +99,33 @@ export function hacerPlano(p: Proyecto, accion: Accion, quien: Lado, acto: numbe
   const f = (s: string) => s.replaceAll('{q}', corto(q)).replaceAll('{r}', corto(r)).replaceAll('{Q}', quien).replaceAll('{tec}', tec?.nombre ?? 'Técnica especial').replaceAll('{que}', (tec?.que ?? 'suelta todo su poder de una vez.').replace(/^./, (c) => c.toLowerCase())).replaceAll('{ten}', tec?.en ?? 'a burst of glowing power');
   return { ...validarPlano({ titulo: f(m.t), quien, accion, encuadre: m.e, camara: m.c, segundos: m.s, golpe: -1, descripcion: f(m.d), onoma: m.on ?? '', efectos: m.ef, sonidos: m.so, imagen: f(m.im), movimiento: f(m.mo) }, acto), ...extra };
 }
+type Habla = keyof typeof FRASES;
+/** Un paso del acto: acción, quién, segundos y cuánta falta hace (0 = siempre). */
+type Paso = [accion: Accion, quien: Lado, s: number, falta: 0 | 1 | 2 | 3, extra?: Partial<Plano>, habla?: Habla];
+const otro = (l: Lado): Lado => (l === 'A' ? 'B' : 'A');
+/** Tanda de cortes: ojos, arranque, golpe, tinta y la cara de quien lo recibe. */
+const tanda = (q: Lado, golpe: Accion, s: number, falta: 0 | 1): Paso[] => [['mirada', q, 0.25, falta], ['detalle', q, 0.25, 2], ['carrera', q, 0.35, 1], [golpe, q, s, falta, { encuadre: 'primer' }], ['impacto', q, 0.3, falta], ['mirada', otro(q), 0.3, 2, { efectos: ['temblor'] }]];
 /** Escribe un acto entero con la estructura clásica: tensión, dominio, vuelta y remate. */
 export function actoLocal(p: Proyecto, i: number, semilla = 1): Plano[] {
-  const n = p.actos.length, W = p.poder!.ganador, L: Lado = W === 'A' ? 'B' : 'A', r = new Rng(hashString(`${p.id}/${semilla}/${i}`)), seg = repartir(p.ajustes.segundos, n)[i]!, cu = cuantosPlanos(seg);
-  type T = [Accion, Lado, ('tension' | 'duro' | 'vuelta')?]; let base: T[], extra: T[];
-  if (i === 0) { base = [['paisaje', 'A'], ['presentacion', 'A'], ['presentacion', 'B'], ['choque', 'A']]; extra = [['mirada', 'A'], ['mirada', 'B'], ['dialogo', L, 'tension'], ['carrera', W], ['guardia', 'A']]; }
-  else if (i === n - 1) { base = [['carga', W], ['tecnica', L], ['tecnica', W], ['final', W]]; extra = [['dialogo', W, 'vuelta'], ['mirada', W], ['explosion', W], ['carrera', W], ['caida', W]]; }
-  else if (i === 1) { base = [['rafaga', L], ['patada', L], ['vuelo', L]]; extra = [['esquiva', L], ['dialogo', L, 'duro'], ['tajo', W], ['bloqueo', L], ['punetazo', L], ['carrera', L]]; }
-  else { base = [['punetazo', W], ['aire', W], ['caida', W]]; extra = [['energia', L], ['bloqueo', L], ['gancho', W], ['explosion', L], ['esquiva', L], ['carga', L], ['tajo', W], ['mirada', L]]; }
-  const orden: Record<Accion, number> = { paisaje: 0, presentacion: 1, guardia: 2, dialogo: 3, mirada: 4, carga: 5, carrera: 6, esquiva: 7, bloqueo: 8, tajo: 9, punetazo: 10, rafaga: 11, patada: 12, energia: 13, gancho: 14, vuelo: 15, aire: 16, caida: 17, choque: 18, tecnica: 19, explosion: 20, final: 21 };
-  const l = base.slice(0, Math.max(3, Math.min(base.length, cu))), ex = [...extra]; while (l.length < cu && ex.length) l.push(ex.splice(r.int(0, ex.length - 1), 1)[0]!);
-  l.sort((a, b) => orden[a[0]] - orden[b[0]]); const enc: Encuadre[] = ['entero', 'medio', 'contrapicado', 'holandes', 'general']; let ant = '';
-  return l.map(([ac, q, fr], j) => { const x = hacerPlano(p, ac, q, i, {}, j); if (fr) x.dialogo = { quien: q, texto: r.pick(FRASES[fr]) }; if (x.encuadre === ant) x.encuadre = r.pick(enc.filter((e) => e !== ant)); ant = x.encuadre; return x; });
+  const n = p.actos.length, W = p.poder!.ganador, L = otro(W), r = new Rng(hashString(`${p.id}/${semilla}/${i}`)), seg = repartir(p.ajustes.segundos, n)[i]!, cu = cuantosPlanos(seg), ult = i === n - 1;
+  const rojo = { tono: 'rojo' as const }, sepia = { tono: 'recuerdo' as const }, oro = { tono: 'dorado' as const };
+  let ps: Paso[];
+  if (i === 0) ps = [['detalle', 'A', 1.9, 1], ['detalle', 'B', 1.7, 2], ['paisaje', 'A', 4.6, 0], ['mirada', 'B', 1.1, 3], ['presentacion', 'A', 2.6, 0], ['presentacion', 'B', 2.6, 0], ['dialogo', L, 2.4, 2, {}, 'tension'], ['guardia', 'A', 2.2, 2, { sonidos: ['silencio'] }], ['mirada', W, 0.25, 1], ['detalle', W, 0.25, 3], ['carrera', W, 0.9, 1], ['mirada', L, 0.25, 2], ['choque', W, 1.9, 0], ['impacto', W, 0.3, 1]];
+  else if (ult) {
+    ps = [['dialogo', W, 2.3, 2, {}, 'vuelta'], ['carga', L, 2.4, 1], ['tecnica', L, 2.8, 1], ['esquiva', L, 1, 2], ['mirada', W, 0.25, 1], ['detalle', W, 0.3, 2], ['carrera', W, 0.8, 1], ['mirada', L, 0.25, 3], ['tecnica', W, 3.4, 0, { efectos: ['aura', 'foco', 'temblor', 'remate'], sonidos: ['silencio', 'explosion'] }], ['impacto', W, 0.25, 1], ['impacto', L, 0.2, 2], ['explosion', W, 2.2, 1], ['final', W, 4.6, 0, oro], ['detalle', L, 1.5, 3, oro]];
+    if (conEpilogo(p.ajustes.segundos)) ps.push(['cartel', W, 1.7, 0], ['paisaje', W, 2.6, 0, { tono: 'noche', titulo: 'Esa misma noche', descripcion: 'El lugar vacío. Algo brilla todavía entre los restos.', imagenEn: 'the same place at night, empty and quiet, broken ground, one tiny light still glowing among the debris, nobody in sight', videoEn: 'slow push toward the tiny light, mist drifting, the light flickers once' }], ['detalle', L, 1.3, 2, { tono: 'noche', titulo: 'No ha terminado', descripcion: 'Una mano recoge la luz.', imagenEn: 'macro close-up of a hand reaching down and closing around a tiny glowing shard, face out of frame, cold night light', videoEn: 'the hand closes around the shard and the light goes out' }]);
+  } else {
+    const domina: Paso[] = [['rafaga', L, 3.6, 0], ['impacto', L, 0.3, 1], ['bloqueo', L, 1.4, 2], ...tanda(L, 'patada', 1.2, 1), ['vuelo', L, 2.1, 0], ['dialogo', L, 2.3, 2, {}, 'duro']], cambia: Paso[] = [['detalle', W, 0.8, 2, sepia], ['mirada', W, 0.6, 2, sepia], ['mirada', W, 1.1, 1], ['carga', W, 2.3, 1, rojo], ['mirada', W, 0.4, 2, rojo], ['carrera', W, 0.7, 2, rojo], ...tanda(W, 'punetazo', 0.9, 0), ['tajo', W, 1.6, 2], ['energia', L, 2.8, 3], ['aire', W, 3.2, 1], ['caida', W, 2.2, 1]];
+    ps = n === 3 ? [...domina.map((x): Paso => [x[0], x[1], x[2], x[3] === 0 && x[0] !== 'rafaga' ? 1 : x[3], x[4], x[5]]), ...cambia] : i < n - 2 ? [...domina, ['tajo', W, 1.5, 3], ['esquiva', W, 1.2, 3]] : cambia;
+  }
+  // Se quedan los pasos que más falta hacen y se respeta su orden.
+  const va = new Set(ps.map((x, j) => ({ j, k: x[3] + r.next() * 0.9 })).sort((a, b) => a.k - b.k).slice(0, cu).map((x) => x.j)); ps.forEach((x, j) => { if (x[3] === 0) va.add(j); });
+  const enc: Encuadre[] = ['entero', 'medio', 'contrapicado', 'holandes', 'general'], cuenta: Partial<Record<Accion, number>> = {}; let ant = '';
+  const l = ps.filter((_, j) => va.has(j)).map(([ac, q, s, , extra, habla]) => {
+    const k = (cuenta[ac] = (cuenta[ac] ?? r.int(0, 2)) + 1), x = hacerPlano(p, ac, q, i, {}, k), d = Math.max(DUR_MIN, Math.round(s * FPS)); x.golpe = x.golpe < 0 ? -1 : Math.min(d - 1, Math.round((x.golpe * d) / x.dur)); x.dur = d; Object.assign(x, extra);
+    if (d < FPS / 2) { x.videoEn = ''; if (ac !== 'impacto') { delete x.onoma; x.sonidos = ac === 'mirada' ? [] : x.sonidos.slice(0, 1); } } if (habla) x.dialogo = { quien: q, texto: r.pick(FRASES[habla]) };
+    if (x.encuadre === ant && enc.includes(x.encuadre)) x.encuadre = r.pick(enc.filter((e) => e !== ant)); ant = x.encuadre; return x;
+  });
+  return cuidarRitmo(ajustarDuracion(l, seg));
 }
-export function guionLocal(p: Proyecto, semilla = 1): Plano[] {
-  const out: Plano[] = []; for (let i = 0; i < p.actos.length; i++) { const ps = actoLocal(p, i, semilla), t = ps.reduce((s, x) => s + x.dur, 0), k = Math.min(1.35, Math.max(0.7, (repartir(p.ajustes.segundos, p.actos.length)[i]! * FPS) / t)); for (const x of ps) { const d = Math.max(24, Math.round(x.dur * k)); out.push({ ...x, dur: d, golpe: x.golpe < 0 ? -1 : Math.min(d - 1, Math.round((x.golpe * d) / x.dur)) }); } }
-  return out;
-}
+export const guionLocal = (p: Proyecto, semilla = 1): Plano[] => p.actos.flatMap((_, i) => actoLocal(p, i, semilla));

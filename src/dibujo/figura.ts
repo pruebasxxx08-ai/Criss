@@ -273,7 +273,7 @@ export function dibujarFigura(T: Trazo, V: Vista, f: Fig): void {
       const pu = blando(casco([...pts(P(0.03, 0.02, 0), 0.03 * q), ...pts(P(0.03, -0.02, 0), 0.03 * q), ...pts(P(0.085, 0.026, 0.004), 0.024 * q), ...pts(P(0.085, -0.026, 0.004), 0.024 * q)]));
       const ps = [pu]; if (fo === 'dedo') { const a = P(0.08, 0.026, 0), c = P(0.165, 0.03, 0); ps.push(limbo(a, r * 1.2, c, r)); }
       T.contorno(ps, w); T.relleno(ps, asp.piel); T.sombra(pu, sp, 0.024 * q);
-      if (det) { for (const y of [-0.014, 0.004, 0.02]) T.raya(poli([P(0.108, y, 0.012), P(0.074, y, 0.034)], false), w * 0.6); T.raya(curva([P(0.05, 0.05, 0.02), P(0.085, 0.036, 0.034), P(0.09, 0.0, 0.036)]), w * 0.8); }
+      if (det) { g.save(); g.clip(pu); for (const y of [-0.014, 0.004, 0.02]) T.raya(poli([P(0.108, y, 0.012), P(0.074, y, 0.034)], false), w * 0.6); T.raya(curva([P(0.05, 0.05, 0.02), P(0.085, 0.036, 0.034), P(0.09, 0.0, 0.036)]), w * 0.8); g.restore(); }
       return;
     }
     const ab = fo === 'palma' ? 0.35 : 1, cu = fo === 'garra' ? 0.032 : 0;

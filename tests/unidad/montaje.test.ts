@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FPS, type Plano, type Proyecto, type Recurso } from '../../src/nucleo/tipos';
-import { cuadrosDe, fuenteDe, largoDe, localDe, segundoClip, tramoEn, tramos } from '../../src/montaje/linea';
+import { REMATE, cuadrosDe, fuenteDe, largoDe, localDe, segundoClip, tramoEn, tramos } from '../../src/montaje/linea';
 import { planDeSonido } from '../../src/sonido/plan';
 import { peleaEjemplo } from '../../src/nucleo/ejemplo';
 import { golpeDe } from '../../src/dibujo/escena';
@@ -24,7 +24,13 @@ describe('sonido', () => {
   const con = (cambia: (x: Plano) => void): Proyecto => { const p = peleaEjemplo(); p.planos.forEach(cambia); return p; };
   it('cada golpe suena en su fotograma, también con fotogramas quitados', () => {
     const p = con((x) => { if (golpeDe(x) >= 0) { x.sonidos = ['golpe_fuerte']; x.marcas = { 1: 'quitar', 2: 'quitar', 3: 'repetir' }; } else x.sonidos = []; }), ts = tramos(p), plan = planDeSonido(p, ts), espera = ts.filter((t) => golpeDe(t.plano) >= 0).map((t) => (t.desde + t.cuadros.findIndex((c) => c >= golpeDe(t.plano))) / FPS);
-    expect(plan.eventos.map((e) => e.t)).toEqual(espera); expect(espera.length).toBeGreaterThan(5);
+    expect(plan.eventos.filter((e) => e.s === 'golpe_fuerte').map((e) => e.t)).toEqual(espera); expect(espera.length).toBeGreaterThan(5);
+  });
+  it('la música calla en el cartel, se aleja en los recuerdos y en la furia late un corazón', () => {
+    const p = peleaEjemplo(), ts = tramos(p), s = planDeSonido(p, ts), de = (a: string) => ts.find((t) => t.plano.accion === a)!, queda = (seg: number) => Math.min(1, ...s.huecos.filter((h) => h.t0 <= seg && h.t1 > seg).map((h) => h.f)), medio = (t: (typeof ts)[number]) => (t.desde + t.largo / 2) / FPS;
+    expect(queda(medio(de('cartel')))).toBeLessThan(0.05); expect(queda(medio(ts.at(-1)!))).toBeLessThan(0.1); expect(queda(medio(ts.find((t) => t.plano.tono === 'recuerdo')!))).toBeLessThanOrEqual(0.3); expect(queda(medio(de('final')))).toBe(1);
+    const rojo = ts.filter((t) => t.plano.tono === 'rojo' && t.largo / FPS > 0.6); expect(rojo.length).toBeGreaterThan(0); for (const t of rojo) expect(s.eventos.some((e) => e.s === 'latido' && e.t === t.desde / FPS)).toBe(true);
+    const r = ts.find((t) => t.plano.efectos.includes('remate'))!, g = (r.desde + golpeDe(r.plano)) / FPS; expect(queda(g + 0.1)).toBeLessThan(0.05); expect(s.eventos.some((e) => e.s === 'explosion' && Math.abs(e.t - g - REMATE.length / FPS) < 1e-6)).toBe(true);
   });
   it('la música cubre toda la pelea sin huecos', () => { const p = peleaEjemplo(), ts = tramos(p), s = planDeSonido(p, ts).secciones; expect(s[0]!.t0).toBe(0); expect(s.at(-1)!.t1).toBeCloseTo(largoDe(ts) / FPS); for (let i = 1; i < s.length; i++) expect(s[i]!.t0).toBeCloseTo(s[i - 1]!.t1); expect(s.at(-1)!.papel).toBe('final'); });
   it('aguanta peleas de un solo plano o vacías', () => { const p = peleaEjemplo(); for (const n of [0, 1, 2]) { const q = { ...p, planos: p.planos.slice(0, n) }, plan = planDeSonido(q, tramos(q)); expect(plan.secciones.every((s) => s.t1 >= s.t0)).toBe(true); expect(plan.eventos.every((e) => e.t >= 0 && e.t < Math.max(plan.dur, 0.001))).toBe(true); } });

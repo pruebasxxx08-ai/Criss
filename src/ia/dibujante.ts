@@ -1,6 +1,6 @@
 // El Dibujante: convierte cada plano en una orden de dibujo anime y vigila que los personajes no cambien.
 // Las órdenes se arman con piezas fijas, así los dos luchadores salen iguales en toda la pelea.
-import { type Accion, type Camara, type Encuadre, type Estilo, type Hora, type Luchador, type Plano, type Proyecto, type Sonido, FPS } from '../nucleo/tipos';
+import { type Accion, type Camara, type Encuadre, type Estilo, type Hora, type Luchador, type Plano, type Proyecto, type Sonido, type Tono, FPS } from '../nucleo/tipos';
 import { numero, texto } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
 import { type Pedido, pedirDatos } from './claude';
@@ -18,27 +18,38 @@ const CAM: Record<Camara, string> = { fija: 'locked camera', empuje: 'fast push-
 const HORA: Record<Hora, string> = { amanecer: 'early dawn light', dia: 'clear daylight', atardecer: 'golden dusk light', noche: 'night, moonlight and glow', tormenta: 'storm light, dark clouds, wind and rain' };
 const SON: Record<Sonido, string> = { golpe: 'punches', golpe_fuerte: 'a heavy bass hit', explosion: 'an explosion', espada: 'a blade cutting the air', choque_metal: 'metal clashing', zumbido: 'an energy hum', carga: 'energy building up', rayo: 'crackling thunder', viento: 'rushing wind', pasos: 'fast footsteps', derrumbe: 'crumbling rock', latido: 'a heartbeat', disparo: 'an energy blast', agua: 'splashing water', silencio: 'near silence' };
 /** Qué personajes salen de verdad en cada acción. */
-const SOLO: Partial<Record<Accion, 'quien' | 'rival'>> = { presentacion: 'quien', mirada: 'quien', carga: 'quien', carrera: 'quien', vuelo: 'rival', caida: 'rival' };
+const SOLO: Partial<Record<Accion, 'quien' | 'rival'>> = { presentacion: 'quien', mirada: 'quien', detalle: 'quien', carga: 'quien', carrera: 'quien', vuelo: 'rival', caida: 'rival' };
 export function enPantalla(x: Plano): ('A' | 'B')[] {
+  if (x.accion === 'cartel') return [];
   if (x.accion === 'dialogo') return [x.dialogo && x.dialogo.quien !== 'narrador' ? x.dialogo.quien : x.quien];
   const s = SOLO[x.accion]; if (!s) return ['A', 'B'];
   return [s === 'quien' ? x.quien : x.quien === 'A' ? 'B' : 'A'];
 }
 const SIN = 'No text, no letters, no captions, no speech bubbles, no logo, no watermark, no comic panels, no border, no extra characters, correct hands and limbs.';
+const TONO: Record<Tono, string> = {
+  normal: '', noche: 'Color of the whole picture: cold night blue with deep shadows and one single small warm accent.', rojo: 'Color of the whole picture: only black and burning red, hard shadows, no other hue.',
+  recuerdo: 'It is a memory: sepia ink wash on old paper, rough brush lines, almost no color, edges fading to blank paper.', dorado: 'Color of the whole picture: low golden sun, long soft shadows, dust floating in the light, quiet mood.',
+};
+/** Dibujos de impacto: pura tinta. Cada plano usa siempre el mismo de estos acabados. */
+const TINTA = ['Solid black ink silhouettes on pure white paper, dry brush texture, thick strokes radiating from the point of contact.', 'Scratchy white lines on a pure black background, the figures drawn only by their edges.', 'Raw pencil key drawing on white paper, loose construction lines, dense radial speed lines, no shading.', 'Black ink and one flat burst of red on white paper, ink splatter flying toward the viewer.'];
+const deTinta = (id: string): string => { let n = 0; for (const c of id) n = (n * 31 + c.charCodeAt(0)) >>> 0; return TINTA[n % TINTA.length]!; };
 const punto = (s: string): string => { const t = s.trim(); return !t || /[.!?]$/.test(t) ? t : t + '.'; };
 
+const QUIETAS: ReadonlySet<Accion> = new Set<Accion>(['paisaje', 'presentacion', 'mirada', 'guardia', 'dialogo', 'final', 'detalle']);
 /** Orden para el dibujo de un plano. `refs` dice qué fichas acompañan a la orden y en qué orden. */
 export type Ref = 'A' | 'B' | 'anterior' | 'boceto';
 const PAPEL: Record<Ref, string> = { A: 'the character sheet of fighter A', B: 'the character sheet of fighter B', anterior: 'the previous shot: keep its light and place', boceto: 'a rough pose sketch: copy only its composition, camera angle and poses, never its drawing style or flat colors' };
 export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
+  if (x.accion === 'cartel') return '';
+  if (x.accion === 'impacto') return [`Hand-drawn anime impact frame, one single full-screen drawing, extreme contrast. ${deTinta(x.id)}`, punto(x.imagenEn || x.descripcion), ...(['A', 'B'] as const).map((l) => `Shape of fighter ${l}: ${punto(p.luchadores![l === 'A' ? 0 : 1].aspectoEn)}`), 'No background, no scenery, no color fills, violent diagonal composition.', SIN].join('\n');
   const ls = p.luchadores!, e = p.escenario!, en = enPantalla(x), quien = (l: 'A' | 'B') => ls[l === 'A' ? 0 : 1], s = ESTILO[p.ajustes.estilo];
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => r === 'A' || r === 'B') ? ' Copy face, hair, outfit and colors exactly from the character sheets.' : ''}` : '';
   return [
-    s.en, `${ENC[x.encuadre]}. ${punto(x.imagenEn || x.descripcion)}`,
+    s.en, `${x.accion === 'detalle' ? 'Extreme macro close-up, one single detail fills the frame, no face' : ENC[x.encuadre]}. ${punto(x.imagenEn || x.descripcion)}`,
     ...en.map((l) => `Fighter ${l}: ${punto(quien(l).aspectoEn)}`),
     en.length === 2 ? 'Fighter A is on the left side of the frame, fighter B on the right side.' : 'Only this one fighter is in the frame.',
-    `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, fichas,
-    'Extreme dynamic pose, clear silhouette, motion lines and debris in depth. The frame shows the instant before the strongest moment.', SIN,
+    `Place: ${punto(e.en || e.descripcion)} ${HORA[e.hora]}.`, TONO[x.tono ?? 'normal'], fichas,
+    QUIETAS.has(x.accion) ? 'Quiet frame full of tension, strong composition, light with a clear direction.' : 'Extreme dynamic pose, clear silhouette, motion lines and debris in depth. The frame shows the instant before the strongest moment.', SIN,
   ].filter(Boolean).join('\n');
 }
 export function ordenFicha(p: Proyecto, l: Luchador, guia = false): string {
@@ -46,6 +57,7 @@ export function ordenFicha(p: Proyecto, l: Luchador, guia = false): string {
 }
 /** Orden de movimiento: parte de la imagen del plano y cuenta qué pasa, segundo a segundo. */
 export function ordenVideo(p: Proyecto, x: Plano, seg: number, op: { sonido: boolean; final: boolean }): string {
+  if (x.accion === 'cartel') return '';
   const s = ESTILO[p.ajustes.estilo], k = seg / (x.dur / FPS), g = x.golpe >= 0 ? (x.golpe / FPS) * Math.min(k, 1.6) : -1, r = (n: number) => String(Math.round(n * 10) / 10);
   const ritmo = g >= 0 ? `Timing: 0-${r(Math.max(0.3, g - 0.3))}s anticipation; at ${r(g)}s the hit lands with one white impact frame and a two-frame freeze; then a fast reaction with debris and a settling pose until ${r(seg)}s.` : `Timing: one continuous action over ${r(seg)}s, with hair, cloth and light always moving.`;
   const son = op.sonido ? `Sound: ${x.sonidos.filter((q) => q !== 'silencio').map((q) => SON[q]).join(', ') || 'wind and cloth'}. No music, no voices, no narration.` : 'No sound.';

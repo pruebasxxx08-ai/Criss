@@ -1,5 +1,5 @@
 // Nombres en español de todo lo que se puede elegir en la app.
-import type { Accion, Arma, Atuendo, Camara, Complexion, Efecto, Eje, Elemento, Encuadre, Extra, Hora, Marca, Mirada, Montaje, Peinado, Sonido, TipoFondo } from '../nucleo/tipos';
+import type { Accion, Arma, Atuendo, Camara, Complexion, Efecto, Eje, Elemento, Encuadre, Extra, Hora, Marca, Mirada, Montaje, Peinado, Sonido, TipoFondo, Tono } from '../nucleo/tipos';
 
 export const ESTACIONES = [
   { id: 0, nombre: 'Duelo', que: 'Quién pelea y cómo quieres el video' },
@@ -12,13 +12,15 @@ export const ESTACIONES = [
 ] as const;
 
 export const EJE: Record<Eje, string> = { fuerza: 'Fuerza', velocidad: 'Velocidad', resistencia: 'Aguante', tecnica: 'Técnica', energia: 'Energía', estrategia: 'Estrategia' };
-export const ACCION: Record<Accion, string> = { paisaje: 'Paisaje', presentacion: 'Presentación', mirada: 'Mirada', guardia: 'Guardia', carga: 'Carga de energía', carrera: 'Carrera', choque: 'Choque', punetazo: 'Puñetazo', patada: 'Patada', gancho: 'Gancho', rafaga: 'Ráfaga de golpes', tajo: 'Tajo', bloqueo: 'Bloqueo', esquiva: 'Esquiva', vuelo: 'Sale volando', energia: 'Disparo de energía', explosion: 'Explosión', aire: 'Golpe en el aire', caida: 'Caída', tecnica: 'Técnica especial', dialogo: 'Diálogo', final: 'Final' };
+export const ACCION: Record<Accion, string> = { paisaje: 'Paisaje', presentacion: 'Presentación', mirada: 'Mirada', guardia: 'Guardia', carga: 'Carga de energía', carrera: 'Carrera', choque: 'Choque', punetazo: 'Puñetazo', patada: 'Patada', gancho: 'Gancho', rafaga: 'Ráfaga de golpes', tajo: 'Tajo', bloqueo: 'Bloqueo', esquiva: 'Esquiva', vuelo: 'Sale volando', energia: 'Disparo de energía', explosion: 'Explosión', aire: 'Golpe en el aire', caida: 'Caída', tecnica: 'Técnica especial', dialogo: 'Diálogo', final: 'Final', detalle: 'Detalle del cuerpo o del arma', impacto: 'Dibujo de impacto', cartel: 'Cartel en negro' };
 export const ENCUADRE: Record<Encuadre, string> = { general: 'General', entero: 'Cuerpo entero', medio: 'Plano medio', primer: 'Primer plano', detalle: 'Detalle', picado: 'Desde arriba', contrapicado: 'Desde abajo', holandes: 'Inclinado', hombro: 'Sobre el hombro' };
 export const CAMARA: Record<Camara, string> = { fija: 'Fija', empuje: 'Se acerca', alejar: 'Se aleja', paneo_izq: 'Barrido a la izquierda', paneo_der: 'Barrido a la derecha', subir: 'Sube', orbita: 'Gira alrededor', seguir: 'Sigue al luchador', temblor: 'Tiembla' };
-export const EFECTO: Record<Efecto, string> = { velocidad: 'Líneas de velocidad', foco: 'Líneas de foco', impacto: 'Fotograma de impacto', destello: 'Destello', temblor: 'Temblor', aura: 'Aura', chispas: 'Chispas', polvo: 'Polvo', escombros: 'Escombros', onda: 'Onda expansiva', lluvia: 'Lluvia', brasas: 'Brasas', negativo: 'Negativo', lento: 'Cámara lenta' };
+export const EFECTO: Record<Efecto, string> = { velocidad: 'Líneas de velocidad', foco: 'Líneas de foco', impacto: 'Fotograma de impacto', destello: 'Destello', temblor: 'Temblor', aura: 'Aura', chispas: 'Chispas', polvo: 'Polvo', escombros: 'Escombros', onda: 'Onda expansiva', lluvia: 'Lluvia', brasas: 'Brasas', negativo: 'Negativo', lento: 'Cámara lenta', remate: 'Tanda de impactos' };
+export const TONO: Record<Tono, string> = { normal: 'Normal', noche: 'Noche azul', rojo: 'Rojo de furia', recuerdo: 'Recuerdo en sepia', dorado: 'Dorado de final' };
 export const SONIDO: Record<Sonido, string> = { golpe: 'Golpe', golpe_fuerte: 'Golpe fuerte', explosion: 'Explosión', espada: 'Filo', choque_metal: 'Choque de metal', zumbido: 'Zumbido', carga: 'Carga', rayo: 'Trueno', viento: 'Viento', pasos: 'Pasos', derrumbe: 'Derrumbe', latido: 'Latido', disparo: 'Disparo', agua: 'Agua', silencio: 'Silencio antes del golpe' };
 export const MARCA: Record<Marca, { nombre: string; que: string }> = {
-  impacto: { nombre: 'Impacto', que: 'Blanco y negro, como tinta' }, negativo: { nombre: 'Negativo', que: 'Impacto con los tonos al revés' }, blanco: { nombre: 'Destello', que: 'Fotograma en blanco' }, rojo: { nombre: 'Rojo', que: 'Tiñe el dibujo de rojo' },
+  impacto: { nombre: 'Impacto', que: 'Blanco y negro, como tinta' }, negativo: { nombre: 'Negativo', que: 'Impacto con los tonos al revés' }, lapiz: { nombre: 'Lápiz', que: 'Solo el trazo, con líneas de foco' }, cruz: { nombre: 'Chispa', que: 'Una cruz de luz sobre negro' },
+  rojo: { nombre: 'Rojo', que: 'Tiñe el dibujo de rojo' }, blanco: { nombre: 'Destello', que: 'Fotograma en blanco' }, negro: { nombre: 'Negro', que: 'Fotograma en negro' },
   repetir: { nombre: 'Sostener', que: 'Repite el dibujo anterior' }, quitar: { nombre: 'Quitar', que: 'Este fotograma no sale' },
 };
 export const COMPLEXION: Record<Complexion, string> = { delgado: 'Hombre delgado', atletico: 'Hombre atlético', musculoso: 'Hombre musculoso', coloso: 'Gigante', femenino: 'Mujer atlética' };

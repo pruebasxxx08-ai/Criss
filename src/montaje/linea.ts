@@ -1,5 +1,6 @@
 // Línea de tiempo: qué se ve en cada fotograma de la película.
-import { type Plano, type Proyecto, type Recurso, FPS } from '../nucleo/tipos';
+import { type Marca, type Plano, type Proyecto, type Recurso, FPS } from '../nucleo/tipos';
+import { golpeDe } from '../dibujo/escena';
 
 export type Fuente = 'video' | 'imagen' | 'boceto';
 export interface Tramo {
@@ -32,6 +33,10 @@ export function tramoEn(ts: readonly Tramo[], f: number): Tramo | undefined {
   let a = 0, b = ts.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (ts[m]!.desde <= f) a = m; else b = m - 1; } return ts[a];
 }
 export const localDe = (t: Tramo, f: number): number => t.cuadros[Math.max(0, Math.min(t.largo - 1, Math.floor(f) - t.desde))]!;
+/** Fotogramas que el clip se queda quieto en el golpe, mientras pasan los dibujos de impacto. */
+export const paradaDe = (x: Pick<Plano, 'golpe' | 'dur' | 'accion' | 'efectos'>): number => { const h = golpeDe(x); return h < 0 ? 0 : Math.min(x.efectos.includes('remate') ? REMATE.length : x.efectos.includes('impacto') ? 3 : 0, Math.max(0, x.dur - h - 2)); };
+/** Dibujos de impacto seguidos, cada uno distinto del anterior. */
+export const REMATE: readonly Marca[] = ['impacto', 'impacto', 'negativo', 'cruz', 'cruz', 'lapiz', 'lapiz', 'rojo', 'negativo', 'impacto'];
 /** Segundo del clip que toca en un fotograma del plano. */
-export const segundoClip = (x: Plano, local: number): number => { const s = x.recorte + (local / FPS) * x.velocidad, d = x.video?.dur; return d ? Math.min(s, Math.max(0, d - 0.03)) : s; };
+export const segundoClip = (x: Plano, local: number): number => { const h = golpeDe(x), n = h >= 0 && local > h ? Math.max(h, local - paradaDe(x)) : local, s = x.recorte + (n / FPS) * x.velocidad, d = x.video?.dur; return d ? Math.min(s, Math.max(0, d - 0.03)) : s; };
 export const TIPOS_FUENTE: Record<Fuente, string> = { video: 'Video', imagen: 'Imagen', boceto: 'Boceto' };

@@ -2,7 +2,7 @@
 // tarjeta gráfica prestada, y lo hecho vuelve en un ZIP que se reparte solo por los planos.
 import { signal } from '@preact/signals';
 import { deflateSync, inflateSync, strFromU8, strToU8, zipSync } from 'fflate';
-import { type Accion, type Luchador, type Plano, type Proyecto, type Recurso, FPS } from '../nucleo/tipos';
+import { type Accion, type Luchador, type Plano, type Proyecto, type Recurso, FPS, conClip, conDibujo } from '../nucleo/tipos';
 import { espacio, leerArchivo } from '../nucleo/almacen';
 import { editarEn, proyecto } from '../nucleo/estado';
 import { recursoImagen, recursoVideo } from '../nucleo/importar';
@@ -10,6 +10,7 @@ import { errorPropio } from '../nucleo/plataforma';
 import { megas, numero, texto, u8ABase64 } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
 import { enPantalla, ordenFicha, ordenImagen, ordenMovimiento } from '../ia/dibujante';
+import { paradaDe } from '../montaje/linea';
 import { CUADERNO } from './cuaderno';
 
 export type Motor = 'anime' | 'rapido';
@@ -20,18 +21,16 @@ export const KAGGLE = `https://www.kaggle.com/kernels/welcome?src=${encodeURICom
 
 // ---------- qué se pide ----------
 const RAPIDAS: ReadonlySet<Accion> = new Set<Accion>(['carrera', 'choque', 'punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'esquiva', 'vuelo', 'explosion', 'aire', 'caida', 'tecnica']);
-/** Un corte de menos de medio segundo no necesita clip: el montaje ya mueve su dibujo con cámara y efectos. */
-export const conClip = (x: Plano): boolean => x.dur >= FPS / 2;
 /** Cuadros del clip y velocidad a la que se ve: los golpes a 24 por segundo, lo tranquilo a 16 y lo muy largo a doses. */
 export function medidaClip(x: Plano): { f: number; fps: number } {
   if (!conClip(x)) return { f: 0, fps: 16 };
-  const s = (x.dur / FPS) * x.velocidad, fps = RAPIDAS.has(x.accion) && s <= 3.2 ? 24 : s > 5 ? 12 : 16;
+  const s = ((x.dur - paradaDe(x)) / FPS) * x.velocidad, fps = RAPIDAS.has(x.accion) && s <= 3.2 ? 24 : s > 5 ? 12 : 16;
   return { f: Math.min(81, Math.max(9, Math.ceil(s * fps / 4) * 4 + 1)), fps };
 }
 /** Número estable para cada pieza: el mismo pedido da los mismos dibujos, y otra versión da otros. */
 export const semilla = (de: string, v = 0): number => { let h = 2166136261; for (const c of `${de}:${v}`) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h ^ (h >>> 15)) & 0x7fffffff; };
 export interface Falta { x: Plano; n: number; dibujo: boolean; clip: boolean }
-export const pendientes = (p: Proyecto, que: OpTaller['que'] = 'todo'): Falta[] => p.planos.map((x, i) => ({ x, n: i + 1, dibujo: !x.imagen || x.rehacer === 'imagen', clip: que === 'todo' && conClip(x) && (!x.video || !!x.rehacer) })).filter((q) => q.dibujo || q.clip);
+export const pendientes = (p: Proyecto, que: OpTaller['que'] = 'todo'): Falta[] => p.planos.map((x, i) => ({ x, n: i + 1, dibujo: conDibujo(x) && (!x.imagen || x.rehacer === 'imagen'), clip: que === 'todo' && conClip(x) && (!x.video || !!x.rehacer) })).filter((q) => q.dibujo || q.clip);
 
 interface FichaPedida { l: 'A' | 'B'; en: string; s: number; usa?: string; trae?: true }
 interface PlanoPedido { n: number; id: string; img: string; ref: ('A' | 'B')[]; s: number; sv?: number; vid?: string; f?: number; fps?: number; usa?: string; trae?: true }
@@ -49,7 +48,8 @@ export function armarPedido(p: Proyecto, op: OpTaller): Pedido {
   const ls = p.luchadores; if (!ls || !p.escenario || !p.planos.length) throw errorPropio('Primero hace falta el guion.');
   const hace = pendientes(p, op.que), adjuntos: Pedido['adjuntos'] = [], salen = new Set<'A' | 'B'>(); let cuadros = 0, clips = 0, dibujos = 0;
   const planos = hace.map(({ x, n, dibujo, clip }): PlanoPedido => {
-    const ref = enPantalla(x), m = medidaClip(x); for (const l of ref) salen.add(l); if (dibujo) dibujos++; if (clip) { clips++; cuadros += m.f; }
+    // La tinta de un impacto sale de la descripción: sin fichas delante se dibuja en la mitad de tiempo.
+    const ref = x.accion === 'impacto' ? [] : enPantalla(x), m = medidaClip(x); for (const l of ref) salen.add(l); if (dibujo) dibujos++; if (clip) { clips++; cuadros += m.f; }
     return { n, id: x.id, img: ordenImagen(p, x, ref), ref, s: semilla(x.id, x.semilla), ...(dibujo ? {} : yaEsta(x.imagen, `dibujos/${String(n).padStart(2, '0')}`, adjuntos)), ...(clip ? { vid: ordenMovimiento(p, x, op.motor, m.fps === 24), f: m.f, fps: m.fps, sv: semilla(`v${x.id}`, x.semillaVideo) } : {}) };
   });
   const pide = (l: Luchador): boolean => !l.ficha || l.rehacer === 'imagen';

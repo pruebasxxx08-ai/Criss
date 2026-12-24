@@ -1,7 +1,7 @@
 // Saca la película: MP4 con sonido, GIF, fotogramas sueltos y un ZIP con todo lo de la pelea.
 import { GIFEncoder, applyPalette, quantize } from 'gifenc';
 import { type AsyncZippable, zip } from 'fflate';
-import { type Plano, type Proyecto, FPS } from '../nucleo/tipos';
+import { type Plano, type Proyecto, FPS, conClip, conDibujo } from '../nucleo/tipos';
 import { leerArchivo, urlArchivo } from '../nucleo/almacen';
 import { errorPropio, fallo, usar } from '../nucleo/plataforma';
 import { cancelado, espera, nombreArchivo, segundos } from '../nucleo/util';
@@ -74,7 +74,7 @@ export function guionTexto(p: Proyecto): string {
 export function ordenesTexto(p: Proyecto): string {
   if (!p.luchadores || !p.escenario) return ''; const r: string[] = ['ÓRDENES PARA KLING', 'Haz primero las fichas. Después, cada imagen con las fichas como referencia. Por último, cada video a partir de su imagen.', ''];
   for (const x of p.luchadores) r.push(`=== FICHA DE ${x.nombre.toUpperCase()} (16:9) ===`, ordenFicha(p, x), '');
-  p.planos.forEach((x, i) => r.push(`=== PLANO ${i + 1}: ${x.titulo.toUpperCase()} ===`, `--- Imagen (${p.ajustes.formato}) ---`, ordenImagen(p, x), '', `--- Video (${segundos(Math.max(3, Math.ceil(x.dur / FPS)))}) ---`, ordenVideo(p, x, Math.max(3, Math.ceil(x.dur / FPS)), { sonido: true, final: false }), '')); return r.join('\n');
+  p.planos.forEach((x, i) => { if (!conDibujo(x)) return; r.push(`=== PLANO ${i + 1}: ${x.titulo.toUpperCase()} ===`, `--- Imagen (${p.ajustes.formato}) ---`, ordenImagen(p, x), ''); if (conClip(x)) r.push(`--- Video (${segundos(Math.max(3, Math.ceil(x.dur / FPS)))}) ---`, ordenVideo(p, x, Math.max(3, Math.ceil(x.dur / FPS)), { sonido: true, final: false }), ''); }); return r.join('\n');
 }
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm' };
 export async function exportarTodo(p: Proyecto, avance: Avance, senal?: AbortSignal): Promise<Blob> {

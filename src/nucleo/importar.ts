@@ -1,5 +1,5 @@
 // Mete tus archivos en la pelea: dibujos y videos hechos en Kling, o en cualquier otro sitio.
-import type { Plano, Proyecto, Recurso } from './tipos';
+import { type Plano, type Proyecto, type Recurso, conDibujo } from './tipos';
 import { MAX_ARCHIVO, guardarArchivo } from './almacen';
 import { editar, editarLuchador, editarPlano, plano } from './estado';
 import { errorPropio } from './plataforma';
@@ -34,8 +34,8 @@ export function numeroDe(n: string): number | null { const m = /^(?:plano|shot|p
 /** Reparte varios archivos: por su número si lo tienen; si no, en los planos que aún no tienen nada, en orden. */
 export function repartir(p: Proyecto, fs: File[]): { f: File; id: string; n: number }[] {
   const r: { f: File; id: string; n: number }[] = [], usados = { i: new Set<string>(), v: new Set<string>() }, orden = [...fs].filter((f) => esImagen(f) || esVideo(f)).sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true })), sueltos: File[] = [];
-  for (const f of orden) { const n = numeroDe(nombre(f)), x = n ? p.planos[n - 1] : undefined, u = esVideo(f) ? usados.v : usados.i; if (x && !u.has(x.id)) { u.add(x.id); r.push({ f, id: x.id, n: n! }); } else sueltos.push(f); }
-  for (const f of sueltos) { const v = esVideo(f), u = v ? usados.v : usados.i, i = p.planos.findIndex((x) => !u.has(x.id) && !(v ? x.video?.blob : x.imagen?.blob)); if (i < 0) continue; const x = p.planos[i]!; u.add(x.id); r.push({ f, id: x.id, n: i + 1 }); }
+  for (const f of orden) { const n = numeroDe(nombre(f)), x = n ? p.planos[n - 1] : undefined, u = esVideo(f) ? usados.v : usados.i; if (x && conDibujo(x) && !u.has(x.id)) { u.add(x.id); r.push({ f, id: x.id, n: n! }); } else sueltos.push(f); }
+  for (const f of sueltos) { const v = esVideo(f), u = v ? usados.v : usados.i, i = p.planos.findIndex((x) => conDibujo(x) && !u.has(x.id) && !(v ? x.video?.blob : x.imagen?.blob)); if (i < 0) continue; const x = p.planos[i]!; u.add(x.id); r.push({ f, id: x.id, n: i + 1 }); }
   return r.sort((a, b) => a.n - b.n);
 }
 /** Mete varios archivos en un solo paso de deshacer. */

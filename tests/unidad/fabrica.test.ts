@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ACCIONES, CAMARAS, EFECTOS, ENCUADRES, FPS, SONIDOS, type Plano, type Proyecto } from '../../src/nucleo/tipos';
 import { DUR_MAX, DUR_MIN, nivelDe, proyectoNuevo, validarPlano, validarProyecto } from '../../src/nucleo/validar';
 import { decidir, guionLocal, poderLocal, repartoLocal } from '../../src/ia/plantillas';
-import { ajustarDuracion, numActos, repartir } from '../../src/ia/guionista';
+import { ajustarDuracion, cuidarRitmo, numActos, repartir } from '../../src/ia/guionista';
+import { REMATE, paradaDe, segundoClip } from '../../src/montaje/linea';
 import { peleaEjemplo } from '../../src/nucleo/ejemplo';
 
 /** Azar repetible, para que un fallo se pueda volver a ver. */
@@ -42,9 +43,21 @@ describe('guion de la propia app', () => {
   it.each([30, 45, 60, 90, 120, 180])('%i segundos: dura lo pedido y está bien contado', (seg) => {
     for (let i = 0; i < 12; i++) {
       const p = pelea(seg, i), l = guionLocal(p, i); l.forEach(sano); const dura = l.reduce((s, x) => s + x.dur, 0) / FPS; expect(dura, `dura ${dura}`).toBeGreaterThan(seg * 0.75); expect(dura).toBeLessThan(seg * 1.3);
-      expect(p.actos.length).toBe(numActos(seg)); expect(l[0]!.accion).toBe('paisaje'); expect(l.at(-1)!.accion).toBe('final'); expect(l.at(-1)!.quien).toBe(p.poder!.ganador); expect(l.map((x) => x.acto)).toEqual([...l.map((x) => x.acto)].sort((a, b) => a - b));
+      expect(p.actos.length).toBe(numActos(seg)); expect(['detalle', 'paisaje']).toContain(l[0]!.accion); expect(l.filter((x) => x.acto === 0).some((x) => x.accion === 'paisaje')).toBe(true); const fin = l.find((x) => x.accion === 'final')!; expect(fin.quien).toBe(p.poder!.ganador); expect(fin.tono).toBe('dorado'); expect(l.filter((x) => x.accion === 'cartel')).toHaveLength(seg >= 60 ? 1 : 0); expect(l.filter((x) => x.efectos.includes('remate'))).toHaveLength(1); expect(l.map((x) => x.acto)).toEqual([...l.map((x) => x.acto)].sort((a, b) => a - b));
       expect(l.every((x) => !/[{}]/.test(x.titulo + x.descripcion + x.imagenEn + x.videoEn)), 'queda una llave sin rellenar').toBe(true); expect(p.luchadores![0].nombre).not.toBe(p.luchadores![1].nombre); expect(l.every((x) => !/\b(Uno|Dos)\b/.test(x.titulo + x.descripcion + x.imagenEn))).toBe(true);
     }
+  });
+  it('lleva el ritmo de un episodio: tandas de cortes y planos largos', () => {
+    for (const seg of [30, 60, 90, 120]) for (let i = 0; i < 12; i++) {
+      const l = guionLocal(pelea(seg, i), i), s = l.map((x) => x.dur / FPS).sort((a, b) => a - b), corte = s.filter((x) => x < 0.5).length / s.length, medio = s[Math.floor(s.length / 2)]!;
+      expect(corte, `cortes ${corte}`).toBeGreaterThan(0.15); expect(corte).toBeLessThan(0.55); expect(medio, `mediana ${medio}`).toBeGreaterThan(0.4); expect(medio).toBeLessThan(2.4); expect(s.at(-1)!).toBeGreaterThan(2.5);
+      for (const x of l) { if (x.dialogo) expect(x.dur, `${x.dialogo.texto} en ${x.dur}`).toBeGreaterThanOrEqual(Math.min(120, 22 + x.dialogo.texto.length)); if (x.accion === 'impacto') { expect(x.dur).toBeLessThanOrEqual(12); expect(x.golpe).toBe(0); } if (x.dur < 12) expect(x.videoEn).toBe(''); }
+    }
+  });
+  it('arregla lo que rompe el ritmo de un guion ajeno', () => { const [a, b, c] = cuidarRitmo([validarPlano({ accion: 'impacto', segundos: 4 }), validarPlano({ accion: 'dialogo', segundos: 0.4, dialogo: { quien: 'A', texto: 'Una frase que necesita su tiempo para poder leerse.' } }), validarPlano({ accion: 'cartel', titulo: 'Fin', segundos: 9, imagen: 'algo', dialogo: { quien: 'A', texto: 'no' } })]) as [Plano, Plano, Plano]; expect([a.dur, b.dur, c.dur, c.imagenEn, c.dialogo]).toEqual([12, 22 + 'Una frase que necesita su tiempo para poder leerse.'.length, 60, '', undefined]); [a, b, c].forEach(sano); });
+  it('en el golpe el clip se para mientras pasan los dibujos de impacto y luego sigue', () => {
+    const x = { ...validarPlano({ accion: 'tecnica', segundos: 3, golpe: 1.5, efectos: ['remate'] }), video: { id: 'v', tipo: 'video' as const, origen: 'taller' as const, blob: 'n:x', dur: 9, creado: 1 } }, s = Array.from({ length: x.dur }, (_, f) => segundoClip(x, f)); expect(paradaDe(x)).toBe(REMATE.length);
+    expect(s.every((v, i) => !i || v >= s[i - 1]!)).toBe(true); expect(s[36]).toBe(1.5); expect(s[36 + REMATE.length]).toBe(1.5); expect(s[37 + REMATE.length]).toBeCloseTo(1.5 + 1 / 24); expect(paradaDe(validarPlano({ accion: 'mirada', segundos: 1 }))).toBe(0); expect(paradaDe({ ...x, golpe: x.dur - 3 })).toBe(1); for (let i = 1; i < REMATE.length; i++) if (i % 2 === 0 && i < 9) expect(REMATE[i] === REMATE[i - 2]).toBe(false);
   });
   it('reparte los segundos entre los actos', () => { for (const s of [15, 33, 60, 180]) for (const n of [3, 4, 5]) expect(Math.abs(repartir(s, n).reduce((a, b) => a + b, 0) - s)).toBeLessThanOrEqual(2); });
   it('al ajustar la duración el golpe sigue dentro del plano', () => { const l = [validarPlano({ accion: 'punetazo', segundos: 1.2, golpe: 0.9 }), validarPlano({ accion: 'mirada', segundos: 4 })]; for (const s of [2, 5, 9, 40]) ajustarDuracion(l, s).forEach(sano); });

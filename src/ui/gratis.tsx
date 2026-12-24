@@ -1,11 +1,11 @@
 // El taller gratis visto por la persona: tres pasos con el dedo y la banda que lo recuerda en cada estación.
 import { useMemo, useRef, useState } from 'preact/hooks';
-import type { Proyecto } from '../nucleo/tipos';
+import { type Proyecto, conClip } from '../nucleo/tipos';
 import { avisar, proyecto } from '../nucleo/estado';
 import { fallo } from '../nucleo/plataforma';
 import { nombreArchivo, plural, rato } from '../nucleo/util';
 import { descargar } from '../montaje/exportar';
-import { COLAB, KAGGLE, type OpTaller, apuntarEncargo, armarPedido, conClip, elegirTaller, encargo, opTaller, pedidoEnArchivo, pendientes, traerDelTaller, trayendo } from '../motores/gratis';
+import { COLAB, KAGGLE, type OpTaller, apuntarEncargo, armarPedido, elegirTaller, encargo, opTaller, pedidoEnArchivo, pendientes, traerDelTaller, trayendo } from '../motores/gratis';
 import { Boton, Dialogo, Icono, Opciones, Progreso, alPortapapeles, elegirArchivos } from './piezas';
 import { irA, panel } from './ruta';
 

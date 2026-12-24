@@ -2,10 +2,10 @@
 // Los nombres que escribió la persona no llegan aquí: solo el tipo de combatiente y su nivel.
 import {
   type Escenario, type Luchador, type Plano, type Poder, type Proyecto,
-  ACCIONES, ARMAS, ATUENDOS, CAMARAS, COMPLEXIONES, EFECTOS, ELEMENTOS, ENCUADRES, EXTRAS, FPS, HORAS, MIRADAS, PEINADOS, SONIDOS, TIPOS_FONDO,
+  ACCIONES, ARMAS, ATUENDOS, CAMARAS, COMPLEXIONES, EFECTOS, ELEMENTOS, ENCUADRES, EXTRAS, FPS, HORAS, MIRADAS, PEINADOS, SONIDOS, TIPOS_FONDO, TONOS,
 } from '../nucleo/tipos';
 import { texto } from '../nucleo/util';
-import { lista, obj, validarEscenario, validarLuchador, validarPlano } from '../nucleo/validar';
+import { DUR_MIN, lista, obj, validarEscenario, validarLuchador, validarPlano } from '../nucleo/validar';
 import { objetosListos } from '../nucleo/json';
 import { type Pedido, pedirDatos } from './claude';
 import { sinNombres } from './nombres';
@@ -71,19 +71,27 @@ export function repartir(segundos: number, actos: number): number[] {
   const peso = Array.from({ length: actos }, (_, i) => (i === 0 ? 0.9 : i === actos - 1 ? 1 : 1.15)), t = peso.reduce((a, b) => a + b, 0);
   return peso.map((x) => Math.round((segundos * x) / t));
 }
-export const cuantosPlanos = (s: number): number => Math.max(3, Math.round(s / 2.7));
+/** Un episodio de pelea corta mucho: de media, un plano cada segundo y ocho décimas. */
+export const cuantosPlanos = (s: number): number => Math.max(4, Math.round(s / 1.8));
+/** Con un minuto o más cabe un cartel y una escena de después. */
+export const conEpilogo = (segundos: number): boolean => segundos >= 60;
 
 const quienEs = (l: Luchador): string => `${l.lado} = ${l.nombre}${l.apodo ? `, ${l.apodo}` : ''}. ${l.estilo} Elemento: ${l.aspecto.elemento}. Arma: ${l.aspecto.arma}. Técnicas: ${l.tecnicas.map((t) => `${t.nombre} (${t.que})`).join('; ') || 'a tu criterio'}.`;
 const VALORES = `accion: ${op(ACCIONES)}
-  (paisaje = el lugar, presentacion = un luchador posa, mirada = ojos, carga = reúne energía, choque = los dos golpes se encuentran, vuelo = el rival sale despedido y choca, aire = golpe en el aire, caida = cae desde arriba, tecnica = técnica especial, final = quién queda en pie)
+  (paisaje = el lugar, presentacion = un luchador posa, mirada = ojos, carga = reúne energía, choque = los dos golpes se encuentran, vuelo = el rival sale despedido y choca, aire = golpe en el aire, caida = cae desde arriba, tecnica = técnica especial, final = quién queda en pie, detalle = una mano, un pie, el arma o una gota muy de cerca, impacto = dibujo de tinta a pantalla completa con el golpe, cartel = pantalla en negro con el texto de "titulo")
 encuadre: ${op(ENCUADRES)} (primer = primer plano de la cara, detalle = ojos o manos, holandes = cámara inclinada, hombro = sobre el hombro del rival)
 camara: ${op(CAMARAS)}
-efectos (hasta 4): ${op(EFECTOS)}
+efectos (hasta 4): ${op(EFECTOS)} (impacto = dos o tres fotogramas en blanco y negro en el golpe, remate = diez seguidos y todos distintos)
+tono: ${op(TONOS)} (noche = azul frío, rojo = furia, todo en rojo y negro, recuerdo = sepia, dorado = sol bajo y calma)
 sonidos (hasta 3): ${op(SONIDOS)}`;
-const FORMA = `{"titulo":"de dos a cinco palabras","quien":"A o B, quien lleva la acción","accion":"","encuadre":"","camara":"","segundos":2.5,"golpe":1.0,"descripcion":"qué pasa, en una o dos frases","dialogo":{"quien":"A, B o narrador","texto":""} o null,"onoma":"sonido escrito, corto, o vacío","efectos":[],"sonidos":[],"imagen":"","movimiento":""}`;
+const FORMA = `{"titulo":"de dos a cinco palabras","quien":"A o B, quien lleva la acción","accion":"","encuadre":"","camara":"","segundos":2.5,"golpe":1.0,"descripcion":"qué pasa, en una o dos frases","dialogo":{"quien":"A, B o narrador","texto":""} o null,"onoma":"sonido escrito, corto, o vacío","efectos":[],"sonidos":[],"tono":"normal","imagen":"","movimiento":""}`;
 const COMO = `Cómo escribir cada plano
 - Una sola acción por plano. Se entiende sin leer el texto.
-- Duran entre 1.2 y 5 segundos. Los golpes, cortos (1.2 a 2.2). La tensión y la técnica especial, más largas.
+- Alterna dos velocidades. Tandas de 3 a 6 cortes seguidos de 0.2 a 0.4 segundos: ojos que se abren, un pie que arranca, un puño en primer plano, "impacto", la cara del otro. Y planos de 3 a 6 segundos en los que se ve un intercambio entero sin cortar.
+- De cada 10 planos, unos 4 duran menos de medio segundo, 3 entre 0.8 y 2, y 3 más de 2.5.
+- "impacto" dura de 0.2 a 0.4 segundos y va justo detrás de un golpe grande. Uno por golpe, sin abusar.
+- "rojo" es para quien pierde el control: de 2 a 4 planos seguidos, una vez en la pelea. "recuerdo" es algo que vivió ese personaje, inventado por ti: uno o dos planos de 0.5 a 1.2 segundos, sin diálogo.
+- Los planos de menos de medio segundo no llevan diálogo y su "movimiento" se deja vacío.
 - "golpe" es el segundo exacto del impacto dentro del plano, o -1 si no lo hay. Antes del golpe hay carga; después, reacción.
 - Cambia de encuadre en cada plano: abierto, cerrado, desde abajo. Nunca dos iguales seguidos.
 - A está a la izquierda y B a la derecha. "quien" es quien hace la acción; en vuelo y caida, "quien" es quien golpeó.
@@ -111,7 +119,7 @@ Planos ya escritos
 ${antes.length ? antes.map((x, j) => `${j + 1}. [${x.quien}, ${x.accion}, ${x.encuadre}] ${x.titulo}: ${x.descripcion}`).join('\n').slice(-6000) : 'Ninguno todavía.'}
 
 Escribe exactamente ${n} planos para el acto ${i + 1}. Sus segundos suman ${seg}, más o menos.
-${i === 0 ? 'Empieza con el lugar, presenta a los dos y termina con el primer choque.' : i === p.actos.length - 1 ? `Termina con el golpe que decide y un plano "final" en el que ${po.ganador} queda en pie.` : 'Enlaza con lo anterior y sube la intensidad.'}
+${i === 0 ? 'Abre despacio con dos o tres "detalle" de 1.5 a 2.5 segundos. Después, el lugar entero desde lejos con los dos quietos (de 4 a 6 segundos). Presenta a cada uno, deja un silencio y termina con la primera tanda de cortes y el primer choque.' : i === p.actos.length - 1 ? `Antes del golpe que decide, un instante de silencio. Ese golpe lleva el efecto "remate". Después, un plano "final" con tono "dorado", de 4 a 6 segundos, en el que ${po.ganador} queda en pie.${conEpilogo(p.ajustes.segundos) ? ' Cierra con un "cartel" que diga «Fin» y una escena de después, de uno o dos planos tranquilos, que deje una pregunta abierta.' : ''}` : `Enlaza con lo anterior y sube la intensidad: al menos una tanda de cortes y un plano largo de coreografía.${i === p.actos.length - 2 ? ' Aquí caben el recuerdo y la furia en "rojo", justo antes de que la pelea cambie de dueño.' : ''}`}
 
 ${COMO}
 
@@ -123,11 +131,22 @@ Todo en español menos "imagen" y "movimiento". Devuelve solo este JSON:
 }
 const planosDe = (v: unknown, acto: number): Plano[] => { const l = Array.isArray(v) ? v : lista(obj(v).planos); return l.filter((x) => x && typeof x === 'object').map((x) => validarPlano(x, acto)); };
 
-/** Ajusta las duraciones para que el acto dure lo pedido, sin estirar los golpes. */
+/** Hasta aquí es un corte: su duración no se toca, porque es la que da el ritmo. */
+const CORTE = 15;
+const durar = (x: Plano, dur: number): Plano => { const d = Math.max(DUR_MIN, Math.round(dur)); return d === x.dur ? x : { ...x, dur: d, golpe: x.golpe < 0 ? -1 : Math.min(d - 1, Math.round((x.golpe * d) / x.dur)) }; };
+/** Pone en su sitio lo que rompería el ritmo: impactos eternos, frases que no da tiempo a leer, movimientos en un corte. */
+export function cuidarRitmo(ps: Plano[]): Plano[] {
+  return ps.map((p) => {
+    let x = p; if (x.accion === 'impacto') x = durar(x, Math.min(12, x.dur)); if (x.accion === 'cartel') x = durar(x, Math.min(60, Math.max(28, x.dur)));
+    if (x.dialogo && x.accion !== 'cartel') x = durar(x, Math.max(x.dur, Math.min(120, 22 + x.dialogo.texto.length)));
+    return x.accion === 'cartel' && (x.dialogo || x.imagenEn || x.videoEn) ? { ...x, dialogo: undefined, imagenEn: '', videoEn: '' } : x;
+  }).map((x) => { if (x.dialogo === undefined && 'dialogo' in x) { const { dialogo: _, ...r } = x; return r; } return x; });
+}
+/** Ajusta las duraciones para que el acto dure lo pedido. Los cortes se quedan como están: solo cambian los planos largos. */
 export function ajustarDuracion(ps: Plano[], seg: number): Plano[] {
-  const total = ps.reduce((s, p) => s + p.dur, 0), meta = seg * FPS; if (!total) return ps;
-  const k = Math.min(1.35, Math.max(0.7, meta / total)); if (Math.abs(k - 1) < 0.06) return ps;
-  return ps.map((p) => { const d = Math.max(24, Math.round(p.dur * k)); return { ...p, dur: d, golpe: p.golpe < 0 ? -1 : Math.min(d - 1, Math.round((p.golpe * d) / p.dur)) }; });
+  const fijo = ps.filter((x) => x.dur <= CORTE).reduce((s, x) => s + x.dur, 0), largo = ps.reduce((s, x) => s + x.dur, 0) - fijo; if (!largo) return ps;
+  const k = Math.min(1.6, Math.max(0.6, (seg * FPS - fijo) / largo)); if (Math.abs(k - 1) < 0.06) return ps;
+  return ps.map((x) => (x.dur <= CORTE ? x : durar(x, Math.max(CORTE + 1, x.dur * k))));
 }
 /** Escribe un acto. `alSalir` recibe los planos completos a medida que aparecen. */
 export async function escribirActo(p: Proyecto, i: number, antes: Plano[], o: Pedido, alSalir?: (ps: Plano[]) => void): Promise<Plano[]> {
@@ -135,7 +154,7 @@ export async function escribirActo(p: Proyecto, i: number, antes: Plano[], o: Pe
   const { datos } = await pedirDatos(promptActo(p, i, seg, n, antes), (v) => { const r = planosDe(v, i); if (!r.length) throw new Error('sin planos'); return r; }, {
     ...o, alEscribir: (t) => { const l = objetosListos(t, 'planos'); if (l.length > vistos) { vistos = l.length; alSalir?.(l.map((x) => validarPlano(x, i))); } },
   });
-  return ajustarDuracion(datos.slice(0, n + 3), seg);
+  return cuidarRitmo(ajustarDuracion(datos.slice(0, n + 4), seg));
 }
 
 /** Reescribe un plano según lo que pida la persona, sin tocar los demás. */
@@ -151,7 +170,7 @@ Plano anterior: ${ve(p.planos[i - 1])}
 Plano siguiente: ${ve(p.planos[i + 1])}
 
 Plano actual
-${JSON.stringify({ titulo: x.titulo, quien: x.quien, accion: x.accion, encuadre: x.encuadre, camara: x.camara, segundos: +(x.dur / FPS).toFixed(2), golpe: x.golpe < 0 ? -1 : +(x.golpe / FPS).toFixed(2), descripcion: x.descripcion, dialogo: x.dialogo ?? null, onoma: x.onoma ?? '', efectos: x.efectos, sonidos: x.sonidos, imagen: x.imagenEn, movimiento: x.videoEn })}
+${JSON.stringify({ titulo: x.titulo, quien: x.quien, accion: x.accion, encuadre: x.encuadre, camara: x.camara, segundos: +(x.dur / FPS).toFixed(2), golpe: x.golpe < 0 ? -1 : +(x.golpe / FPS).toFixed(2), descripcion: x.descripcion, dialogo: x.dialogo ?? null, onoma: x.onoma ?? '', efectos: x.efectos, sonidos: x.sonidos, tono: x.tono ?? 'normal', imagen: x.imagenEn, movimiento: x.videoEn })}
 
 Lo que pide la persona: «${sinNombres(p, peticion.slice(0, 600))}»
 

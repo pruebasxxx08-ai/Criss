@@ -1,6 +1,6 @@
 // Estación 3: la pelea escrita plano a plano.
 import { useRef, useState } from 'preact/hooks';
-import { type Lado, type Plano, type Proyecto, CAMARAS, ENCUADRES, FPS } from '../nucleo/tipos';
+import { type Lado, type Plano, type Proyecto, CAMARAS, ENCUADRES, FPS, TONOS } from '../nucleo/tipos';
 import { avisar, editar, editarPlano, plano, proyecto } from '../nucleo/estado';
 import { enVivo, obra, reescribirActo } from '../nucleo/fabrica';
 import { fallo } from '../nucleo/plataforma';
@@ -15,7 +15,7 @@ import { Boton, Campo, Confirmar, Copiar, Deslizador, Dialogo, Lista, Menu, Vari
 import { Reproductor } from './reproductor';
 import { abierto, fabricar, irA } from './ruta';
 import { Cab, Obra, Siguiente } from './taller';
-import { ACCION, CAMARA, EFECTO, ENCUADRE, SONIDO } from './textos';
+import { ACCION, CAMARA, EFECTO, ENCUADRE, SONIDO, TONO } from './textos';
 
 export const corto = (p: Proyecto, l: Lado): string => p.luchadores?.[l === 'A' ? 0 : 1].nombre.split(' ')[0] ?? l;
 const quienHabla = (p: Proyecto, l: 'A' | 'B' | 'narrador'): string => (l === 'narrador' ? 'Narrador' : corto(p, l));
@@ -64,6 +64,7 @@ export function EditorPlano({ id }: { id: string }) {
       <Lista titulo="Acción" valor={x.accion} op={ACCION} al={(v) => ed((y) => { y.accion = v; const g = GOLPE_EN[v]; y.golpe = g === undefined || g < 0 ? -1 : Math.min(y.dur - 1, Math.round(g * y.dur)); }, 'a')} />
       <Lista titulo="Encuadre" valor={x.encuadre} op={ENCUADRES.map((k) => [k, ENCUADRE[k]] as const)} al={(v) => ed((y) => { y.encuadre = v; }, 'e')} />
       <Lista titulo="Cámara" valor={x.camara} op={CAMARAS.map((k) => [k, CAMARA[k]] as const)} al={(v) => ed((y) => { y.camara = v; }, 'c')} />
+      <Lista titulo="Color" valor={x.tono ?? 'normal'} op={TONOS.map((k) => [k, TONO[k]] as const)} al={(v) => ed((y) => { if (v === 'normal') delete y.tono; else y.tono = v; }, 'to')} />
       <Campo titulo="Sonido escrito" pista="¡ZDUM!" valor={x.onoma ?? ''} max={18} al={(v) => ed((y) => { if (v) y.onoma = v; else delete y.onoma; }, 'o')} />
       <Duracion x={x} ed={ed} /></div>
     <Campo titulo="Qué pasa" lineas={2} valor={x.descripcion} max={400} al={(v) => ed((y) => { y.descripcion = v; }, 'd')} />

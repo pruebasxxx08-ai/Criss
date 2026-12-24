@@ -1,5 +1,5 @@
 // Bocetos de la app como imágenes: miniaturas del guion, guías de pose y fichas de personaje.
-import type { Arma, Luchador, Plano, Proyecto } from '../nucleo/tipos';
+import { type Arma, type Luchador, type Plano, type Proyecto, type TipoFondo, TIPOS_FONDO } from '../nucleo/tipos';
 import { type Reparto, dibujarPlano, golpeDe } from '../dibujo/escena';
 import type { Lugar } from '../dibujo/fondo';
 import { hashString, qeuler } from '../dibujo/mates';
@@ -9,13 +9,18 @@ import { EXPR, semillaDe } from '../dibujo/cabeza';
 import { POSES } from '../dibujo/poses';
 import { solve } from '../dibujo/pose';
 import { Bn } from '../dibujo/esqueleto';
+import { pintarCartel } from './cartel';
 
 export const repartoDe = (p: Proyecto): Reparto | null => (p.luchadores ? { A: p.luchadores[0].aspecto, B: p.luchadores[1].aspecto, sA: semillaDe(p.luchadores[0].nombre), sB: semillaDe(p.luchadores[1].nombre) } : null);
 export const lugarDe = (p: Proyecto): Lugar => ({ tipo: p.escenario?.tipo ?? 'cantera', hora: p.escenario?.hora ?? 'atardecer', semilla: hashString(p.escenario?.nombre ?? 'x') % 997 });
 export const medidas = (p: Pick<Proyecto, 'ajustes'>, lado: number): [number, number] => (p.ajustes.formato === '16:9' ? [lado, Math.round((lado * 9) / 16)] : [Math.round((lado * 9) / 16), lado]);
 /** El fotograma que mejor cuenta el plano: justo antes del golpe, o el centro. */
-export const clave = (x: Pick<Plano, 'golpe' | 'dur' | 'accion'>): number => { const g = golpeDe(x); return g < 0 ? Math.round(x.dur * 0.45) : x.accion === 'explosion' ? Math.min(x.dur - 1, g + 5) : x.accion === 'vuelo' ? Math.max(0, g - 5) : x.accion === 'caida' ? Math.max(0, g - 4) : ['energia', 'tecnica'].includes(x.accion) ? Math.min(x.dur - 1, g + 7) : Math.max(0, g - 1); };
-export function pintarBoceto(g: CanvasRenderingContext2D, w: number, h: number, p: Proyecto, x: Plano, f: number, modo: Modo, impacto: 'claro' | 'oscuro' | null = null): void { const r = repartoDe(p); if (r) dibujarPlano(g, w, h, x, r, lugarDe(p), f, { modo, impacto }); }
+export const clave = (x: Pick<Plano, 'golpe' | 'dur' | 'accion'>): number => { const g = golpeDe(x); return x.accion === 'impacto' ? 0 : g < 0 ? Math.round(x.dur * 0.45) : x.accion === 'explosion' ? Math.min(x.dur - 1, g + 5) : x.accion === 'vuelo' ? Math.max(0, g - 5) : x.accion === 'caida' ? Math.max(0, g - 4) : ['energia', 'tecnica'].includes(x.accion) ? Math.min(x.dur - 1, g + 7) : Math.max(0, g - 1); };
+/** Un recuerdo pasa en otra parte, siempre la misma para esa pelea. */
+const otroLugar = (l: Lugar): Lugar => { const t: TipoFondo[] = TIPOS_FONDO.filter((x) => x !== l.tipo && x !== 'cielo' && x !== 'estadio'); return { ...l, tipo: t[l.semilla % t.length]!, semilla: l.semilla + 1 }; };
+/** El lugar sin nadie: la escena de después, cuando la pelea ya acabó. */
+const yaAcabo = (p: Proyecto, x: Plano): boolean => { for (const y of p.planos) { if (y.id === x.id) return false; if (y.accion === 'final') return true; } return false; };
+export function pintarBoceto(g: CanvasRenderingContext2D, w: number, h: number, p: Proyecto, x: Plano, f: number, modo: Modo, impacto: 'claro' | 'oscuro' | null = null): void { if (x.accion === 'cartel') { pintarCartel(g, w, h, x, f); return; } const r = repartoDe(p), l = lugarDe(p), ayer = x.tono === 'recuerdo'; if (r) dibujarPlano(g, w, h, x, r, ayer ? otroLugar(l) : l, f, { modo, impacto, quienes: x.accion === 'paisaje' ? (yaAcabo(p, x) ? 'nadie' : ayer ? 'uno' : undefined) : undefined }); }
 export const aBlob = (c: HTMLCanvasElement, tipo = 'image/jpeg', q = 0.9): Promise<Blob> => new Promise((ok, mal) => c.toBlob((b) => (b ? ok(b) : mal(new Error('No se pudo crear la imagen'))), tipo, q));
 export const lienzo = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')!]; };
 export async function fotoBoceto(p: Proyecto, x: Plano): Promise<Blob> { const [w, h] = medidas(p, 1280), [c, g] = lienzo(w, h); pintarBoceto(g, w, h, p, x, clave(x), 'color'); return aBlob(c); }

@@ -102,7 +102,7 @@ export interface Poder {
   fuentes?: { titulo: string; url: string }[];
 }
 
-export const ACCIONES = ['paisaje', 'presentacion', 'mirada', 'guardia', 'carga', 'carrera', 'choque', 'punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'esquiva', 'vuelo', 'energia', 'explosion', 'aire', 'caida', 'tecnica', 'dialogo', 'final'] as const;
+export const ACCIONES = ['paisaje', 'presentacion', 'mirada', 'guardia', 'carga', 'carrera', 'choque', 'punetazo', 'patada', 'gancho', 'rafaga', 'tajo', 'bloqueo', 'esquiva', 'vuelo', 'energia', 'explosion', 'aire', 'caida', 'tecnica', 'dialogo', 'final', 'detalle', 'impacto', 'cartel'] as const;
 export type Accion = (typeof ACCIONES)[number];
 
 export const ENCUADRES = ['general', 'entero', 'medio', 'primer', 'detalle', 'picado', 'contrapicado', 'holandes', 'hombro'] as const;
@@ -111,14 +111,18 @@ export type Encuadre = (typeof ENCUADRES)[number];
 export const CAMARAS = ['fija', 'empuje', 'alejar', 'paneo_izq', 'paneo_der', 'subir', 'orbita', 'seguir', 'temblor'] as const;
 export type Camara = (typeof CAMARAS)[number];
 
-export const EFECTOS = ['velocidad', 'foco', 'impacto', 'destello', 'temblor', 'aura', 'chispas', 'polvo', 'escombros', 'onda', 'lluvia', 'brasas', 'negativo', 'lento'] as const;
+export const EFECTOS = ['velocidad', 'foco', 'impacto', 'destello', 'temblor', 'aura', 'chispas', 'polvo', 'escombros', 'onda', 'lluvia', 'brasas', 'negativo', 'lento', 'remate'] as const;
 export type Efecto = (typeof EFECTOS)[number];
 
 export const SONIDOS = ['golpe', 'golpe_fuerte', 'explosion', 'espada', 'choque_metal', 'zumbido', 'carga', 'rayo', 'viento', 'pasos', 'derrumbe', 'latido', 'disparo', 'agua', 'silencio'] as const;
 export type Sonido = (typeof SONIDOS)[number];
 
+/** Color de un plano entero: `rojo` es la furia, `recuerdo` va en sepia y `dorado` es la calma del final. */
+export const TONOS = ['normal', 'noche', 'rojo', 'recuerdo', 'dorado'] as const;
+export type Tono = (typeof TONOS)[number];
+
 /** Retoque de un fotograma concreto del montaje. */
-export type Marca = 'impacto' | 'negativo' | 'blanco' | 'rojo' | 'repetir' | 'quitar';
+export type Marca = 'impacto' | 'negativo' | 'lapiz' | 'cruz' | 'rojo' | 'blanco' | 'negro' | 'repetir' | 'quitar';
 export interface Trazado { color: string; grosor: number; puntos: number[] }
 
 export interface TareaGen {
@@ -154,6 +158,8 @@ export interface Plano {
   onoma?: string;
   efectos: Efecto[];
   sonidos: Sonido[];
+  /** Sin valor, los colores normales. */
+  tono?: Tono;
   /** Qué se ve, en inglés, para el generador de imágenes. */
   imagenEn: string;
   /** Qué se mueve, en inglés, para el generador de video. */
@@ -236,3 +242,8 @@ export interface Proyecto {
   estacion: number;
   ejemplo?: boolean;
 }
+
+/** Un cartel son solo letras: no hay nada que dibujar. */
+export const conDibujo = (x: Plano): boolean => x.accion !== 'cartel';
+/** Un corte de menos de medio segundo no necesita clip: el montaje ya mueve su dibujo con cámara y efectos. */
+export const conClip = (x: Plano): boolean => x.dur >= FPS / 2 && conDibujo(x) && x.accion !== 'impacto';
