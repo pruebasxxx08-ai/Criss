@@ -4,7 +4,7 @@ import { effect, signal } from '@preact/signals';
 import { type Luchador, type Plano, type Proyecto, type Recurso, type TareaGen, FPS } from '../nucleo/tipos';
 import { type Ref, enPantalla, ordenFicha, ordenImagen, ordenVideo } from '../ia/dibujante';
 import { errorPropio, fallo } from '../nucleo/plataforma';
-import { avisar, editar, editarLuchador, editarPlano, guardarYa, plano, proyecto } from '../nucleo/estado';
+import { avisar, editarEn, editarLuchador, editarPlano, guardarYa, plano, proyecto } from '../nucleo/estado';
 import { guardarAjustes, guardarArchivo, leerAjustes, leerArchivo } from '../nucleo/almacen';
 import { numero, uid } from '../nucleo/util';
 import { obj } from '../nucleo/validar';
@@ -12,7 +12,7 @@ import { dibujosAClip } from '../montaje/codec';
 import { fotoBoceto, fotoFicha } from '../montaje/bocetos';
 import { alojar, buscarAlojador, hayAlojador } from './alojar';
 import { noSeEnvio } from './conector';
-import { type Cuenta, type Envio, abrirCuenta, buscar, calidades, consultar, enviar, esDePlan, prepararImagen, prepararVideo, saldo } from './kling';
+import { type Cuenta, type Envio, type Obra, abrirCuenta, buscar, calidadDe, consultar, duraciones, enviar, esCalidad, esDePlan, esPerdido, esSonido, prepararImagen, prepararVideo, saldo } from './kling';
 import { buscarPuente, hayPuente, traerImagen, traerVideo } from './puente';
 
 export type FaseKling = 'mirando' | 'sin' | 'caducada' | 'detectada' | 'lista' | 'error';
@@ -55,11 +55,11 @@ export async function refrescarSaldo(): Promise<number | null> {
 export const modeloImagen = (c: Cuenta, conRef: boolean) => { const l = (conRef && c.modelos.image_to_image) || c.modelos.text_to_image || c.modelos.image_to_image || []; return l.find((m) => m.model === gustos.value.imagen) ?? l[0] ?? null; };
 export const modeloVideo = (c: Cuenta) => { const l = c.modelos.image_to_video ?? c.modelos.text_to_video ?? []; return l.find((m) => m.model === gustos.value.video) ?? l[0] ?? null; };
 const claveP = (que: string, modelo: string, cal: string, son: boolean) => [que, modelo, cal || '-', que === 'video' ? (son ? 'son' : 'mudo') : ''].join('|');
-const calDe = (e: Envio) => e.argumentos.find((a) => /resolution|quality|^mode$/i.test(a.name))?.value ?? '';
+const calDe = (e: Envio) => e.argumentos.find((a) => esCalidad(a.name))?.value ?? '';
 /** Créditos que costó la última vez algo igual. Null si aún no se sabe. */
 export function precio(que: 'imagen' | 'video', seg = 5): number | null {
   const c = kling.value.cuenta, g = gustos.value; if (!c) return null; const m = que === 'imagen' ? modeloImagen(c, true) : modeloVideo(c); if (!m) return null;
-  const cal = (que === 'imagen' ? g.calImagen : g.calVideo) || m.args.find((a) => /resolution|quality|^mode$/i.test(a.name))?.def || '', v = g.precios[claveP(que, m.model, cal, g.sonido)]; return v === undefined ? null : Math.ceil(que === 'video' ? v * seg : v);
+  const v = g.precios[claveP(que, m.model, calidadDe(m, que === 'imagen' ? g.calImagen : g.calVideo), g.sonido)]; return v === undefined ? null : Math.ceil(que === 'video' ? v * seg : v);
 }
 
 // ---------- tareas ----------
@@ -67,6 +67,11 @@ export type Destino = { en: 'plano'; id: string } | { en: 'ficha'; id: 'A' | 'B'
 const tareaDe = (d: Destino): TareaGen | undefined => (d.en === 'plano' ? plano(d.id)?.tarea : proyecto.value.luchadores?.[d.id === 'A' ? 0 : 1].tarea);
 const poner = (d: Destino, t: TareaGen | null): void => { const f = (x: { tarea?: TareaGen }) => { if (t) x.tarea = t; else delete x.tarea; }; if (d.en === 'plano') editarPlano(d.id, f, false); else editarLuchador(d.id, f, false); };
 export const quitarTarea = (d: Destino): void => poner(d, null);
+const sitio = (p: Proyecto, d: Destino): { tarea?: TareaGen } | undefined => (d.en === 'plano' ? p.planos.find((x) => x.id === d.id) : p.luchadores?.[d.id === 'A' ? 0 : 1]);
+/** Anota una tarea en SU pelea, aunque la persona ya haya abierto otra: lo pagado no se pierde. */
+const anotar = (casa: string, d: Destino, t: TareaGen | null): Promise<void> => editarEn(casa, (p) => { const x = sitio(p, d); if (!x) return; if (t) x.tarea = t; else delete x.tarea; });
+/** Vuelve a preguntar por un trabajo que quedó en duda. No envía nada nuevo ni gasta. */
+export function preguntarOtraVez(d: Destino): void { const t = tareaDe(d); if (!t?.id) return; const { mensaje, ...x } = t; void mensaje; perdidos.delete(t.id); poner(d, { ...x, estado: 'cola' }); if (kling.value.cuenta) vigilar(true); }
 export const activas = (p: Proyecto): { d: Destino; t: TareaGen }[] => [
   ...p.planos.filter((x) => x.tarea).map((x) => ({ d: { en: 'plano', id: x.id } as Destino, t: x.tarea! })),
   ...(p.luchadores ?? []).filter((l) => l.tarea).map((l) => ({ d: { en: 'ficha', id: l.lado } as Destino, t: l.tarea! })),
@@ -80,23 +85,24 @@ export async function enlace(r: Recurso, senal?: AbortSignal): Promise<string> {
   if (r.url) return r.url; throw errorPropio('Kling solo lee imágenes por enlace. Conecta Picsart para poder enviarle las tuyas.', 'sin_enlace');
 }
 
+const SIN_PLAN = 'Tu plan de Kling no incluye esta opción. Elige otra calidad o modelo; no se gastó nada.';
 let enviando: Promise<unknown> = Promise.resolve();
 /** Un envío detrás de otro: así el coste de cada uno se puede medir bien. */
 function mandar(d: Destino, para: 'imagen' | 'video', seg: number, armar: (c: Cuenta) => Promise<Envio>): Promise<void> {
   const paso = enviando.catch(() => undefined).then(async () => {
     const c = kling.value.cuenta; if (!c) throw errorPropio('Conecta primero tu cuenta de Kling.', 'sin_kling'); const ya = tareaDe(d); if (ya && ya.estado !== 'error' && ya.estado !== 'dudoso') throw errorPropio('Ese plano ya tiene un trabajo en marcha.', 'ocupado');
     const e = await armar(c), antes = await refrescarSaldo().catch(() => null); if (antes !== null && antes <= 0) throw errorPropio('No te quedan créditos en Kling.', 'sin_creditos');
-    const cal = calDe(e), son = para === 'video' && e.argumentos.some((a) => /audio|sound/i.test(a.name) && /^(true|on|yes)$/i.test(a.value)) || (para === 'video' && gustos.value.sonido), aj = [cal, para === 'video' ? `${seg} s` : '', para === 'video' ? (son ? 'con sonido' : 'sin sonido') : ''].filter(Boolean).join(' · ');
+    const cal = calDe(e), as = e.argumentos.find((a) => esSonido(a.name)), son = para === 'video' && (as ? /^(true|on|yes)$/i.test(as.value) : gustos.value.sonido), aj = [cal, para === 'video' ? `${seg} s` : '', para === 'video' ? (son ? 'con sonido' : 'sin sonido') : ''].filter(Boolean).join(' · ');
     const base: TareaGen = { id: '', motor: 'kling', para, estado: 'enviando', desde: Date.now(), modelo: e.modelo.alias, ajustes: aj, ...(para === 'video' ? { dur: seg } : {}) };
-    poner(d, base); await guardarYa();
+    poner(d, base); const casa = proyecto.value.id; await guardarYa();
     let r; try { r = await enviar(c.servidor, e); } catch (x) {
-      const f = fallo(x, 'conector', 'Kling'), claro = f.codigo === 'tool_error' || noSeEnvio(x); poner(d, { ...base, estado: claro ? 'error' : 'dudoso', mensaje: claro ? (esDePlan(f.texto) ? 'Tu plan de Kling no incluye esta opción. Elige otra calidad o modelo; no se gastó nada.' : f.texto) : 'Kling no confirmó el envío. Mira en tu cuenta si se está haciendo antes de repetirlo.' }); await guardarYa();
-      throw Object.assign(errorPropio(tareaDe(d)?.mensaje ?? f.texto, f.codigo), { corta: esDePlan(f.texto) || !claro || ['needs_reauth', 'server_not_connected', 'approval_required', 'consent_required', 'not_granted', 'not_in_manifest', 'rate_limited', 'blocked_by_policy'].includes(f.codigo) || /credit|balance|insufficient/i.test(f.texto) });
+      const f = fallo(x, 'conector', 'Kling'), claro = f.codigo === 'tool_error' || noSeEnvio(x), mensaje = claro ? (esDePlan(f.texto) ? SIN_PLAN : f.texto) : 'Kling no confirmó el envío. Mira en tu cuenta si se está haciendo antes de repetirlo.'; await anotar(casa, d, { ...base, estado: claro ? 'error' : 'dudoso', mensaje }); await guardarYa();
+      throw Object.assign(errorPropio(mensaje, f.codigo), { corta: esDePlan(f.texto) || !claro || ['needs_reauth', 'server_not_connected', 'approval_required', 'consent_required', 'not_granted', 'not_in_manifest', 'rate_limited', 'blocked_by_policy'].includes(f.codigo) || /credit|balance|insufficient/i.test(f.texto) });
     }
-    if (!r.id) { const plan = esDePlan(r.mensaje), m = r.mensaje.slice(0, 240); poner(d, { ...base, estado: plan ? 'error' : 'dudoso', mensaje: plan ? 'Tu plan de Kling no incluye esta opción. Elige otra calidad o modelo; no se gastó nada.' : `Kling respondió sin número de trabajo${m ? `: ${m}` : '.'} Míralo en tu cuenta antes de repetirlo.` }); await guardarYa(); throw Object.assign(errorPropio(tareaDe(d)!.mensaje!, 'sin_id'), { corta: true }); }
-    poner(d, { ...base, id: r.id, estado: 'cola', ...(r.creditos ? { creditos: r.creditos } : {}) }); await guardarYa();
+    if (!r.id) { const plan = esDePlan(r.mensaje), m = r.mensaje.slice(0, 240), mensaje = plan ? SIN_PLAN : `Kling respondió sin número de trabajo${m ? `: ${m}` : '.'} Míralo en tu cuenta antes de repetirlo.`; await anotar(casa, d, { ...base, estado: plan ? 'error' : 'dudoso', mensaje }); await guardarYa(); throw Object.assign(errorPropio(mensaje, 'sin_id'), { corta: true }); }
+    const num = r.id; await anotar(casa, d, { ...base, id: num, estado: 'cola', ...(r.creditos ? { creditos: r.creditos } : {}) }); await guardarYa();
     const luego = await refrescarSaldo().catch(() => null), coste = r.creditos ?? (antes !== null && luego !== null && antes > luego ? antes - luego : 0);
-    if (coste > 0) { const k = claveP(para, e.modelo.model, cal, son); cambiarGusto({ precios: { ...gustos.value.precios, [k]: para === 'video' ? coste / seg : coste } }); editar((p) => { p.gasto.push({ cuando: Date.now(), que: para, modelo: e.modelo.alias, ajustes: aj, creditos: coste }); }, false); const t = tareaDe(d); if (t) poner(d, { ...t, creditos: coste }); }
+    if (coste > 0) { const k = claveP(para, e.modelo.model, cal, son); cambiarGusto({ precios: { ...gustos.value.precios, [k]: para === 'video' ? coste / seg : coste } }); await editarEn(casa, (p) => { p.gasto.push({ cuando: Date.now(), que: para, modelo: e.modelo.alias, ajustes: aj, creditos: coste }); const x = sitio(p, d); if (x?.tarea?.id === num) x.tarea = { ...x.tarea, creditos: coste }; }); }
     vigilar();
   });
   enviando = paso; return paso;
@@ -127,7 +133,7 @@ export async function pedirImagen(id: string): Promise<void> {
 }
 /** Segundos que se pedirán para un plano: los suyos o el mínimo del modelo. */
 export function segundosClip(x: Plano, c: Cuenta | null): number {
-  const s = Math.max(1, x.dur / FPS) * x.velocidad, m = c ? modeloVideo(c) : null, vs = (m?.args.find((a) => /duration|seconds/i.test(a.name))?.valores ?? []).map(Number).filter((n) => n > 0).sort((a, b) => a - b);
+  const s = Math.max(1, x.dur / FPS) * x.velocidad, m = c ? modeloVideo(c) : null, vs = m ? duraciones(m) : [];
   return vs.length ? vs.find((v) => v >= s) ?? vs[vs.length - 1]! : Math.max(3, Math.ceil(s));
 }
 export async function pedirVideo(id: string): Promise<void> {
@@ -145,7 +151,8 @@ export async function hacerTanda(que: 'imagen' | 'video', ids: string[]): Promis
   if (tanda.value || !ids.length) return; tanda.value = { que, total: ids.length, van: 0, parar: false }; let mal = 0;
   try {
     for (const id of ids) {
-      while (!tanda.value?.parar && activas(proyecto.value).length >= 3) await new Promise((r) => setTimeout(r, 1200)); if (tanda.value?.parar) break;
+      while (!tanda.value?.parar && kling.value.cuenta && activas(proyecto.value).length >= 3) await new Promise((r) => setTimeout(r, 1200)); if (tanda.value?.parar) break;
+      if (!kling.value.cuenta) { avisar('Paré la tanda porque se perdió la conexión con Kling. Lo que ya estaba en marcha se recoge al volver a entrar.', 'mal'); break; }
       if (!plano(id)) continue;
       try { await (que === 'imagen' ? pedirImagen(id) : pedirVideo(id)); mal = 0; } catch (e) { const x = e as { corta?: boolean; code?: string }; mal++; if (x.corta || mal >= 2 || ['sin_creditos', 'sin_kling', 'sin_modelos'].includes(x.code ?? '')) { avisar(`Paré la tanda. ${fallo(e, 'conector', 'Kling').texto}`, 'mal'); break; } }
       if (tanda.value) tanda.value = { ...tanda.value, van: tanda.value.van + 1 };
@@ -154,46 +161,57 @@ export async function hacerTanda(que: 'imagen' | 'video', ids: string[]): Promis
 }
 
 // ---------- vigilancia ----------
-let timer: ReturnType<typeof setTimeout> | null = null; const trayendo = new Set<string>(); let fallos = 0;
+let timer: ReturnType<typeof setTimeout> | null = null; const trayendo = new Set<string>(), perdidos = new Map<string, number>(); let fallos = 0;
 /** Pregunta por los trabajos pendientes de la pelea abierta. Se para sola cuando no queda ninguno. */
 export function vigilar(ya = false): void {
   if (timer) { if (!ya) return; clearTimeout(timer); } const l = activas(proyecto.value).filter((x) => x.t.id); if (!l.length || !kling.value.cuenta) { timer = null; return; }
   const joven = l.some((x) => Date.now() - x.t.desde < 90_000); timer = setTimeout(() => { timer = null; void ronda().finally(() => vigilar()); }, ya ? 0 : Math.min(45_000, (joven ? 6000 : 10_000) * (1 + fallos)));
 }
 async function ronda(): Promise<void> {
-  const c = kling.value.cuenta; if (!c) return;
+  const c = kling.value.cuenta, casa = proyecto.value.id; if (!c) return;
   for (const { d, t } of activas(proyecto.value)) {
-    if (!t.id || trayendo.has(t.id)) continue;
-    try { const e = await consultar(c.servidor, t.id); fallos = 0; const hoy = tareaDe(d); if (hoy?.id !== t.id) continue;
-      if (e.fase === 'lista') void recoger(d, t, e.obras); else if (e.fase === 'fallo') poner(d, { ...t, estado: 'error', mensaje: e.mensaje ? `Kling no pudo hacerlo: ${e.mensaje.slice(0, 240)}` : 'Kling no pudo hacerlo y no explicó por qué. Cambia la descripción o prueba otra vez.' }); else if (e.fase === 'rara') poner(d, { ...t, estado: 'dudoso', mensaje: `Kling dio un estado que no conozco${e.mensaje ? `: ${e.mensaje.slice(0, 160)}` : '.'}` }); else if (t.estado !== 'haciendo') poner(d, { ...t, estado: 'haciendo' });
-    } catch (e) { fallos = Math.min(6, fallos + 1); const f = fallo(e, 'conector', 'Kling'); if (['needs_reauth', 'server_not_connected', 'not_in_manifest'].includes(f.codigo)) { kling.value = { fase: f.codigo === 'needs_reauth' ? 'caducada' : 'sin', cuenta: null, texto: f.texto }; return; } }
+    if (!t.id || trayendo.has(t.id)) continue; let e;
+    try { e = await consultar(c.servidor, t.id); } catch (x) {
+      const f = fallo(x, 'conector', 'Kling');
+      if (['needs_reauth', 'server_not_connected', 'not_in_manifest'].includes(f.codigo)) { kling.value = { fase: f.codigo === 'needs_reauth' ? 'caducada' : 'sin', cuenta: null, texto: f.texto }; return; }
+      if (f.codigo !== 'tool_error') { fallos = Math.min(6, fallos + 1); continue; }
+      // Kling contestó, pero no sabe nada de este trabajo. Se insiste un poco y luego se pregunta a la persona.
+      const n = (perdidos.get(t.id) ?? 0) + 1; perdidos.set(t.id, n);
+      if (n >= (esPerdido(f.texto) ? 3 : 10) && proyecto.value.id === casa && tareaDe(d)?.id === t.id) poner(d, { ...t, estado: 'dudoso', mensaje: `${f.texto} Mira en tu cuenta si está hecho.` }); continue;
+    }
+    fallos = 0; perdidos.delete(t.id); if (proyecto.value.id !== casa) return; if (tareaDe(d)?.id !== t.id) continue;
+    if (e.fase === 'lista') void recoger(casa, d, t, e.obras);
+    else if (e.fase === 'fallo') poner(d, { ...t, estado: 'error', mensaje: e.mensaje ? `Kling no pudo hacerlo: ${e.mensaje.slice(0, 240)}` : 'Kling no pudo hacerlo y no explicó por qué. Cambia la descripción o prueba otra vez.' });
+    else if (e.fase === 'rara') poner(d, { ...t, estado: 'dudoso', mensaje: `Kling dio un estado que no conozco${e.mensaje ? `: ${e.mensaje.slice(0, 160)}` : '.'}` });
+    else if (t.estado !== 'haciendo') poner(d, { ...t, estado: 'haciendo' });
   }
 }
-const colocar = (d: Destino, r: Recurso): void => {
-  const mete = (l: Recurso[]) => { const i = l.findIndex((x) => x.id === r.id); if (i >= 0) l[i] = r; else l.push(r); };
-  if (d.en === 'ficha') editarLuchador(d.id, (x) => { mete(x.fichas); if (!x.ficha || x.ficha.id === r.id || x.ficha.creado <= r.creado) x.ficha = r; }, false);
-  else editarPlano(d.id, (x) => { if (r.tipo === 'video') { mete(x.videos); if (!x.video || x.video.id === r.id || x.video.creado <= r.creado) { x.video = r; if (x.recorte && r.dur && x.recorte > r.dur) x.recorte = 0; } } else { mete(x.imagenes); if (!x.imagen || x.imagen.id === r.id || x.imagen.creado <= r.creado) { x.imagen = r; delete x.revision; } } }, false);
-};
-async function recoger(d: Destino, t: TareaGen, obras: { tipo: 'imagen' | 'video'; url: string; portada?: string }[]): Promise<void> {
-  trayendo.add(t.id); const o = obras.find((x) => x.tipo === t.para) ?? obras[0];
+/** Guarda un resultado en su plano o en su ficha y lo deja puesto si es el más nuevo. */
+const colocar = (casa: string, d: Destino, r: Recurso): Promise<void> => editarEn(casa, (p) => {
+  const mete = (l: Recurso[]) => { const i = l.findIndex((x) => x.id === r.id); if (i >= 0) l[i] = r; else l.push(r); }, gana = (q: Recurso | undefined) => !q || q.id === r.id || q.creado <= r.creado;
+  if (d.en === 'ficha') { const x = p.luchadores?.[d.id === 'A' ? 0 : 1]; if (!x) return; mete(x.fichas); if (gana(x.ficha)) x.ficha = r; return; }
+  const x = p.planos.find((q) => q.id === d.id); if (!x) return;
+  if (r.tipo === 'video') { mete(x.videos); if (gana(x.video)) { x.video = r; if (x.recorte && r.dur && x.recorte > r.dur) x.recorte = 0; } } else { mete(x.imagenes); if (gana(x.imagen)) { if (x.imagen?.id !== r.id) delete x.revision; x.imagen = r; } }
+});
+const versiones = (d: Destino): Recurso[] => (d.en === 'plano' ? [...(plano(d.id)?.imagenes ?? []), ...(plano(d.id)?.videos ?? [])] : proyecto.value.luchadores?.[d.id === 'A' ? 0 : 1].fichas ?? []);
+async function recoger(casa: string, d: Destino, t: TareaGen, obras: Obra[]): Promise<void> {
+  trayendo.add(t.id); const o = obras.find((x) => x.tipo === t.para) ?? obras[0], abierta = () => proyecto.value.id === casa && tareaDe(d)?.id === t.id;
   try {
-    if (!o) { poner(d, { ...t, estado: 'error', mensaje: 'Kling terminó, pero no entregó ningún archivo.' }); return; }
-    const antes = [...(d.en === 'plano' ? [...(plano(d.id)?.imagenes ?? []), ...(plano(d.id)?.videos ?? [])] : proyecto.value.luchadores?.[d.id === 'A' ? 0 : 1].fichas ?? [])].find((x) => x.tarea === t.id);
-    let r: Recurso = antes ?? { id: uid('r'), tipo: o.tipo, origen: 'kling', url: o.url, tarea: t.id, creado: Date.now(), ...(t.modelo ? { nombre: [t.modelo, t.ajustes].filter(Boolean).join(' · ') } : {}), ...(o.tipo === 'video' && t.dur ? { dur: t.dur } : {}) }; r = { ...r, url: o.url }; colocar(d, r);
-    if (hayPuente()) {
-      poner(d, { ...t, estado: 'trayendo', mensaje: 'Trayendo el archivo a la app' });
-      if (o.tipo === 'imagen') { const b = await traerImagen(o.url), im = await createImageBitmap(b); r = { ...r, blob: await guardarArchivo(b), ancho: im.width, alto: im.height }; im.close(); colocar(d, r); }
-      else { if (o.portada && !r.portada) try { r = { ...r, portada: await guardarArchivo(await traerImagen(o.portada)) }; colocar(d, r); } catch { /* sin portada */ } if (gustos.value.traer) r = await traerClip(d, r, (m) => poner(d, { ...t, estado: 'trayendo', mensaje: m })); }
-    }
-    poner(d, null);
-  } catch (e) { poner(d, null); avisar(`El archivo está listo en Kling, pero no pude traerlo. ${fallo(e, 'conector', 'Cardboard').texto} Ábrelo con su enlace y arrástralo a la app.`, 'mal'); }
+    if (!o) { await anotar(casa, d, { ...t, estado: 'error', mensaje: 'Kling terminó, pero no entregó ningún archivo.' }); return; }
+    const antes = versiones(d).find((x) => x.tarea === t.id), r: Recurso = { ...(antes ?? { id: uid('r'), tipo: o.tipo, origen: 'kling', tarea: t.id, creado: Date.now(), ...(t.modelo ? { nombre: [t.modelo, t.ajustes].filter(Boolean).join(' · ') } : {}), ...(o.tipo === 'video' && t.dur ? { dur: t.dur } : {}) }), url: o.url };
+    await colocar(casa, d, r);
+    if (hayPuente() && !r.blob) { const decir = (mensaje: string) => { if (abierta()) poner(d, { ...t, estado: 'trayendo', mensaje }); }; decir('Trayendo el archivo a la app'); await traer(casa, d, r, decir, o.portada, r.tipo === 'imagen' || gustos.value.traer); }
+    await anotar(casa, d, null);
+  } catch (e) { await anotar(casa, d, null).catch(() => undefined); avisar(`El archivo está listo en Kling, pero no pude traerlo. ${fallo(e, 'conector', 'Cardboard').texto} Puedes volver a traerlo desde su plano, o abrirlo con su enlace y soltarlo en la app.`, 'mal'); }
   finally { trayendo.delete(t.id); }
 }
-/** Trae un clip dibujo a dibujo (12 por segundo) y lo guarda como video propio. Llega sin sonido. */
-export async function traerClip(d: Destino, r: Recurso, decir: (m: string) => void): Promise<Recurso> {
-  if (!r.url) throw errorPropio('Ese video no tiene enlace.', 'sin_enlace'); const dur = r.dur ?? 5; let ult = 0;
-  const fotos = await traerVideo(r.url, dur, 12, (k, n) => { const ya = Date.now(); if (ya - ult > 700 || k === n) { ult = ya; decir(`Trayendo dibujos: ${k} de ${n}`); } }); decir('Montando el clip');
-  const c = await dibujosAClip(fotos, 12), x: Recurso = { ...r, blob: await guardarArchivo(c.blob), mudo: true, ancho: c.ancho, alto: c.alto, dur: fotos.length / 12 }; if (!x.portada) x.portada = await guardarArchivo(fotos[Math.floor(fotos.length / 2)]!);
-  colocar(d, x); return x;
+/** Mete en la app un resultado que está en Kling: la imagen tal cual, o el video dibujo a dibujo (12 por segundo y sin sonido). */
+export async function traer(casa: string, d: Destino, r0: Recurso, decir: (m: string) => void, portada?: string, entero = true): Promise<Recurso> {
+  const url = await enlace(r0); let r: Recurso = { ...r0, url };
+  if (r.tipo === 'imagen') { const b = await traerImagen(url), im = await createImageBitmap(b); r = { ...r, blob: await guardarArchivo(b), ancho: im.width, alto: im.height }; im.close(); await colocar(casa, d, r); return r; }
+  if (portada && !r.portada) try { r = { ...r, portada: await guardarArchivo(await traerImagen(portada)) }; await colocar(casa, d, r); } catch { /* sin portada también vale */ }
+  if (!entero) return r; const dur = r.dur ?? 5; let ult = 0;
+  const fotos = await traerVideo(url, dur, 12, (k, n) => { const ya = Date.now(); if (ya - ult > 700 || k === n) { ult = ya; decir(`Trayendo dibujos: ${k} de ${n}`); } }); decir('Montando el clip');
+  const c = await dibujosAClip(fotos, 12); r = { ...r, blob: await guardarArchivo(c.blob), mudo: true, ancho: c.ancho, alto: c.alto, dur: fotos.length / 12 }; if (!r.portada) r.portada = await guardarArchivo(fotos[Math.floor(fotos.length / 2)]!);
+  await colocar(casa, d, r); return r;
 }
-export { calidades };

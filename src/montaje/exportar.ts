@@ -88,6 +88,6 @@ export async function exportarTodo(p: Proyecto, avance: Avance, senal?: AbortSig
 /** Ofrece la descarga. Si la página no puede descargar, devuelve la razón para mostrarla. */
 export async function descargar(blob: Blob, nombre: string): Promise<{ bien: boolean; texto: string }> {
   const d = await usar('downloads'); if (!d) return { bien: false, texto: 'La descarga no está disponible en esta vista. Abre la app desde claude.ai con tu sesión iniciada.' };
-  try { await d.save({ filename: nombre, data: blob }); return { bien: true, texto: `Guardado: ${nombre}` }; } catch (e) { return { bien: false, texto: fallo(e, 'archivo').texto }; }
+  try { await d.save({ filename: nombre, data: blob }); return { bien: true, texto: `Guardado: ${nombre}` }; } catch (e) { return { bien: false, texto: fallo(e, 'descarga').texto }; }
 }
 export { urlArchivo };

@@ -41,17 +41,28 @@ const DE_CONECTOR: Record<string, [string, boolean]> = {
 };
 const DE_ARCHIVO: Record<string, [string, boolean]> = {
   too_large: ['El archivo pesa demasiado (máximo 32 MB).', false], unsupported_type: ['Ese tipo de archivo no se puede guardar aquí.', false], quota_or_state: ['El almacén de la app está lleno. Borra videos o peleas antiguas.', false], rate_limited: ['Demasiados archivos a la vez. Espera un momento.', true], upstream_auth: ['Recarga la página e inicia sesión para guardar.', false], store_unavailable: ['El almacén no responde. Prueba otra vez.', true],
-  declined: ['Cancelaste la descarga.', true], extension_not_enabled: ['Ese formato no se puede descargar aquí.', false], rejected_extension: ['Ese formato no se puede descargar aquí.', false], host_unavailable: ['La descarga no está disponible en esta vista. Abre la app en el navegador.', true], unavailable: ['La descarga no está disponible en esta vista.', false],
+  upstream_error: ['El almacén no contestó. Prueba otra vez.', true], invalid_request: ['Ese archivo está vacío o dañado.', false], not_granted: ['Falta tu permiso para guardar archivos en esta página.', true], capability_disabled: ['Aquí no se pueden guardar archivos. Abre la app desde claude.ai con tu sesión iniciada.', false], capability_removed: ['Aquí no se pueden guardar archivos.', false],
 };
+const DE_DESCARGA: Record<string, [string, boolean]> = {
+  declined: ['Cancelaste la descarga.', true], rate_limited: ['Ya hay una descarga esperando tu respuesta. Espera un momento y prueba otra vez.', true], too_large: ['El archivo pesa demasiado para descargarlo aquí. Prueba a 720p.', false], extension_not_enabled: ['Ese formato no se puede descargar aquí.', false], rejected_extension: ['Ese formato no se puede descargar aquí.', false],
+  host_unavailable: ['Esta versión de la app de Claude no puede guardar archivos. Abre la página en el navegador del teléfono o en la computadora.', true], unavailable: ['La descarga no está disponible en esta vista.', true], not_granted: ['Falta tu permiso para descargar.', true], capability_disabled: ['La descarga no está disponible en esta vista.', false], capability_removed: ['La descarga no está disponible en esta vista.', false],
+};
+/** Lo que contesta la base de datos donde viven las peleas. `true`: se arregla solo si se espera. */
+const DE_GUARDADO: Record<string, [string, boolean]> = {
+  unavailable: ['El guardado no contesta ahora mismo. Lo vuelvo a intentar solo.', true], resource_exhausted: ['Hubo demasiados cambios seguidos. Lo guardo en un momento.', true], quota_exceeded: ['El espacio de la app está lleno. Borra peleas antiguas para seguir guardando.', false], invalid_argument: ['Esta pelea no se pudo guardar tal como está. Prueba a quitar planos o dibujos a mano.', false],
+  revoked: ['La página perdió la conexión con tu cuenta. Recárgala para seguir guardando.', false], not_granted: ['Falta tu permiso para guardar en esta página.', false], capability_disabled: ['El guardado no está disponible en esta vista. Abre la app desde claude.ai con tu sesión iniciada.', false], capability_removed: ['El guardado no está disponible en esta vista.', false],
+};
+export type De = 'claude' | 'conector' | 'archivo' | 'descarga' | 'guardado';
+const TABLAS: Record<De, Record<string, [string, boolean]>> = { claude: DE_CLAUDE, conector: DE_CONECTOR, archivo: DE_ARCHIVO, descarga: DE_DESCARGA, guardado: DE_GUARDADO };
 /** Traduce cualquier error a una frase clara en español. */
-export function fallo(e: unknown, de: 'claude' | 'conector' | 'archivo' = 'claude', servicio = 'el conector'): Fallo {
+export function fallo(e: unknown, de: De = 'claude', servicio = 'el conector'): Fallo {
   const x = (e ?? {}) as { code?: string; message?: string; result?: ResultadoTool; propio?: boolean }, codigo = String(x.code ?? '');
-  if (x.propio && x.message) return { codigo, texto: x.message, repetir: true };
+  if (x.propio && x.message) return { codigo, texto: x.message, repetir: codigo !== 'too_large' };
   if (codigo === 'tool_error' || codigo === 'held_export') {
     const m = x.result?.content?.map((c) => c.text ?? '').join(' ').trim() || x.message || '';
     return { codigo, texto: m ? `${servicio} respondió: ${m.slice(0, 300)}` : `${servicio} dio un error sin explicación.`, repetir: true };
   }
-  const t = (de === 'claude' ? DE_CLAUDE : de === 'conector' ? DE_CONECTOR : DE_ARCHIVO)[codigo];
+  const t = TABLAS[de][codigo];
   if (t) return { codigo, texto: t[0].replace('{s}', servicio), repetir: t[1] };
   return { codigo, texto: x.message ? `Algo falló: ${String(x.message).slice(0, 220)}` : 'Algo falló. Prueba otra vez.', repetir: true };
 }

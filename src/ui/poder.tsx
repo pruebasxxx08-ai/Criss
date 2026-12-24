@@ -4,7 +4,7 @@ import { type Eje, type FichaPoder, type Lado, type Proyecto, EJES } from '../nu
 import { editar, proyecto } from '../nucleo/estado';
 import { nivelDe } from '../nucleo/validar';
 import { moverPoder, obra } from '../nucleo/fabrica';
-import { hayClaude } from '../ia/claude';
+import { hayClaude, poderes } from '../ia/claude';
 import { OpcionesDuelo, Ring, falta } from './duelo';
 import { Boton, Confirmar, Interruptor, Opciones } from './piezas';
 import { type Borrador, fabricar } from './ruta';
@@ -29,7 +29,7 @@ function Fila({ titulo, a, b, na, nb, al, ver }: { titulo: string; a: number; b:
 const Dossier = ({ f, nombre, l }: { f: FichaPoder; nombre: string; l: Lado }) => <article class={`dossier lado-${l.toLowerCase()}`}><h2>{nombre}</h2><p class="tipo">{f.arquetipo}</p>{f.hazanas.length ? <><h3>Lo que ha demostrado</h3><ul>{f.hazanas.map((h, i) => <li key={i}>{h}</li>)}</ul></> : null}{f.debilidad ? <><h3>Punto débil</h3><p>{f.debilidad}</p></> : null}</article>;
 export function EstacionPoder() {
   const p = proyecto.value, w = p.poder, [web, busca] = useState(false), [seguro, pregunta] = useState(false), na = nombreDe(p, 'A'), nb = nombreDe(p, 'B'), va = !!obra.value;
-  const juzga = () => void fabricar({ desde: 'poder', hasta: 'poder', buscar: web }), reescribe = () => (p.planos.length ? pregunta(true) : void fabricar({ desde: 'reparto' }));
+  const juzga = () => void fabricar({ desde: 'poder', hasta: 'poder', buscar: web && poderes.value.web }), reescribe = () => (p.planos.length ? pregunta(true) : void fabricar({ desde: 'reparto' }));
   if (!w) return <><Cab titulo="Escala de poder">{va ? `${na} contra ${nb}. La app compara fuerza, velocidad, aguante, técnica, energía y estrategia.` : 'Aún no se ha medido a los luchadores.'}</Cab><Obra />{va ? null : <div class="fin"><Boton tono="principal" icono="rayo" disabled={!!falta(p)} onClick={() => void fabricar()}>Medir y escribir la pelea</Boton>{falta(p) ? <p>{falta(p)}</p> : null}</div>}</>;
   const g = w.ganador, gana = nombreDe(p, g);
   return <><Cab titulo={`Gana ${gana}`} acciones={hayClaude() ? <Boton icono="repetir" disabled={va} onClick={juzga}>Volver a medir</Boton> : null}>{`Probabilidad: ${w.prob} de cada 100 peleas. Mueve las barras si no estás de acuerdo y el resultado cambia solo.`}</Cab><Obra />
@@ -40,8 +40,8 @@ export function EstacionPoder() {
     </section>
     <section class="veredicto"><div><h2>Por qué</h2><p>{w.veredicto}</p></div>{w.clave ? <div><h2>Cómo se decide</h2><p>{w.clave}</p></div> : null}{w.condiciones.length ? <div><h2>Qué lo cambiaría</h2><ul>{w.condiciones.map((c, i) => <li key={i}>{c}</li>)}</ul></div> : null}</section>
     <section class="dossieres"><Dossier f={w.a} nombre={na} l="A" /><Dossier f={w.b} nombre={nb} l="B" /></section>
-    <div class="dos pie-poder"><Opciones titulo="Quién gana" valor={p.ajustes.resultado} op={[{ v: 'auto', t: 'La escala' }, { v: 'A', t: na.slice(0, 22) }, { v: 'B', t: nb.slice(0, 22) }] as const} al={(r) => { editar((q) => { q.ajustes.resultado = r; }); moverPoder(() => undefined, ''); }} />{hayClaude() ? <Interruptor titulo="Buscar datos en la web al volver a medir" que="Tarda un poco más y cita sus fuentes" valor={web} al={busca} /> : null}</div>
-    {w.fuentes?.length ? <p class="fuentes">Fuentes: {w.fuentes.map((f, i) => <span key={f.url}>{i ? ', ' : ''}<a href={f.url} target="_blank" rel="noreferrer">{f.titulo}</a></span>)}</p> : null}
+    <div class="dos pie-poder"><Opciones titulo="Quién gana" valor={p.ajustes.resultado} op={[{ v: 'auto', t: 'La escala' }, { v: 'A', t: na.slice(0, 22) }, { v: 'B', t: nb.slice(0, 22) }] as const} al={(r) => { editar((q) => { q.ajustes.resultado = r; }); moverPoder(() => undefined, ''); }} />{hayClaude() && poderes.value.web ? <Interruptor titulo="Buscar datos en la web al volver a medir" que="Tarda un poco más y cita sus fuentes" valor={web} al={busca} /> : null}</div>
+    {w.fuentes?.length ? <p class="fuentes">Fuentes: {w.fuentes.map((f, i) => <span key={f.url}>{i ? ', ' : ''}<a href={f.url}>{f.titulo}</a></span>)}</p> : null}
     <div class="fin">{p.planos.length ? <><Siguiente /><Boton icono="libro" disabled={va} onClick={reescribe}>Escribir el guion de nuevo con este resultado</Boton></> : <Boton tono="principal" icono="libro" disabled={va} onClick={reescribe}>Escribir la pelea</Boton>}</div>
     {seguro ? <Confirmar titulo="Escribir el guion de nuevo" texto="Se inventan otros luchadores y otro guion con este resultado. Las imágenes y los videos de esta versión dejan de verse. Puedes volver atrás con Deshacer." si="Escribir de nuevo" alNo={() => pregunta(false)} alSi={() => { pregunta(false); void fabricar({ desde: 'reparto' }); }} /> : null}</>;
 }

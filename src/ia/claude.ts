@@ -3,12 +3,15 @@ import { signal } from '@preact/signals';
 import { type OpSample, type RespSample, type Sample, errorPropio, usar } from '../nucleo/plataforma';
 import { leerJSON } from '../nucleo/json';
 
-let cliente: Sample | null = null; let buscado: Promise<Sample | null> | null = null;
-export const conectarClaude = (): Promise<Sample | null> => (buscado ??= usar('sample').then((s) => { cliente = s; listo.value = !!s; return s; }));
-const listo = signal(false);
+let cliente: Sample | null = null; let buscado: Promise<Sample | null> | null = null; const listo = signal(false);
+/** Lo que Claude puede hacer en esta cuenta: buscar en la web y mirar imágenes. Se pregunta una vez. */
+export const poderes = signal({ web: false, mirar: 0 });
+export const conectarClaude = (): Promise<Sample | null> => (buscado ??= usar('sample').then((s) => {
+  cliente = s; listo.value = !!s; void (async () => { try { const l = await s?.limits?.(); poderes.value = { web: !!l?.webSearch, mirar: l?.images ? Math.max(1, l.images.maxCount || 1) : 0 }; } catch { /* sin extras */ } })(); return s;
+}));
 /** Se puede leer desde la interfaz: se vuelve a pintar cuando Claude aparece. */
 export const hayClaude = (): boolean => listo.value;
-export const reiniciarClaude = (): void => { cliente = null; buscado = null; listo.value = false; };
+export const reiniciarClaude = (): void => { cliente = null; buscado = null; listo.value = false; poderes.value = { web: false, mirar: 0 }; };
 
 export interface Pedido { senal?: AbortSignal; alEscribir?: (texto: string) => void; imagenes?: Blob[]; nivel?: 'quick' | 'default' | 'complex'; buscar?: boolean }
 async function pedir(entrada: string, o: Pedido): Promise<RespSample> {

@@ -25,7 +25,7 @@ addEventListener('hashchange', () => { const q = location.hash === '#pelea' ? 'f
 export async function verEjemplo(): Promise<void> { pararObra(); tropiezo.value = null; await abrir(peleaEjemplo()); estacion.value = 6; entrar(); }
 export async function verPelea(id: string): Promise<boolean> {
   pararObra(); tropiezo.value = null;
-  try { if (!(await abrirGuardada(id))) { avisar('Esa pelea ya no está guardada.', 'mal'); return false; } entrar(); return true; } catch (e) { avisar(`No pude abrir la pelea. ${fallo(e, 'archivo').texto}`, 'mal'); return false; }
+  try { if (!(await abrirGuardada(id))) { avisar('Esa pelea ya no está guardada.', 'mal'); return false; } entrar(); return true; } catch (e) { avisar(`No pude abrir la pelea. ${fallo(e, 'guardado').texto}`, 'mal'); return false; }
 }
 /** Empieza una pelea nueva con lo que hay en la portada y pone la fábrica en marcha. */
 export async function armar(): Promise<void> {

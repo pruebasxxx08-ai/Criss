@@ -49,16 +49,13 @@ export const reloj = (f: number, fps = 24): string => {
 export const plural = (n: number, uno: string, varios: string): string => `${n.toLocaleString('es')} ${n === 1 ? uno : varios}`;
 export const megas = (b: number): string => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : `${(b / 1e6).toFixed(b < 1e7 ? 1 : 0).replace('.', ',')} MB`);
 
-export const base64ABlob = (b64: string, tipo: string): Blob => {
-  const limpio = b64.replace(/^data:[^,]*,/, '').replace(/\s+/g, ''), bin = atob(limpio), u = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-  return new Blob([u], { type: tipo });
+export const base64AU8 = (b64: string): Uint8Array<ArrayBuffer> => {
+  const bin = atob(b64.replace(/^data:[^,]*,/, '').replace(/\s+/g, '')), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u;
 };
-export const blobABase64 = async (b: Blob): Promise<string> => {
-  const u = new Uint8Array(await b.arrayBuffer()); let s = '';
-  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
-  return btoa(s);
-};
+export const u8ABase64 = (u: Uint8Array): string => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
+export const base64ABlob = (b64: string, tipo: string): Blob => new Blob([base64AU8(b64)], { type: tipo });
+export const blobABase64 = async (b: Blob): Promise<string> => u8ABase64(new Uint8Array(await b.arrayBuffer()));
 
 /** Recorre una lista con un máximo de trabajos a la vez. El primer error detiene lo que falta. */
 export async function enParalelo<T, R>(lista: readonly T[], maximo: number, hacer: (x: T, i: number) => Promise<R>): Promise<R[]> {

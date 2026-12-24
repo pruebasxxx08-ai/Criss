@@ -10,7 +10,7 @@ import { ordenFicha } from '../ia/dibujante';
 import { fotoFicha, pintarFicha } from '../montaje/bocetos';
 import { descargar } from '../montaje/exportar';
 import { pedirFicha } from '../motores/cola';
-import { Fuera, Generar, Tarea, Versiones, enMarcha } from './generar';
+import { Fuera, Generar, Tarea, Traer, Versiones, enMarcha } from './generar';
 import { Figura, Foto, useLienzo } from './lienzos';
 import { Boton, Campo, ColorDe, Copiar, Deslizador, Lista, Varias, elegirArchivos } from './piezas';
 import { Cab, Siguiente } from './taller';
@@ -22,7 +22,7 @@ function Ficha({ p, l }: { p: Proyecto; l: Luchador }) {
   const sube = (fs: File[]) => { if (!fs[0]) return; pon(true); meterFicha(l.lado, fs[0]).then(() => avisar(`Ficha de ${l.nombre} guardada.`, 'bien'), (e) => avisar(fallo(e, 'archivo').texto, 'mal')).finally(() => pon(false)); };
   const guarda = async () => { const r = await descargar(await fotoFicha(l), `guia-${nombreArchivo(l.nombre)}.jpg`); avisar(r.texto, r.bien ? 'bien' : 'mal'); };
   return <section class="ficha" aria-label={`Ficha de ${l.nombre}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); sube([...(e.dataTransfer?.files ?? [])]); }}>
-    <div class="hoja">{f ? (f.blob || f.portada ? <Foto r={f} alt={`Ficha de ${l.nombre}`} /> : <div class="lejos"><p>La ficha está lista en Kling.</p><Fuera r={f} /></div>) : <Guia l={l} />}</div>
+    <div class="hoja">{f ? (f.blob || f.portada ? <Foto r={f} alt={`Ficha de ${l.nombre}`} /> : <div class="lejos"><p>La ficha está lista en Kling.</p><div class="acciones"><Traer r={f} d={d} /><Fuera r={f} /></div></div>) : <Guia l={l} />}</div>
     <p class="pie">{f ? 'Esta ficha acompaña a cada dibujo para que el personaje salga siempre igual.' : 'Guía hecha por la app. Con una ficha dibujada en Kling, el personaje sale igual en todos los planos.'}</p>
     {l.tarea ? <Tarea t={l.tarea} d={d} /> : null}
     <div class="acciones"><Generar que="imagen" t={l.tarea} hacer={() => pedirFicha(l.lado)} tono={f ? 'normal' : 'principal'}>{f ? 'Dibujar otra' : 'Dibujar la ficha'}</Generar><Boton icono="subir" ocupado={va} disabled={va || enMarcha(l.tarea)} onClick={() => elegirArchivos('image/*', false, sube)}>Subir ficha</Boton><Copiar texto={() => ordenFicha(p, l)}>Copiar orden</Copiar><Boton icono="bajar" onClick={() => void guarda()}>Guardar guía</Boton></div>

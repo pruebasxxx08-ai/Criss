@@ -16,15 +16,22 @@ const cadena = (v: unknown): string => (typeof v === 'string' ? v : typeof v ===
 /** Lee un campo sin importar si viene en camelCase o snake_case. */
 const campo = (o: Record<string, unknown>, k: string): unknown => o[k] ?? o[k.replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())];
 
+/** Cuántas imágenes caben juntas. Kling lo dice con un número, un objeto o reglas según lo que se envía. */
+function leerTope(x: Record<string, unknown>): number {
+  const c = campo(x, 'combinedItemCap'), uno = (v: unknown): number => { const o = obj(v), n = Number(typeof v === 'object' ? campo(o, 'maxItems') : v); return n > 0 ? n : Infinity; };
+  // De las reglas con condición solo cuentan las que se cumplen al enviar imágenes y ningún video.
+  const reglas = lista(campo(x, 'combinedItemCaps')).map(obj).filter((o) => { const con = lista(campo(o, 'whenAnyInputPrefixes')).map(cadena); return !con.length || con.some((p) => /image|input/i.test(p)); });
+  return Math.min(uno(c), ...reglas.map(uno));
+}
 export function leerModelos(v: unknown): Cuenta['modelos'] {
   const m = obj(campo(obj(v), 'availableModels')), r: Cuenta['modelos'] = {};
   for (const t of T) {
     const l = lista(m[t]).map(obj).map((x): Modelo => {
-      const tope = Number(campo(x, 'combinedItemCap'));
+      const tope = leerTope(x);
       return {
         model: cadena(x.model), alias: cadena(x.alias) || cadena(x.model), que: cadena(x.description),
         args: lista(x.arguments).map(obj).map((a) => { const d = cadena(a.default), vs = lista(campo(a, 'allowedValues')).map(cadena).filter(Boolean); return { name: cadena(a.name), required: a.required === true, ...(d ? { def: d } : {}), ...(vs.length ? { valores: vs } : {}) }; }).filter((a) => a.name),
-        casillas: lista(x.inputs).map(obj).map((i) => ({ name: cadena(i.name), required: i.required === true })).filter((i) => i.name), ...(tope > 0 ? { tope } : {}),
+        casillas: lista(x.inputs).map(obj).map((i) => ({ name: cadena(i.name), required: i.required === true })).filter((i) => i.name), ...(Number.isFinite(tope) ? { tope } : {}),
       };
     }).filter((x) => x.model);
     if (l.length) r[t] = l;
@@ -51,18 +58,23 @@ export interface Deseos { prompt: string; formato: string; segundos?: number; ca
 const num = (s: string): number => parseFloat(s.replace(/[^\d.]/g, ''));
 /** El valor permitido más cercano por arriba (mejor que sobre a que falte). */
 export const cercano = (valores: readonly string[], n: number): string => { const o = [...valores].filter((v) => Number.isFinite(num(v))).sort((a, b) => num(a) - num(b)); return o.find((v) => num(v) >= n) ?? o[o.length - 1] ?? String(n); };
-const esCalidad = (n: string): boolean => /resolution|quality|^mode$/i.test(n), esFormato = (n: string): boolean => /aspect|ratio/i.test(n), esDur = (n: string): boolean => /duration|seconds/i.test(n), esSonido = (n: string): boolean => /audio|sound/i.test(n) && !/keep|original/i.test(n), esCuantas = (n: string): boolean => /count|^n$|number/i.test(n);
+// Ojo: «duration» lleva dentro «ratio», así que la duración se mira siempre antes que el formato.
+export const esDur = (n: string): boolean => /duration|seconds/i.test(n), esFormato = (n: string): boolean => !esDur(n) && /aspect|ratio/i.test(n), esCalidad = (n: string): boolean => /resolution|quality|^mode$/i.test(n), esSonido = (n: string): boolean => /audio|sound/i.test(n) && !/keep|original/i.test(n);
+const esCuantas = (n: string): boolean => /count|^n$|number/i.test(n);
 export const calidades = (m: Modelo): string[] => m.args.find((a) => esCalidad(a.name))?.valores ?? [];
-export const duraciones = (m: Modelo): string[] => m.args.find((a) => esDur(a.name))?.valores ?? [];
+/** Los segundos que admite un modelo, de menos a más. Vacío si acepta cualquiera. */
+export const duraciones = (m: Modelo): number[] => (m.args.find((a) => esDur(a.name))?.valores ?? []).map(num).filter((n) => n > 0).sort((a, b) => a - b);
+/** La calidad que se pedirá de verdad: la elegida si existe; si no, la que trae el modelo. */
+export const calidadDe = (m: Modelo, elegida: string): string => { const a = m.args.find((x) => esCalidad(x.name)); return !a ? '' : elegida && (!a.valores || a.valores.includes(elegida)) ? elegida : a.def ?? (a.required ? a.valores?.[0] ?? '' : ''); };
 /** Rellena los ajustes del modelo con lo que necesita el plano. Lo que no entiende lo deja como diga Kling. */
 export function rellenar(m: Modelo, d: Deseos): { name: string; value: string }[] {
   const r: { name: string; value: string }[] = [];
   for (const a of m.args) {
     let v: string | undefined; const vs = a.valores;
     if (a.name === 'prompt') v = d.prompt;
+    else if (esDur(a.name)) v = d.segundos === undefined ? a.def : vs ? cercano(vs, d.segundos) : String(Math.max(3, Math.round(d.segundos)));
     else if (esFormato(a.name)) v = !vs || vs.includes(d.formato) ? d.formato : vs.includes('auto') ? 'auto' : a.def;
-    else if (esDur(a.name) && d.segundos !== undefined) v = vs ? cercano(vs, d.segundos) : String(Math.max(3, Math.round(d.segundos)));
-    else if (esCalidad(a.name)) v = d.calidad && (!vs || vs.includes(d.calidad)) ? d.calidad : a.def;
+    else if (esCalidad(a.name)) v = calidadDe(m, d.calidad ?? '');
     else if (esSonido(a.name) && d.sonido !== undefined) { const q = vs?.find((x) => (d.sonido ? /^(true|on|yes)$/i : /^(false|off|no)$/i).test(x)); v = vs ? q ?? a.def : String(d.sonido); }
     else if (esCuantas(a.name)) v = vs && !vs.includes('1') ? a.def : '1';
     else v = a.def;
@@ -111,5 +123,7 @@ export function leerEstado(v: unknown): Estado {
   return { fase, obras, mensaje: cadena(d.message) || cadena(campo(d, 'errorMessage')) || cadena(d.error), ...(Number.isFinite(c) && c > 0 ? { creditos: c } : {}) };
 }
 export const consultar = async (servidor: string, id: string, senal?: AbortSignal): Promise<Estado> => leerEstado(datos(await llamar(servidor, 'query_tasks', { generationId: id }, senal)));
+/** Kling ya no conoce ese trabajo: seguir preguntando no sirve. */
+export const esPerdido = (m: string): boolean => /not found|verify the generation|no existe/i.test(m);
 /** El plan no incluye esa opción. No se cobró y repetir no sirve. */
 export const esDePlan = (m: string): boolean => /account tier|membership|not available for the current/i.test(m);

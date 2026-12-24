@@ -1,7 +1,8 @@
 // Guarda peleas y archivos. Usa la base de datos de claude.ai; si no existe, el navegador; si tampoco, la memoria.
-import { type Assets, type Db, errorPropio, usar } from './plataforma';
+import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
+import { type Assets, type Db, type Snap, errorPropio, usar } from './plataforma';
 import type { Aspecto, Proyecto, Recurso } from './tipos';
-import { espera, uid } from './util';
+import { base64AU8, espera, u8ABase64, uid } from './util';
 import { obj, validarAspecto, validarProyecto } from './validar';
 
 export interface Cara { nombre: string; aspecto: Aspecto }
@@ -29,15 +30,23 @@ let db: Db | null = null, assets: Assets | null = null; let lista: Promise<Donde
 /** Averigua dónde se puede guardar. Espera como mucho unos segundos a que claude.ai conteste. */
 export const conectar = (limite = 9000): Promise<Donde> => (lista ??= (async () => {
   const todo = Promise.all([usar('db').then((x) => { db = x; }), usar('assets').then((x) => { assets = x; })]);
-  await Promise.race([todo, espera(limite)]);
+  await Promise.race([todo, espera(limite)]); if (!db) void todo.then(() => { if (db) for (const f of tarde) f(); });
   return db ? 'cuenta' : (await idb()) ? 'navegador' : 'memoria';
 })());
+/** Avisa si la cuenta contesta después del límite: hay que volver a leer la lista. */
+const tarde = new Set<() => void>(); export const alLlegarCuenta = (f: () => void): void => { tarde.add(f); };
 export const donde = (): Donde => (db ? 'cuenta' : abierta ? 'navegador' : 'memoria');
 export const reiniciarAlmacen = (): void => { db = null; assets = null; lista = null; };
 
 // ---------- peleas ----------
 // Cada pelea es un documento con su JSON dentro. Los dibujos a mano van aparte porque pueden pesar mucho.
-const TOPE = 235_000;
+// Un documento admite 256 KiB ya escrito; si no cabe tal cual, va comprimido (ocupa unas cinco veces menos).
+const TOPE = 250_000, bytes = (o: unknown): number => new TextEncoder().encode(JSON.stringify(o)).length;
+/** El documento listo para guardar, o null si no cabe ni comprimido. */
+export function empacar(texto: string, resto: object = {}): Record<string, unknown> | null {
+  const a = { ...resto, json: texto }; if (bytes(a) <= TOPE) return a; const z = { ...resto, z: u8ABase64(deflateSync(strToU8(texto), { level: 7 })) }; return bytes(z) <= TOPE ? z : null;
+}
+export function desempacar(d: unknown): string | null { const o = obj(d); if (typeof o.json === 'string') return o.json; if (typeof o.z !== 'string') return null; try { return strFromU8(inflateSync(base64AU8(o.z))); } catch { return null; } }
 const partir = (p: Proyecto): { cuerpo: string; trazos: string } => {
   const tr: Record<string, unknown> = {};
   const c = { ...p, planos: p.planos.map((x) => { if (Object.keys(x.trazos).length) tr[x.id] = x.trazos; return { ...x, trazos: {} }; }) };
@@ -45,16 +54,20 @@ const partir = (p: Proyecto): { cuerpo: string; trazos: string } => {
 };
 export const fichaDe = (p: Proyecto): Ficha => ({ id: p.id, titulo: p.titulo || [p.a, p.b].filter(Boolean).join(' contra ') || 'Pelea sin nombre', a: p.a, b: p.b, actualizado: p.actualizado, planos: p.planos.length, ...(p.ejemplo ? { ejemplo: true } : {}), ...(p.luchadores ? { caras: p.luchadores.map((l) => ({ nombre: l.nombre, aspecto: l.aspecto })) as [Cara, Cara] } : {}) });
 const carasDe = (v: unknown): Pick<Ficha, 'caras'> => { const l = Array.isArray(v) ? v.map(obj) : []; return l.length === 2 ? { caras: l.map((x, i) => ({ nombre: String(x.nombre ?? '').slice(0, 40), aspecto: validarAspecto(x.aspecto, i) })) as [Cara, Cara] } : {}; };
-const bytes = (s: string): number => new TextEncoder().encode(s).length;
+/** Peleas que quedaron en este navegador porque la cuenta aún no contestaba. */
+const enNavegador = new Map<string, number>();
+const locales = async (): Promise<Record<string, unknown>[]> => { const l = ((await local<unknown[]>('peleas', 'readonly', (s) => s.getAll()).catch(() => undefined)) ?? []).map(obj); enNavegador.clear(); for (const x of l) if (typeof x.id === 'string') enNavegador.set(x.id, Number(x.actualizado) || 0); return l; };
+/** Lee un documento. Si llega de una copia vieja del navegador, pregunta otra vez para no pisar lo que se hizo en otro aparato. */
+async function leerDoc(r: string): Promise<Snap> { const d = db!.doc(r); let s = await d.get(); if (s.metadata?.fromCache) { await espera(900); s = await d.get(); } return s; }
 
 export async function guardarPelea(p: Proyecto): Promise<Donde> {
   await conectar(); const { cuerpo, trazos } = partir(p), f = fichaDe(p);
   if (db) {
-    if (bytes(cuerpo) > TOPE) throw errorPropio('Esta pelea es demasiado larga para guardarla entera. Quita planos o acorta textos.', 'too_large');
-    await db.doc(`peleas/${p.id}`).set({ ...f, json: cuerpo });
-    if (trazos) { if (bytes(trazos) > TOPE) throw errorPropio('Hay demasiados dibujos a mano para guardarlos todos. Borra algunos trazos.', 'too_large'); await db.doc(`trazos/${p.id}`).set({ json: trazos }); }
+    const d = empacar(cuerpo, f), t = trazos ? empacar(trazos) : null; if (!d) throw errorPropio('Esta pelea es demasiado larga para guardarla entera. Quita planos o acorta textos.', 'too_large');
+    await db.doc(`peleas/${p.id}`).set(d);
+    if (trazos) { if (!t) throw errorPropio('Hay demasiados dibujos a mano para guardarlos todos. Borra algunos trazos.', 'too_large'); await db.doc(`trazos/${p.id}`).set(t); conTrazos.add(p.id); }
     else if (conTrazos.has(p.id)) await db.doc(`trazos/${p.id}`).set({ json: '' });
-    if (trazos) conTrazos.add(p.id); return 'cuenta';
+    if (enNavegador.delete(p.id)) await local('peleas', 'readwrite', (s) => s.delete(p.id)).catch(() => undefined); return 'cuenta';
   }
   const todo = JSON.stringify(p); memoria.peleas.set(p.id, todo);
   try { if (await idb()) { await local('peleas', 'readwrite', (s) => s.put({ ...f, json: todo }, p.id)); return 'navegador'; } } catch { /* queda en memoria */ }
@@ -63,9 +76,9 @@ export async function guardarPelea(p: Proyecto): Promise<Donde> {
 const conTrazos = new Set<string>();
 
 export async function leerPelea(id: string): Promise<Proyecto | null> {
-  await conectar(); let j: unknown, tr: unknown;
-  if (db) { const s = await db.doc(`peleas/${id}`).get(); if (!s.exists) return null; j = s.data()?.json; try { const t = await db.doc(`trazos/${id}`).get(); tr = t.exists ? t.data()?.json : ''; } catch { tr = ''; } }
-  else j = obj(await local<unknown>('peleas', 'readonly', (s) => s.get(id)).catch(() => undefined)).json ?? memoria.peleas.get(id);
+  await conectar(); let j: unknown, tr: unknown; const s = db ? await leerDoc(`peleas/${id}`) : null, d = s?.exists ? s.data() : undefined;
+  if (db && d && !((enNavegador.get(id) ?? 0) > Number(d.actualizado))) { j = desempacar(d); const t = await leerDoc(`trazos/${id}`); tr = t.exists ? desempacar(t.data()) : ''; }
+  else j = obj(await local<unknown>('peleas', 'readonly', (q) => q.get(id)).catch(() => undefined)).json ?? memoria.peleas.get(id);
   if (typeof j !== 'string') return null;
   const o = JSON.parse(j) as { planos?: { id: string; trazos: unknown }[] };
   if (typeof tr === 'string' && tr) { conTrazos.add(id); const t = JSON.parse(tr) as Record<string, unknown>; for (const x of o.planos ?? []) if (t[x.id]) x.trazos = t[x.id]; }
@@ -73,8 +86,9 @@ export async function leerPelea(id: string): Promise<Proyecto | null> {
 }
 export async function listarPeleas(): Promise<Ficha[]> {
   await conectar(); let r: unknown[];
-  if (db) r = (await db.collection('peleas').get()).docs.map((d) => d.data());
-  else { r = (await local<unknown[]>('peleas', 'readonly', (s) => s.getAll()).catch(() => undefined)) ?? []; if (!r.length) r = [...memoria.peleas.values()].map((j) => fichaDe(JSON.parse(j) as Proyecto)); }
+  const l = await locales();
+  if (db) { r = (await db.collection('peleas').get()).docs.map((d) => d.data()); const ya = new Map(r.map((x) => [String(obj(x).id), Number(obj(x).actualizado) || 0])); for (const x of l) { const n = ya.get(String(x.id)); if (n === undefined) r.push(x); else if ((Number(x.actualizado) || 0) > n) r = [...r.filter((y) => obj(y).id !== x.id), x]; } }
+  else r = l.length ? l : [...memoria.peleas.values()].map((j) => fichaDe(JSON.parse(j) as Proyecto));
   return r.map(obj).filter((x) => typeof x.id === 'string' && x.id).map((x) => ({ id: String(x.id), titulo: String(x.titulo ?? 'Pelea'), a: String(x.a ?? ''), b: String(x.b ?? ''), actualizado: Number(x.actualizado) || 0, planos: Number(x.planos) || 0, ...(x.ejemplo === true ? { ejemplo: true } : {}), ...carasDe(x.caras) })).sort((x, y) => y.actualizado - x.actualizado);
 }
 export const recursosDe = (p: Proyecto): Recurso[] => [...(p.luchadores ?? []).flatMap((l) => [...l.fichas, ...(l.ficha ? [l.ficha] : [])]), ...p.planos.flatMap((x) => [...x.imagenes, ...x.videos, ...(x.imagen ? [x.imagen] : []), ...(x.video ? [x.video] : [])])];
@@ -82,9 +96,9 @@ export const blobsDe = (p: Proyecto): string[] => [...new Set(recursosDe(p).flat
 /** Borra una pelea y los archivos que solo usaba ella. */
 export async function borrarPelea(p: { id: string }, enUso: ReadonlySet<string> = new Set()): Promise<void> {
   await conectar(); const q = await leerPelea(p.id).catch(() => null);
-  if (db) { await db.doc(`peleas/${p.id}`).delete(); if (conTrazos.has(p.id)) await db.doc(`trazos/${p.id}`).delete().catch(() => undefined); }
-  else await local('peleas', 'readwrite', (s) => s.delete(p.id)).catch(() => undefined);
-  memoria.peleas.delete(p.id); if (q) for (const b of blobsDe(q)) if (!enUso.has(b)) await borrarArchivo(b).catch(() => undefined);
+  if (db) { await db.doc(`peleas/${p.id}`).delete(); if (conTrazos.delete(p.id)) await db.doc(`trazos/${p.id}`).delete().catch(() => undefined); }
+  if (!db || enNavegador.has(p.id)) await local('peleas', 'readwrite', (s) => s.delete(p.id)).catch(() => undefined);
+  enNavegador.delete(p.id); memoria.peleas.delete(p.id); if (q) for (const b of blobsDe(q)) if (!enUso.has(b)) await borrarArchivo(b).catch(() => undefined);
 }
 
 // ---------- archivos ----------
@@ -122,6 +136,11 @@ export async function urlArchivo(id: string): Promise<string> {
 export async function borrarArchivo(id: string): Promise<void> {
   const k = id.slice(2); copia.delete(id); const u = urls.get(id); if (u) { URL.revokeObjectURL(u); urls.delete(id); }
   if (id.startsWith('n:')) await assets?.delete(k); else if (id.startsWith('l:')) await local('archivos', 'readwrite', (s) => s.delete(k)); else memoria.archivos.delete(k);
+}
+/** Sube a la cuenta los archivos que quedaron solo en este navegador. Devuelve qué identificador cambia por cuál. */
+export async function subirLocales(ids: readonly string[]): Promise<Map<string, string>> {
+  const r = new Map<string, string>(); await conectar(); if (!assets) return r;
+  for (const id of ids) if (!id.startsWith('n:')) try { r.set(id, await guardarArchivo(await leerArchivo(id))); } catch { /* sigue donde estaba */ } return r;
 }
 export async function espacio(): Promise<{ usado: number; total: number } | null> {
   await conectar(); if (!assets) return null; try { const u = (await assets.list()).usage; return { usado: u.bytes, total: u.maxBytes }; } catch { return null; }

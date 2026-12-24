@@ -1,10 +1,10 @@
 // Botones y estados de lo que se pide a Kling: precio a la vista, trabajo en marcha y qué hacer si falla.
 import { useState } from 'preact/hooks';
 import type { Proyecto, Recurso, TareaGen } from '../nucleo/tipos';
-import { avisar } from '../nucleo/estado';
+import { avisar, proyecto } from '../nucleo/estado';
 import { fallo } from '../nucleo/plataforma';
 import { segundos } from '../nucleo/util';
-import { type Destino, conectarKling, kling, precio, quitarTarea } from '../motores/cola';
+import { type Destino, ayudas, conectarKling, kling, precio, preguntarOtraVez, quitarTarea, traer } from '../motores/cola';
 import { Boton, Icono, type NombreIcono } from './piezas';
 import { Clip, Foto } from './lienzos';
 import { panel } from './ruta';
@@ -14,7 +14,7 @@ const PASO: Record<TareaGen['estado'], string> = { enviando: 'Enviando a Kling',
 export const enMarcha = (t: TareaGen | undefined): boolean => !!t && t.estado !== 'error' && t.estado !== 'dudoso';
 export function Tarea({ t, d }: { t: TareaGen; d: Destino }) {
   const va = enMarcha(t), s = useReloj(va ? t.desde : null);
-  return <div class={`tarea ${t.estado}`} role={va ? undefined : 'alert'}>{va ? <span class="giro" aria-hidden="true" /> : <Icono n="alerta" t={18} />}<p>{va ? `${t.estado === 'trayendo' && t.mensaje ? t.mensaje : PASO[t.estado]}. ${segundos(s)}` : t.mensaje ?? PASO[t.estado]}{kling.value.fase !== 'lista' && va && t.id ? ' Conecta Kling para recogerlo.' : ''}</p>{va ? null : <button type="button" onClick={() => quitarTarea(d)}>{t.estado === 'dudoso' ? 'Ya lo miré' : 'Entendido'}</button>}</div>;
+  return <div class={`tarea ${t.estado}`} role={va ? undefined : 'alert'}>{va ? <span class="giro" aria-hidden="true" /> : <Icono n="alerta" t={18} />}<p>{va ? `${t.estado === 'trayendo' && t.mensaje ? t.mensaje : PASO[t.estado]}. ${segundos(s)}` : t.mensaje ?? PASO[t.estado]}{kling.value.fase !== 'lista' && va && t.id ? ' Conecta Kling para recogerlo.' : ''}</p>{va ? null : <span class="dos-botones">{t.estado === 'dudoso' && t.id ? <button type="button" onClick={() => preguntarOtraVez(d)}>Preguntar otra vez</button> : null}<button type="button" onClick={() => quitarTarea(d)}>{t.estado === 'dudoso' ? 'Ya lo miré' : 'Entendido'}</button></span>}</div>;
 }
 export const costo = (que: 'imagen' | 'video', seg = 0, veces = 1): string => { const n = precio(que, seg); return n === null ? '' : `${(n * veces).toLocaleString('es')} ${n * veces === 1 ? 'crédito' : 'créditos'}`; };
 /** Botón que gasta créditos. Dice el último precio conocido y nunca se repite solo. */
@@ -29,5 +29,11 @@ export function Versiones({ l, elegida, al, titulo, quitar }: { l: Recurso[]; el
   return <fieldset class="versiones"><legend>{titulo}</legend><div>{l.map((r, i) => <div key={r.id} class={r.id === elegida?.id ? 'si' : ''}><button type="button" aria-pressed={r.id === elegida?.id} aria-label={`Versión ${i + 1}${r.nombre ? `, ${r.nombre}` : ''}`} onClick={() => al(r)}>{r.tipo === 'video' ? <Clip r={r} alt="" /> : <Foto r={r} alt="" />}<span>{i + 1}</span></button>{quitar && r.id !== elegida?.id ? <Boton solo={`Borrar la versión ${i + 1}`} tono="suave" chico icono="borrar" onClick={() => quitar(r)} /> : null}</div>)}</div></fieldset>;
 }
 /** Dónde abrir en Kling un resultado que todavía no está dentro de la app. */
-export const Fuera = ({ r }: { r: Recurso }) => (r.url && !r.blob ? <a class="fuera" href={r.url} target="_blank" rel="noreferrer"><Icono n="enlace" t={18} />Abrir en Kling</a> : null);
+export const Fuera = ({ r }: { r: Recurso }) => (r.url && !r.blob ? <a class="fuera" href={r.url}><Icono n="enlace" t={18} />Abrir en Kling</a> : null);
+/** Mete en la app un resultado que se quedó en Kling. No gasta créditos. */
+export function Traer({ r, d }: { r: Recurso; d: Destino }) {
+  const [va, pon] = useState(''); if (!r.url || r.blob || !ayudas.value.puente) return null;
+  const trae = async () => { pon('Trayéndolo'); try { await traer(proyecto.value.id, d, r, pon); avisar('Ya está en la app.', 'bien'); } catch (e) { avisar(fallo(e, 'conector', 'Cardboard').texto, 'mal'); } finally { pon(''); } };
+  return <Boton chico icono="bajar" ocupado={!!va} disabled={!!va} onClick={() => void trae()}>{va || 'Traerlo a la app'}</Boton>;
+}
 export const nombreCorto = (p: Proyecto, l: 'A' | 'B'): string => p.luchadores?.[l === 'A' ? 0 : 1].nombre ?? l;

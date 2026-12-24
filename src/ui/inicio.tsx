@@ -1,10 +1,9 @@
 // Portada: el duelo en grande y tus peleas guardadas.
 import { useMemo, useState } from 'preact/hooks';
-import { avisar, cargarLista, guardado, peleas, proyecto } from '../nucleo/estado';
+import { avisar, cargarLista, guardado, peleas, soltar } from '../nucleo/estado';
 import { type Ficha, borrarPelea, fichaDe } from '../nucleo/almacen';
 import { peleaEjemplo } from '../nucleo/ejemplo';
 import { fallo } from '../nucleo/plataforma';
-import { proyectoNuevo } from '../nucleo/validar';
 import { plural } from '../nucleo/util';
 import { BotonAzar, OpcionesDuelo, Ring, falta } from './duelo';
 import { Cartel, Cine } from './lienzos';
@@ -34,6 +33,6 @@ export function Inicio() {
         : <div class="muestra"><Cine p={demo} quieto={190} titulo="La pelea de ejemplo en movimiento" /><div><h3>{demo.titulo}</h3><p>Es la pelea de ejemplo, en boceto y con sonido. Ábrela para ver cómo se monta y toca lo que quieras.</p><p>Las tuyas se guardan solas y salen aquí.</p><Boton icono="play" onClick={() => void verEjemplo()}>Ver la pelea de ejemplo</Boton></div></div>}
       {guardado.value.donde === 'memoria' ? <p class="nota"><Icono n="alerta" t={18} />Este navegador no deja guardar. Las peleas se pierden al cerrar la página.</p> : null}
     </section>
-    {fuera ? <Confirmar titulo="Borrar esta pelea" texto={`«${fuera.titulo}» se borra con sus imágenes y sus videos. No se puede recuperar.`} si="Borrar" alNo={() => echar(null)} alSi={() => { const f = fuera; echar(null); void borrarPelea(f).then(() => { peleas.value = (peleas.value ?? []).filter((x) => x.id !== f.id); if (proyecto.value.id === f.id) proyecto.value = proyectoNuevo(); avisar('Pelea borrada.', 'bien'); }, (e) => { avisar(`No pude borrarla. ${fallo(e, 'archivo').texto}`, 'mal'); void cargarLista(); }); }} /> : null}
+    {fuera ? <Confirmar titulo="Borrar esta pelea" texto={`«${fuera.titulo}» se borra con sus imágenes y sus videos. No se puede recuperar.`} si="Borrar" alNo={() => echar(null)} alSi={() => { const f = fuera; echar(null); void soltar(f.id).then(() => borrarPelea(f)).then(() => { peleas.value = (peleas.value ?? []).filter((x) => x.id !== f.id); avisar('Pelea borrada.', 'bien'); }, (e) => { avisar(`No pude borrarla. ${fallo(e, 'guardado').texto}`, 'mal'); void cargarLista(); }); }} /> : null}
   </main>;
 }
