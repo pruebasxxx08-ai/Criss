@@ -89,8 +89,8 @@ export function ordenImagen(p: Proyecto, x: Plano, refs: Ref[] = []): string {
   }
   const ls = p.luchadores!, e = p.escenario!, s = ESTILO[p.ajustes.estilo], v = vistaDe(x), que = x.imagenEn || x.descripcion, cerca = v !== 'cuerpo';
   const en = enPantalla(x), marco = /^\W*(extreme |low |tight |very )*(macro|close)/i.test(que) ? '' : `${v === 'pieza' ? 'Extreme macro close-up of one detail' : (en.length > 1 && ENC_DOS[x.encuadre]) || ENC[x.encuadre]}. `;
-  // Sin esta línea aparecen cuchillas sueltas y armas repetidas.
-  const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each fighter has exactly one weapon, no loose blades.' : `Exactly one weapon, held by fighter ${arman[0]}, no loose blades.`;
+  // Sin esta línea aparecen cuchillas sueltas, armas repetidas y una espada en la mano de quien pelea a puño.
+  const arman = en.filter((l) => ls[l === 'A' ? 0 : 1].aspecto.arma !== 'ninguna'), armas = cerca || !en.length ? '' : !arman.length ? 'Bare hands, no weapons.' : arman.length === 2 ? 'Each fighter has exactly one weapon, no loose blades.' : `Exactly one weapon, held by fighter ${arman[0]}${en.length > 1 ? `; the hands of fighter ${arman[0] === 'A' ? 'B' : 'A'} are empty` : ''}, no loose blades.`;
   const fichas = refs.length ? `Reference images: ${refs.map((r, i) => `image ${i + 1} is ${PAPEL[r]}`).join('; ')}.${refs.some((r) => /[AB]$/.test(r)) ? ` Copy ${refs.some((r) => r.startsWith('cara')) ? 'face, hair, skin and eye colors' : 'face, hair, outfit and colors'} exactly from ${refs.some((r) => r.startsWith('cara')) ? 'them' : 'the character sheets'}.` : ''}` : '';
   return [
     x.tono === 'recuerdo' ? RECUERDO : s.en, `${marco}${punto(marco ? que : que.trim().replace(/^[a-z]/, (l) => l.toUpperCase()))} ${LLENA[v]}`.trim(),
