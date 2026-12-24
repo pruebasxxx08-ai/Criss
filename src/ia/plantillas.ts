@@ -124,7 +124,10 @@ const M: Record<Accion, Molde[]> = {
     { t: 'Contacto', d: 'Solo se ve el punto donde se tocan.', im: 'extreme close view of the point where the attacks of fighter A and fighter B touch, cracks of light bursting around it in every direction', mo: '', e: 'detalle', c: 'temblor', s: 0.25, ef: [], so: ['golpe_fuerte'] },
   ],
   cartel: [{ t: 'Fin', d: 'Pantalla en negro.', im: '', mo: '', e: 'general', c: 'fija', s: 1.7, ef: [], so: ['silencio'] }],
-  final: [{ t: 'Quien queda en pie', d: '{q} respira de pie mientras el polvo baja. {r} no se levanta.', im: 'fighter {Q} stands exhausted among broken ground with loose arms, fighter {R} lies on the back in a crater behind, low light behind them, dust settling', mo: 'fighter {Q} breathes heavily, shoulders rising and falling, and slowly lowers the head, hair and clothes sway, dust drifts down through the light', e: 'general', c: 'alejar', s: 4, ef: ['polvo'], so: ['viento'] }],
+  final: [
+    { t: 'Quien queda en pie', d: '{q} respira de pie mientras el polvo baja. {r} no se levanta.', im: 'fighter {Q} stands alone and exhausted among broken ground with loose arms, shoulders low, head bowed, clothes moving in the wind, low light behind, dust settling into a wide crater', mo: 'fighter {Q} breathes heavily, shoulders rising and falling, and slowly lowers the head, hair and clothes sway, dust drifts down through the light', e: 'entero', c: 'alejar', s: 4, ef: ['polvo'], so: ['viento'] },
+    { t: 'Se marcha', d: '{q} se aleja despacio sin mirar atrás.', im: 'seen from behind, fighter {Q} walks away over the broken ground with one hand holding the other arm, a long shadow stretching toward the viewer, low light ahead, dust settling', mo: 'fighter {Q} walks away with slow heavy steps, the shoulders sway, clothes and hair move in the wind, dust drifts through the light', e: 'general', c: 'fija', s: 4, ef: ['polvo'], so: ['viento', 'pasos'] },
+  ],
 };
 const FRASES: Record<'tension' | 'duro' | 'vuelta', string[]> = { tension: ['Si parpadeas, se acaba.', 'Pensé que serías más alto.', 'No he venido a hablar.', 'Un paso más y no hay vuelta.'], duro: ['¿Eso era todo?', 'Todavía no he empezado.', 'Vas a tener que hacerlo mejor.', 'Te oigo respirar.'], vuelta: ['Ahora me toca a mí.', 'Gracias. Ya sé cómo peleas.', 'Este es el último.', 'Mira bien. Solo sale una vez.'] };
 
