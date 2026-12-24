@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { type Plano, type Proyecto, conClip, conDibujo } from '../../src/nucleo/tipos';
 import { proyectoNuevo, validarPlano, validarProyecto } from '../../src/nucleo/validar';
 import { poderLocal, repartoLocal, guionLocal } from '../../src/ia/plantillas';
-import { peleaEjemplo } from '../../src/nucleo/ejemplo';
+import { guionEjemplo, peleaEjemplo } from '../../src/nucleo/ejemplo';
+import { esDeMuestra, urlMuestra } from '../../src/nucleo/muestra';
 import { type Pulso, golpeEn } from '../../src/montaje/compas';
 import { ordenImagen, vistaDe } from '../../src/ia/dibujante';
 import { type OpTaller, abrirZip, armarPedido, crc32, escribir, leerManifiesto, medidaClip, pendientes, semilla } from '../../src/motores/gratis';
@@ -30,7 +31,7 @@ describe('el pedido al taller gratis', () => {
   it('un pedido cortado se nota', () => { const t = armarPedido(pelea(30), TODO).texto; for (const malo of [t.slice(0, -40), t.slice(0, 200) + t.slice(210)]) expect(enPython('try:\n    taller.leer_pedido(t); print("entra")\nexcept taller.Aviso as e:\n    print(e)', malo)).toContain('cortado'); });
   it('lo que escribiste en la portada nunca llega a los dibujos', () => { for (const [a, b] of [['Zafira del Norte', 'Orlán Quebracho'], ['Tormenta', 'El Gran Quebrantahuesos']] as const) { const q = armarPedido(pelea(60, a, b), TODO), t = JSON.stringify([q.orden.fichas, q.orden.planos]).toLowerCase(); for (const n of [a, b]) expect(t).not.toContain(n.toLowerCase()); } });
   it('cabe en el lector de texto del dibujante, y el taller añade lo que pide cada animador', () => {
-    const q = armarPedido(peleaEjemplo(), TODO); for (const x of q.orden.planos) { expect(x.img.split(/\s+/).length, x.img).toBeLessThan(360); expect(x.vid ?? '').not.toMatch(/score|Japanese anime style/); }
+    const q = armarPedido(guionEjemplo(), TODO); for (const x of q.orden.planos) { expect(x.img.split(/\s+/).length, x.img).toBeLessThan(360); expect(x.vid ?? '').not.toMatch(/score|Japanese anime style/); }
     const [gen, sora] = JSON.parse(enPython("p = taller.leer_pedido(t)\nprint(json.dumps([[taller.orden_de(x, taller.CATALOGO[m]) for x in p['planos'] if x['f']] for m in ('animegen', 'anisora')]))", q.texto)) as [string[], string[]]; expect(gen.length).toBeGreaterThan(20);
     for (const t of gen) expect(t).toMatch(/^Japanese anime style, /); for (const t of sora) expect(t).toMatch(/aesthetic score: 5\.5\. motion score: [34]\.0\. There is no text in the video\.$/); expect(new Set(sora.map((t) => /motion score: (\S+)/.exec(t)![1])).size).toBe(2);
   });
@@ -48,7 +49,7 @@ describe('el pedido al taller gratis', () => {
   });
   it('un impacto se dibuja con tinta y sin fichas, y los colores del plano llegan al dibujante', () => { const p = pelea(60), q = armarPedido(p, TODO), de = (id: string) => q.orden.planos.find((x) => x.id === id)!; for (const x of p.planos) { if (x.accion === 'cartel') { expect(de(x.id)).toBeUndefined(); continue; } const o = de(x.id); if (x.accion === 'impacto') { expect(o.ref).toEqual([]); expect(o.f).toBeUndefined(); expect(o.img).toMatch(/impact frame/); } if (x.tono === 'dorado') expect(o.img).toContain('golden sun'); if (x.accion === 'detalle') expect(o.img).toContain('No face'); } expect(p.planos.filter((x) => x.accion === 'impacto').length).toBeGreaterThan(1); });
   it('de cerca se pide solo lo que se ve', () => {
-    const p = peleaEjemplo(), q = armarPedido(p, TODO), vistos = { ojos: 0, cara: 0, pieza: 0 };
+    const p = guionEjemplo(), q = armarPedido(p, TODO), vistos = { ojos: 0, cara: 0, pieza: 0 };
     p.planos.forEach((x, i) => {
       const o = q.orden.planos.find((y) => y.n === i + 1), v = vistaDe(x); if (!o || x.accion === 'impacto') return;
       if (v === 'cuerpo') { expect(o.cara).toBeUndefined(); if (o.ref.length) expect(o.img).toContain('character sheet of fighter'); else expect(o.img).not.toMatch(/Fighter [AB]:|two arms|small figures/); expect(o.img.includes('Place:')).toBe(x.tono !== 'recuerdo'); return; }
@@ -65,6 +66,12 @@ describe('el pedido al taller gratis', () => {
   it('un dibujo tuyo viaja dentro del pedido', () => { const p = pelea(30); p.planos[1]!.imagen = { id: 'r1', tipo: 'imagen', origen: 'archivo', blob: 'n:mio', creado: 1 }; p.luchadores![0].ficha = { id: 'r2', tipo: 'imagen', origen: 'archivo', blob: 'n:ficha', creado: 1 }; const q = armarPedido(p, TODO); expect(q.adjuntos).toEqual([{ nombre: 'dibujos/02', blob: 'n:mio' }, { nombre: 'dibujos/ficha-A', blob: 'n:ficha' }]); expect(q.orden.planos[1]!.trae).toBe(true); expect(q.orden.planos[0]!.trae).toBeUndefined(); expect(q.fichas).toBe(1); });
   it('la versión que se repite sobrevive al guardado', () => { const p = pelea(30); Object.assign(p.planos[0]!, { rehacer: 'video', semillaVideo: 3, semilla: 2 }); Object.assign(p.luchadores![1], { rehacer: 'imagen', semilla: 1 }); const q = validarProyecto(JSON.parse(JSON.stringify(p))); expect(q).toEqual(p); });
   it('sin guion no hay pedido', () => { expect(() => armarPedido(proyectoNuevo('a', 'b'), TODO)).toThrow('guion'); });
+  it('lo que viene con la app no se pide otra vez, y el taller sabe cuál es', () => {
+    const p = peleaEjemplo(), con = p.planos.filter((x) => x.imagen), q = armarPedido(p, TODO), ids = [...p.luchadores!.map((l) => l.ficha), ...con.flatMap((x) => [x.imagen, x.video])].flatMap((r) => (r?.blob ? [r.blob] : []));
+    expect(ids.length).toBeGreaterThan(2); for (const b of ids) { expect(esDeMuestra(b)).toBe(true); expect(urlMuestra(b), b).toBeTruthy(); }
+    expect(q.adjuntos).toEqual([]); for (const x of con) { const o = q.orden.planos.find((y) => y.id === x.id); if (o) expect(o.usa).toBe(x.imagen!.tarea); } for (const f of q.orden.fichas) expect(f.usa).toMatch(/^[0-9a-f]{10}$/);
+    expect(q.dibujos).toBe(p.planos.filter((x) => x.accion !== 'cartel' && !x.imagen).length); expect(q.minutos).toBeGreaterThan(30);
+  });
   it('la suma es la de siempre', () => { expect(crc32(strToU8('123456789'))).toBe(0xcbf43926); expect(escribir({ v: 1, id: 'x', titulo: '', formato: '16:9', motor: 'anime', calidad: 'normal', fichas: [], planos: [] })).toMatch(/^PELEA1\.[\w-]+\.[0-9a-f]{8}$/); });
   it('dice el tiempo como lo diría una persona', () => { expect([3, 22, 50, 58, 88, 121, 155].map(rato)).toEqual(['unos 5 minutos', 'unos 20 minutos', 'unos 50 minutos', 'alrededor de una hora', 'alrededor de una hora y media', 'unas 2 horas', 'unas 2 horas y media']); });
 });

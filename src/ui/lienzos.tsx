@@ -2,11 +2,11 @@
 import { signal } from '@preact/signals';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Luchador, Plano, Proyecto, Recurso } from '../nucleo/tipos';
-import { urlArchivo } from '../nucleo/almacen';
+import { leerArchivo, urlArchivo } from '../nucleo/almacen';
 import { hex } from '../dibujo/mates';
 import { clave, medidas, pintarBoceto, pintarLuchador } from '../montaje/bocetos';
-import { letras } from '../montaje/medios';
-import { pintar, tinta } from '../montaje/pintar';
+import { archivoDe, letras, mapa } from '../montaje/medios';
+import { type Imagen, pintar, tinta } from '../montaje/pintar';
 import { largoDe, localDe, tramoEn, tramos } from '../montaje/linea';
 
 // ---------- reloj común ----------
@@ -53,11 +53,16 @@ export function Boceto({ p, x, fijo, prioridad, modo = 'color', clase = '' }: { 
   }, [p.luchadores, p.escenario, x, modo], { ...(fijo !== undefined ? { fijo } : {}), ...(prioridad !== undefined ? { prioridad } : {}), tope: 720 });
   const [w, h] = medidas(p, 16); return <canvas ref={r} class={`dibujo ${clase}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={`Boceto: ${x.titulo}`} />;
 }
-/** La pelea entera en boceto, en silencio y sin parar. */
+/** La pelea entera, en silencio y sin parar: con sus dibujos si los tiene, y en boceto lo que falte. */
 export function Cine({ p, clase = '', titulo, quieto = 0 }: { p: Proyecto; clase?: string; titulo: string; quieto?: number }) {
-  const ts = useMemo(() => tramos({ planos: p.planos.map((x) => ({ ...x, fuente: 'boceto' as const })) }), [p.planos]), n = largoDe(ts), r = useLienzo((g, w, h, ms) => {
-    const f = ms === null ? quieto : Math.floor((ms / 1000) * 24 + quieto) % n, t = tramoEn(ts, f); if (t) pintar(g, w, h, p, t, localDe(t, f), null);
-  }, [p], { prioridad: 0.5, tope: 960 }), [w, h] = medidas(p, 16); return <canvas ref={r} class={`dibujo ${clase}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={titulo} />;
+  const ts = useMemo(() => tramos({ planos: p.planos.map((x) => ({ ...x, fuente: x.imagen?.blob ? 'imagen' as const : 'boceto' as const })) }), [p.planos]), n = largoDe(ts), [llegan, avisa] = useState(0), hoy = useRef<{ id: string; im: Imagen | null; pintado: boolean }>({ id: '', im: null, pintado: false });
+  const r = useLienzo((g, w, h, ms) => {
+    const f = ms === null ? quieto : Math.floor((ms / 1000) * 24 + quieto) % n, t = tramoEn(ts, f); if (!t) return;
+    const id = archivoDe(t), c = hoy.current;
+    if (id && c.id !== id) { c.id = id; c.im = null; void mapa(id).then((im) => { if (c.id !== id) return; if (im) c.im = im; else { c.id = ''; } avisa((x) => x + 1); }); const luego = ts[(ts.indexOf(t) + 1) % ts.length], otro = luego && archivoDe(luego); if (otro) void mapa(otro); }
+    // Mientras llega un dibujo se queda el anterior: así no salta de uno a otro estilo.
+    if (id && !c.im && c.pintado) return; if (!id) c.id = ''; c.pintado = true; pintar(g, w, h, p, id && !c.im ? { ...t, fuente: 'boceto' } : t, localDe(t, f), id ? c.im : null);
+  }, [p, llegan], { prioridad: 0.5, tope: 960 }), [w, h] = medidas(p, 16); return <canvas ref={r} class={`dibujo ${clase}`} style={{ aspectRatio: `${w} / ${h}` }} role="img" aria-label={titulo} />;
 }
 /** Un luchador suelto, de cuerpo entero o de cara. */
 export function Figura({ l, giro = 32, cara, busto, halo, fijo, campo, clase = '', pose = 'firme_viento' }: { l: Pick<Luchador, 'aspecto' | 'nombre'>; giro?: number; cara?: boolean; busto?: boolean; halo?: boolean; fijo?: boolean; campo?: string; clase?: string; pose?: Parameters<typeof pintarLuchador>[6] extends infer O ? (O extends { pose?: infer P } ? P : never) : never }) {
@@ -90,18 +95,22 @@ export interface Colores { a: string; b: string; at: string; bt: string; al: str
 export function coloresDe(a: string, b: string): Colores { const x = campoDe(a), y = campoDe(b); return { a: x, b: y, at: tinta(x), bt: tinta(y), al: legible(x, '#ffffff'), bl: legible(y, '#ffffff'), an: legible(x, '#1b1a1f'), bn: legible(y, '#1b1a1f') }; }
 
 // ---------- cartel ----------
-export interface LadoCartel { l: Pick<Luchador, 'aspecto' | 'nombre'>; /** Aún no se sabe cómo es: solo su silueta. */ misterio?: boolean }
+export interface LadoCartel { l: Pick<Luchador, 'aspecto' | 'nombre'>; /** Aún no se sabe cómo es: solo su silueta. */ misterio?: boolean; /** Su dibujo de verdad, si ya lo hay. */ foto?: string | undefined }
 let taller: HTMLCanvasElement | null = null;
 function silueta(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, l: LadoCartel['l'], op: Parameters<typeof pintarLuchador>[6], color: string): void {
   const c = (taller ??= document.createElement('canvas')), W = Math.max(2, Math.ceil(w)), H = Math.max(2, Math.ceil(h)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const q = c.getContext('2d')!; q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, W, H);
   pintarLuchador(q, 0, 0, W, H, l, op); q.globalCompositeOperation = 'source-in'; q.fillStyle = color; q.fillRect(0, 0, W, H); q.globalCompositeOperation = 'source-over'; g.drawImage(c, x, y, w, h);
 }
 /** El duelo: dos campos de color partidos en diagonal, con los dos luchadores frente a frente. */
-export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, A: LadoCartel, B: LadoCartel, fase: number): void {
+export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, A: LadoCartel, B: LadoCartel, fase: number, fotos: readonly [Imagen, Imagen] | null = null): void {
   const alto = H > W * 1.05, ca = campoDe(A.l.aspecto.aura), cb = campoDe(B.l.aspecto.aura), an = Math.max(5, Math.min(W, H) * 0.017), u: [number, number] = alto ? [0, H * 0.56] : [W * 0.5 + H * 0.17, 0], v: [number, number] = alto ? [W, H * 0.44] : [W * 0.5 - H * 0.17, H];
   const campo = (lado: 'A' | 'B') => { const q = new Path2D(); q.moveTo(...u); q.lineTo(...v); if (alto) { if (lado === 'A') { q.lineTo(W, 0); q.lineTo(0, 0); } else { q.lineTo(W, H); q.lineTo(0, H); } } else if (lado === 'A') { q.lineTo(0, H); q.lineTo(0, 0); } else { q.lineTo(W, H); q.lineTo(W, 0); } q.closePath(); return q; };
   for (const [s, k, c] of [['A', A, ca], ['B', B, cb]] as const) {
     g.save(); g.clip(campo(s)); g.fillStyle = c; g.fillRect(0, 0, W, H); const cx = alto ? W * (s === 'A' ? 0.36 : 0.64) : W * (s === 'A' ? 0.29 : 0.71), cy = alto ? H * (s === 'A' ? 0.27 : 0.74) : H * 0.52;
+    if (fotos) {
+      const im = fotos[s === 'A' ? 0 : 1], x0 = alto || s === 'A' ? 0 : W * 0.5 - H * 0.17, y0 = alto && s === 'B' ? H * 0.44 : 0, bw = alto ? W : W * 0.5 + H * 0.17, bh = alto ? H * 0.56 : H, e = Math.max(bw / im.w, bh / im.h);
+      g.drawImage(im.src, x0 + (bw - im.w * e) / 2, y0 + (bh - im.h * e) * 0.3, im.w * e, im.h * e); g.restore(); continue;
+    }
     // Rayos de tinta y de luz detrás de cada uno.
     const n = 34, R = Math.hypot(W, H); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + (s === 'A' ? 0.05 : 0.11) + Math.floor(fase / 3) * 0.9, r0 = Math.min(W, H) * (0.34 + 0.16 * Math.abs(Math.sin(i * 12.9 + Math.floor(fase / 3)))), an2 = 0.012 + 0.03 * Math.abs(Math.sin(i * 7.3)); g.fillStyle = i % 3 ? mix(c, '#ffffff', 0.34) : mix(c, '#14121c', 0.2); g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a - an2) * R, cy + Math.sin(a - an2) * R); g.lineTo(cx + Math.cos(a + an2) * R, cy + Math.sin(a + an2) * R); g.fill(); }
     const w = alto ? W * 0.86 : Math.min(W * 0.58, H * 1.15), h = alto ? H * 0.54 : H * 1.02, x = alto ? (s === 'A' ? -W * 0.06 : W * 0.2) : s === 'A' ? W * 0.27 - w / 2 : W * 0.73 - w / 2, y = alto ? (s === 'A' ? H * 0.115 : H * 0.49) : H * 0.02, op = { giro: 62, busto: true, fase, pose: 'guardia', expr: 'furia', espejo: s === 'B' } as const;
@@ -109,7 +118,18 @@ export function pintarCartel(g: CanvasRenderingContext2D, W: number, H: number, 
   }
   g.lineCap = 'butt'; g.strokeStyle = '#14121c'; g.lineWidth = an * 1.9; g.beginPath(); const d = alto ? [W, -0.12 * H] : [-0.34 * H, H], m = Math.hypot(d[0]!, d[1]!), ex = (d[0]! / m) * an * 6, ey = (d[1]! / m) * an * 6; g.moveTo(u[0] - ex, u[1] - ey); g.lineTo(v[0] + ex, v[1] + ey); g.stroke(); g.strokeStyle = '#ffffff'; g.lineWidth = an; g.stroke();
 }
+/** Una copia pequeña de un dibujo guardado, lista para pintar. Se suelta al dejar de usarla. */
+function useMini(id: string | undefined): Imagen | null {
+  const [im, pon] = useState<Imagen | null>(null);
+  useEffect(() => {
+    let vivo = true, mia: ImageBitmap | null = null; pon(null); if (!id) return;
+    void leerArchivo(id).then((b) => createImageBitmap(b, { resizeWidth: 720, resizeQuality: 'high' }).catch(() => createImageBitmap(b))).then((m) => { if (!vivo) { m.close(); return; } mia = m; pon({ src: m, w: m.width, h: m.height }); }, () => undefined);
+    return () => { vivo = false; mia?.close(); };
+  }, [id]);
+  return im;
+}
 export function Cartel({ A, B, fijo, clase = '', titulo }: { A: LadoCartel; B: LadoCartel; fijo?: boolean; clase?: string; titulo: string }) {
-  const r = useLienzo((g, w, h, ms) => pintarCartel(g, w, h, A, B, ms === null ? 0 : (ms / 1000) * 24), [A.l, B.l, A.misterio, B.misterio], { ...(fijo !== undefined ? { fijo } : {}), prioridad: 1, tope: 1500 });
+  const fa = useMini(A.foto), fb = useMini(B.foto), fotos = useMemo(() => (fa && fb ? [fa, fb] as const : null), [fa, fb]);
+  const r = useLienzo((g, w, h, ms) => pintarCartel(g, w, h, A, B, ms === null ? 0 : (ms / 1000) * 24, fotos), [A.l, B.l, A.misterio, B.misterio, fotos], { ...(fijo !== undefined ? { fijo } : {}), prioridad: 1, tope: 1500 });
   return <canvas ref={r} class={`dibujo ${clase}`} role="img" aria-label={titulo} />;
 }

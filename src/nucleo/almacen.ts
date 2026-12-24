@@ -1,13 +1,13 @@
 // Guarda peleas y archivos. Usa la base de datos de claude.ai; si no existe, el navegador; si tampoco, la memoria.
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import { type Assets, type Db, type Snap, errorPropio, usar } from './plataforma';
-import type { Aspecto, Proyecto, Recurso } from './tipos';
+import type { Accion, Aspecto, Lado, Proyecto, Recurso } from './tipos';
 import { esDeMuestra, urlMuestra } from './muestra';
 import { base64AU8, espera, u8ABase64, uid } from './util';
 import { obj, validarAspecto, validarProyecto } from './validar';
 
 export interface Cara { nombre: string; aspecto: Aspecto }
-export interface Ficha { id: string; titulo: string; a: string; b: string; actualizado: number; planos: number; ejemplo?: boolean; /** Los dos luchadores, para dibujar el cartel de la lista. */ caras?: [Cara, Cara] }
+export interface Ficha { id: string; titulo: string; a: string; b: string; actualizado: number; planos: number; ejemplo?: boolean; /** Los dos luchadores, para dibujar el cartel de la lista. */ caras?: [Cara, Cara]; /** Un dibujo de cada uno a solas, si ya los hay: el cartel los usa en lugar del boceto. */ fotos?: [string, string] }
 export type Donde = 'cuenta' | 'navegador' | 'memoria';
 const memoria = { peleas: new Map<string, string>(), archivos: new Map<string, Blob>() };
 
@@ -53,7 +53,14 @@ const partir = (p: Proyecto): { cuerpo: string; trazos: string } => {
   const c = { ...p, planos: p.planos.map((x) => { if (Object.keys(x.trazos).length) tr[x.id] = x.trazos; return { ...x, trazos: {} }; }) };
   return { cuerpo: JSON.stringify(c), trazos: Object.keys(tr).length ? JSON.stringify(tr) : '' };
 };
-export const fichaDe = (p: Proyecto): Ficha => ({ id: p.id, titulo: p.titulo || [p.a, p.b].filter(Boolean).join(' contra ') || 'Pelea sin nombre', a: p.a, b: p.b, actualizado: p.actualizado, planos: p.planos.length, ...(p.ejemplo ? { ejemplo: true } : {}), ...(p.luchadores ? { caras: p.luchadores.map((l) => ({ nombre: l.nombre, aspecto: l.aspecto })) as [Cara, Cara] } : {}) });
+const SOLO_UNO: Partial<Record<Accion, number>> = { presentacion: 0, dialogo: 1, carga: 2, mirada: 3 };
+/** El mejor dibujo de cada luchador a solas. Los de cara muy de cerca o en tinta no sirven para un cartel. */
+export function fotosDe(p: Proyecto): [string, string] | undefined {
+  const de = (l: Lado): string | undefined => p.planos.filter((x) => x.imagen?.blob && SOLO_UNO[x.accion] !== undefined && x.encuadre !== 'detalle' && (!x.tono || x.tono === 'normal') && (x.accion === 'dialogo' && x.dialogo ? x.dialogo.quien : x.quien) === l).sort((x, y) => SOLO_UNO[x.accion]! - SOLO_UNO[y.accion]!)[0]?.imagen?.blob;
+  const a = de('A'), b = de('B'); return a && b ? [a, b] : undefined;
+}
+export const fichaDe = (p: Proyecto): Ficha => ({ id: p.id, titulo: p.titulo || [p.a, p.b].filter(Boolean).join(' contra ') || 'Pelea sin nombre', a: p.a, b: p.b, actualizado: p.actualizado, planos: p.planos.length, ...(p.ejemplo ? { ejemplo: true } : {}), ...(p.luchadores ? { caras: p.luchadores.map((l) => ({ nombre: l.nombre, aspecto: l.aspecto })) as [Cara, Cara] } : {}), ...conFotos(fotosDe(p)) });
+const conFotos = (v: unknown): Pick<Ficha, 'fotos'> => (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string' && x.length < 200) ? { fotos: [v[0], v[1]] } : {});
 const carasDe = (v: unknown): Pick<Ficha, 'caras'> => { const l = Array.isArray(v) ? v.map(obj) : []; return l.length === 2 ? { caras: l.map((x, i) => ({ nombre: String(x.nombre ?? '').slice(0, 40), aspecto: validarAspecto(x.aspecto, i) })) as [Cara, Cara] } : {}; };
 /** Peleas que quedaron en este navegador porque la cuenta aún no contestaba. */
 const enNavegador = new Map<string, number>();
@@ -90,7 +97,7 @@ export async function listarPeleas(): Promise<Ficha[]> {
   const l = await locales();
   if (db) { r = (await db.collection('peleas').get()).docs.map((d) => d.data()); const ya = new Map(r.map((x) => [String(obj(x).id), Number(obj(x).actualizado) || 0])); for (const x of l) { const n = ya.get(String(x.id)); if (n === undefined) r.push(x); else if ((Number(x.actualizado) || 0) > n) r = [...r.filter((y) => obj(y).id !== x.id), x]; } }
   else r = l.length ? l : [...memoria.peleas.values()].map((j) => fichaDe(JSON.parse(j) as Proyecto));
-  return r.map(obj).filter((x) => typeof x.id === 'string' && x.id).map((x) => ({ id: String(x.id), titulo: String(x.titulo ?? 'Pelea'), a: String(x.a ?? ''), b: String(x.b ?? ''), actualizado: Number(x.actualizado) || 0, planos: Number(x.planos) || 0, ...(x.ejemplo === true ? { ejemplo: true } : {}), ...carasDe(x.caras) })).sort((x, y) => y.actualizado - x.actualizado);
+  return r.map(obj).filter((x) => typeof x.id === 'string' && x.id).map((x) => ({ id: String(x.id), titulo: String(x.titulo ?? 'Pelea'), a: String(x.a ?? ''), b: String(x.b ?? ''), actualizado: Number(x.actualizado) || 0, planos: Number(x.planos) || 0, ...(x.ejemplo === true ? { ejemplo: true } : {}), ...carasDe(x.caras), ...conFotos(x.fotos) })).sort((x, y) => y.actualizado - x.actualizado);
 }
 export const recursosDe = (p: Proyecto): Recurso[] => [...(p.luchadores ?? []).flatMap((l) => [...l.fichas, ...(l.ficha ? [l.ficha] : [])]), ...p.planos.flatMap((x) => [...x.imagenes, ...x.videos, ...(x.imagen ? [x.imagen] : []), ...(x.video ? [x.video] : [])])];
 export const blobsDe = (p: Proyecto): string[] => [...new Set(recursosDe(p).flatMap((r) => [r.blob, r.portada]).filter((x): x is string => !!x))];

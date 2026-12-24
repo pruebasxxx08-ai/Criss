@@ -1,0 +1,39 @@
+{
+ "piezas": [
+  {
+   "de": "ej09",
+   "archivo": "ej09.webp",
+   "h": "abddbce487",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej14",
+   "archivo": "ej14.webp",
+   "h": "39bf82910e",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "ej22",
+   "archivo": "ej22.webp",
+   "h": "b605605318",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "A",
+   "archivo": "ficha-A.webp",
+   "h": "a6d986e22a",
+   "ancho": 1280,
+   "alto": 720
+  },
+  {
+   "de": "B",
+   "archivo": "ficha-B.webp",
+   "h": "df69cdc2cc",
+   "ancho": 1280,
+   "alto": 720
+  }
+ ]
+}

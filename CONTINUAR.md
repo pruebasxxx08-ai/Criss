@@ -103,24 +103,24 @@ Lo que pidió el dueño: que sea una fábrica paso por paso, con su propia IA pa
 
 ## Cómo está
 
-La app está terminada y subida a claude.ai en privado, con el título «Generador de peleas anime». El dueño la encuentra en su lista de artefactos. El enlace no se escribe aquí porque este repositorio es público.
+La app está subida a claude.ai en privado, con el título «Generador de peleas anime». El dueño la encuentra en su lista de artefactos. El enlace no se escribe aquí porque este repositorio es público. Lo que falta está arriba, en «Ahora mismo».
 
 | Parte | Estado |
 |---|---|
 | Las siete estaciones, guardado y exportación | Hechas |
-| Pruebas de las piezas internas (`npm test`) | 68 de 68 bien |
-| Pruebas en navegador (`npm run test:e2e`) | 61 de 61 bien, con Claude y Kling simulados |
 | Sonido y golpes en un MP4 exportado | A 1 milésima de segundo de su fotograma |
 | En una copia del visor de claude.ai | Abre sin errores, guarda, recarga y saca MP4 a 720p y 1080p |
+| Dibujos del taller con los modelos de verdad | Hechos en este equipo, con calidad de serie |
 | Claude de verdad dentro de la página | **Sin probar**: pide permiso la primera vez que se arma una pelea |
-| Kling de verdad | **Sin probar**: el dueño todavía no lo ha conectado |
-
-## Lo que falta
-
-1. Con Kling conectado: abrir la app, comprobar que lee sus modelos y créditos, y hacer una ficha, un dibujo y un video. Mirar que los nombres de argumentos y casillas de la cuenta real coinciden con lo que espera `src/motores/kling.ts`, y que Kling acepta el boceto que aloja Picsart.
-2. Mirar con el dueño la primera pelea escrita por Claude y ajustar las instrucciones de `src/ia/` a su gusto.
+| Kling de verdad (opcional) | **Sin probar**: el dueño todavía no lo ha conectado. Al conectarlo hay que mirar que los nombres de argumentos y casillas coinciden con lo que espera `src/motores/kling.ts` |
 
 Para subir una versión nueva: `npm run build`, publicar `dist/` sobre el mismo artefacto (no crear otro) y quitar los archivos de `assets/` que ya no se usan. Los permisos se conservan.
+
+## La pelea de ejemplo lleva dibujos de verdad
+
+`src/muestra/` guarda fichas, dibujos y clips hechos por el taller con el pedido de la propia pelea de ejemplo, y `src/nucleo/muestra.ts` los pone en su sitio. Sus archivos se llaman `p:…`: viajan con la app, no se suben a la cuenta y no se borran. Lo que falte se ve en boceto.
+
+Para cambiarlos: hacer el pedido con `guionEjemplo()` (la pelea sin nada dibujado), pasarlo por el taller y luego `python3 taller/a_muestra.py resultado.zip`.
 
 ## Arrancar y probar
 
@@ -137,9 +137,10 @@ Las pruebas de punta a punta abren Chromium con un claude.ai simulado (`tests/e2
 
 ## Mapa del código
 
-- `src/nucleo/`: tipos, estado con deshacer y autoguardado, almacén, fábrica que ordena los pasos, importar, validar lo que llega de la IA, pelea de ejemplo.
+- `src/nucleo/`: tipos, estado con deshacer y autoguardado, almacén, fábrica que ordena los pasos, importar, validar lo que llega de la IA, pelea de ejemplo y sus dibujos.
+- `taller/`: el cuaderno gratis. `taller.py` es el código, `hacer_cuaderno.py` lo mete en el cuaderno, `a_muestra.py` lleva un resultado a la pelea de ejemplo y `pruebas/` lo comprueba con modelos enanos.
 - `src/ia/`: juez, guionista, dibujante, plantillas para cuando no hay Claude.
-- `src/motores/`: `kling.ts` lee lo que ofrece la cuenta y arma peticiones; `cola.ts` envía, pregunta y recoge; `puente.ts` trae resultados por Cardboard; `alojar.ts` sube bocetos con Picsart.
+- `src/motores/`: `gratis.ts` arma el pedido del taller y reparte lo que vuelve; `kling.ts` lee lo que ofrece la cuenta y arma peticiones; `cola.ts` envía, pregunta y recoge; `puente.ts` trae resultados por Cardboard; `alojar.ts` sube bocetos con Picsart.
 - `src/dibujo/`: los bocetos animados de cada plano, dibujados por código.
 - `src/montaje/`: línea de tiempo, efectos, visor, codificar y exportar. `src/sonido/`: golpes, energía y tres estilos de música, todo sintetizado.
 - `src/ui/`: portada, línea de producción y estaciones. `lab/`: banco para ver dibujos sueltos en desarrollo.
