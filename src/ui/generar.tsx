@@ -5,7 +5,7 @@ import { avisar, proyecto } from '../nucleo/estado';
 import { fallo } from '../nucleo/plataforma';
 import { segundos } from '../nucleo/util';
 import { type Destino, ayudas, conectarKling, kling, precio, preguntarOtraVez, quitarTarea, traer } from '../motores/cola';
-import { Boton, Icono, type NombreIcono } from './piezas';
+import { Boton, Confirmar, Icono, type NombreIcono } from './piezas';
 import { Clip, Foto } from './lienzos';
 import { panel } from './ruta';
 import { useReloj } from './taller';
@@ -25,8 +25,9 @@ export function Generar({ que, seg = 0, hacer, t, children, icono, chico, tono =
 }
 /** Versiones que hay de una imagen o un video. Se elige una sin perder las otras. */
 export function Versiones({ l, elegida, al, titulo, quitar }: { l: Recurso[]; elegida?: Recurso | undefined; al: (r: Recurso) => void; titulo: string; quitar?: (r: Recurso) => void }) {
-  if (l.length < 2 && !(l.length && l[0]!.id !== elegida?.id)) return null;
-  return <fieldset class="versiones"><legend>{titulo}</legend><div>{l.map((r, i) => <div key={r.id} class={r.id === elegida?.id ? 'si' : ''}><button type="button" aria-pressed={r.id === elegida?.id} aria-label={`Versión ${i + 1}${r.nombre ? `, ${r.nombre}` : ''}`} onClick={() => al(r)}>{r.tipo === 'video' ? <Clip r={r} alt="" /> : <Foto r={r} alt="" />}<span>{i + 1}</span></button>{quitar && r.id !== elegida?.id ? <Boton solo={`Borrar la versión ${i + 1}`} tono="suave" chico icono="borrar" onClick={() => quitar(r)} /> : null}</div>)}</div></fieldset>;
+  const [fuera, echar] = useState(-1), va = l[fuera]; if (l.length < 2 && !(l.length && l[0]!.id !== elegida?.id)) return null;
+  return <fieldset class="versiones"><legend>{titulo}</legend><div>{l.map((r, i) => <div key={r.id} class={r.id === elegida?.id ? 'si' : ''}><button type="button" aria-pressed={r.id === elegida?.id} aria-label={`Versión ${i + 1}${r.nombre ? `, ${r.nombre}` : ''}`} onClick={() => al(r)}>{r.tipo === 'video' ? <Clip r={r} alt="" /> : <Foto r={r} alt="" />}<span>{i + 1}</span></button>{quitar && r.id !== elegida?.id ? <button type="button" class="enlace" aria-label={`Borrar la versión ${i + 1}`} onClick={() => echar(i)}>Borrar</button> : null}</div>)}</div>
+    {va && quitar ? <Confirmar titulo={`Borrar la versión ${fuera + 1}`} texto={va.origen === 'kling' ? 'La hiciste con tus créditos y no se puede recuperar.' : 'Se quita de este plano y no se puede recuperar.'} si="Borrar" alNo={() => echar(-1)} alSi={() => { echar(-1); quitar(va); }} /> : null}</fieldset>;
 }
 /** Dónde abrir en Kling un resultado que todavía no está dentro de la app. */
 export const Fuera = ({ r }: { r: Recurso }) => (r.url && !r.blob ? <a class="fuera" href={r.url}><Icono n="enlace" t={18} />Abrir en Kling</a> : null);

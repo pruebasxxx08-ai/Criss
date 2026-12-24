@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { inflateRawSync } from 'node:zlib';
 import { responder } from './claude.mjs';
 import { Conectores } from './conectores.mjs';
 
@@ -30,8 +31,11 @@ export class Sim {
   }
   async sample(x) { const f = this.toca('sample'); this.pedidos.push({ ...x, falla: f?.code ?? null }); await dormir(this.cfg.lentoClaude ?? 20); if (f?.code) return { error: { code: f.code } }; const r = responder(x.entrada, this); return { ritmo: this.cfg.ritmo, ...r, ...(f?.texto !== undefined ? { text: typeof f.texto === 'function' ? f.texto(r.text) : f.texto } : {}), ...(f?.luego ? { luego: f.luego } : {}) }; }
   archivo({ op, id }) { if (op === 'lista') { const l = [...this.archivos].map(([id, a]) => ({ id, url: `/_blob/${id}`, contentType: a.tipo, sizeBytes: a.datos.length, createdAt: 0 })); return { assets: l, usage: { files: l.length, bytes: l.reduce((s, a) => s + a.sizeBytes, 0), maxFiles: 1000, maxBytes: 2e9 } }; } return { deleted: this.archivos.delete(id) }; }
-  /** Las peleas guardadas, ya abiertas. */
-  peleas() { return [...this.docs].filter(([k]) => k.startsWith('peleas/')).map(([, d]) => (d.json ? JSON.parse(d.json) : d)); }
+  /** Las peleas guardadas, ya abiertas y con sus dibujos a mano. */
+  peleas() {
+    const abre = (d) => JSON.parse(d.json || inflateRawSync(Buffer.from(d.z, 'base64')).toString());
+    return [...this.docs].filter(([k]) => k.startsWith('peleas/')).map(([k, d]) => { const p = abre(d), t = this.docs.get(k.replace('peleas/', 'trazos/')); if (t) { const x = abre(t); for (const q of p.planos) q.trazos = x[q.id] ?? {}; } return p; });
+  }
 }
 
 export async function abrirSim(cfg, medios, dist) {

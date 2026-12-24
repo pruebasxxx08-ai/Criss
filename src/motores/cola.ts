@@ -188,7 +188,8 @@ async function ronda(): Promise<void> {
 }
 /** Guarda un resultado en su plano o en su ficha y lo deja puesto si es el más nuevo. */
 const colocar = (casa: string, d: Destino, r: Recurso): Promise<void> => editarEn(casa, (p) => {
-  const mete = (l: Recurso[]) => { const i = l.findIndex((x) => x.id === r.id); if (i >= 0) l[i] = r; else l.push(r); }, gana = (q: Recurso | undefined) => !q || q.id === r.id || q.creado <= r.creado;
+  // Lo recién llegado se elige solo. Si ya estaba y solo se completa, se respeta la versión que haya elegido la persona.
+  let nuevo = false; const mete = (l: Recurso[]) => { const i = l.findIndex((x) => x.id === r.id); if (i >= 0) l[i] = r; else { l.push(r); nuevo = true; } }, gana = (q: Recurso | undefined) => !q || q.id === r.id || (nuevo && q.creado <= r.creado);
   if (d.en === 'ficha') { const x = p.luchadores?.[d.id === 'A' ? 0 : 1]; if (!x) return; mete(x.fichas); if (gana(x.ficha)) x.ficha = r; return; }
   const x = p.planos.find((q) => q.id === d.id); if (!x) return;
   if (r.tipo === 'video') { mete(x.videos); if (gana(x.video)) { x.video = r; if (x.recorte && r.dur && x.recorte > r.dur) x.recorte = 0; } } else { mete(x.imagenes); if (gana(x.imagen)) { if (x.imagen?.id !== r.id) delete x.revision; x.imagen = r; } }

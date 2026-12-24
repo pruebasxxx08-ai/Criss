@@ -11,12 +11,12 @@ export type Donde = 'cuenta' | 'navegador' | 'memoria';
 const memoria = { peleas: new Map<string, string>(), archivos: new Map<string, Blob>() };
 
 // ---------- navegador ----------
-let abierta: Promise<IDBDatabase | null> | null = null;
+let abierta: Promise<IDBDatabase | null> | null = null, hayNavegador = false;
 const idb = (): Promise<IDBDatabase | null> => (abierta ??= new Promise((ok) => {
   try {
     const r = indexedDB.open('generador-peleas-anime', 1);
     r.onupgradeneeded = () => { r.result.createObjectStore('peleas'); r.result.createObjectStore('archivos'); };
-    r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); r.onblocked = () => ok(null); setTimeout(() => ok(null), 4000);
+    r.onsuccess = () => { hayNavegador = true; ok(r.result); }; r.onerror = () => ok(null); r.onblocked = () => ok(null); setTimeout(() => ok(null), 4000);
   } catch { ok(null); }
 }));
 type Tabla = 'peleas' | 'archivos';
@@ -35,7 +35,7 @@ export const conectar = (limite = 9000): Promise<Donde> => (lista ??= (async () 
 })());
 /** Avisa si la cuenta contesta después del límite: hay que volver a leer la lista. */
 const tarde = new Set<() => void>(); export const alLlegarCuenta = (f: () => void): void => { tarde.add(f); };
-export const donde = (): Donde => (db ? 'cuenta' : abierta ? 'navegador' : 'memoria');
+export const donde = (): Donde => (db ? 'cuenta' : hayNavegador ? 'navegador' : 'memoria');
 export const reiniciarAlmacen = (): void => { db = null; assets = null; lista = null; };
 
 // ---------- peleas ----------

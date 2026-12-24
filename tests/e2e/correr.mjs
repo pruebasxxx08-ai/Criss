@@ -47,7 +47,7 @@ async function correr(nav, { nombre, op, fn }) {
   const bien = !mal && !raro.length; console.log(`${bien ? '  bien ' : ' FALLA '} ${nombre}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`); if (mal) console.log(`         ${mal.message.split('\n').slice(0, hablar ? 30 : 6).join('\n         ')}${hablar ? '\n' + mal.stack : ''}`); for (const x of [...new Set(raro)].slice(0, 8)) console.log(`         · ${x.slice(0, 420)}`); return bien;
 }
 {
-  for (const f of readdirSync(join(aqui, 'casos')).filter((x) => x.endsWith('.mjs')).sort()) (await import(pathToFileURL(join(aqui, 'casos', f)).href)).default({ caso, igual, cierto, hasta, dormir });
+  const lugar = process.env.CASOS ?? join(aqui, 'casos'); for (const f of readdirSync(lugar).filter((x) => x.endsWith('.mjs')).sort()) (await import(pathToFileURL(join(lugar, f)).href)).default({ caso, igual, cierto, hasta, dormir });
   const l = casos.filter((c) => !filtro.length || filtro.some((f) => c.nombre.toLowerCase().includes(f.toLowerCase()))), nav = await pw.chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] }); let i = 0, mal = 0; const t0 = Date.now();
   // Las pesadas (crear videos) van solas al final para que no se estorben.
   const suaves = l.filter((c) => !c.op.pesada), duras = l.filter((c) => c.op.pesada), cola = async (q) => { while (q.length) if (!(await correr(nav, q.shift()))) mal++; i++; };
