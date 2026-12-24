@@ -1,0 +1,66 @@
+import { cabeza, EXPR, semillaDe } from '../src/dibujo/cabeza';
+import { qeuler } from '../src/dibujo/mates';
+import { Trazo, Vista } from '../src/dibujo/trazo';
+import { PEINADOS, type Aspecto } from '../src/nucleo/tipos';
+
+export const base: Aspecto = { complexion: 'atletico', piel: '#f0c39c', pelo: '#2f8f88', ojos: '#7a4fd0', peinado: 'puas', mirada: 'feroz', atuendo: 'abrigo', c1: '#f4f1ea', c2: '#39407f', c3: '#d6453d', arma: 'ninguna', elemento: 'rayo', aura: '#7fe3ff', extras: [] };
+(window as never as Record<string, unknown>).cabezas = (modo: 'color' | 'lapiz') => {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1500; document.body.replaceChildren(c);
+  const g = c.getContext('2d')!; g.fillStyle = '#e9ecf2'; g.fillRect(0, 0, 1600, 1500);
+  const V = new Vista(1600, 1500, { ojo: [0, 1, 6], mira: [0, 1, 0], fov: 30, giro: 0 });
+  const colores = ['#2f8f88', '#c8452f', '#2b2d42', '#e7c25a', '#8c5ac8', '#d9dde6', '#7a4a2c'];
+  const ex = Object.values(EXPR);
+  PEINADOS.forEach((p, i) => {
+    const T = new Trazo(g, modo, 1), x = 110 + (i % 6) * 262, y = 150 + Math.floor(i / 6) * 330;
+    const asp: Aspecto = { ...base, peinado: p, pelo: colores[i % 7]!, complexion: (['atletico', 'femenino', 'coloso', 'delgado', 'musculoso'] as const)[i % 5]!, mirada: (['feroz', 'vivo', 'frio', 'sereno'] as const)[i % 4]! };
+    for (const [dx, yaw, r] of [[0, 28, 62], [125, 150, 34]] as const) { const h = cabeza(T, V, { x: x + dx, y: y + (dx ? -40 : 0), r, q: qeuler(yaw, 0, 0), asp, semilla: semillaDe(p), expr: ex[i % ex.length]!, viento: [0, 0, 0], fase: 0, herido: 0, brillo: 1 }); h.atras(); h.delante(); }
+  });
+};
+(window as never as Record<string, unknown>).giros = (modo: 'color' | 'lapiz') => {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1300; document.body.replaceChildren(c);
+  const g = c.getContext('2d')!; g.fillStyle = '#e9ecf2'; g.fillRect(0, 0, 1600, 1300);
+  const V = new Vista(1600, 1300, { ojo: [0, 1, 6], mira: [0, 1, 0], fov: 30, giro: 0 });
+  const T = new Trazo(g, modo, 1);
+  const A: Aspecto[] = [{ ...base, peinado: 'asimetrico', complexion: 'femenino', mirada: 'sereno' }, { ...base, peinado: 'calvo', pelo: '#b5502b', complexion: 'coloso', extras: ['barba', 'cicatriz'], piel: '#a9694a', ojos: '#f0a030' }, { ...base, peinado: 'revuelto', pelo: '#30304a', mirada: 'vivo', extras: ['cinta'] }];
+  A.forEach((asp, j) => [0, 25, 55, 90, 180, -40].forEach((yaw, i) => { const h = cabeza(T, V, { x: 150 + i * 262, y: 210 + j * 420, r: 104, q: qeuler(yaw, i === 5 ? -18 : 0, 0), asp, semilla: 5 + j, expr: [EXPR.calma, EXPR.furia, EXPR.grito, EXPR.burla, EXPR.calma, EXPR.sorpresa][i]!, viento: [0, 0, 0], fase: 0, herido: j === 1 ? 0.8 : 0, brillo: 1, halo: i === 1 ? asp.aura : undefined }); h.atras(); h.delante(); }));
+};
+import { dibujarFigura, cuerpoDe } from '../src/dibujo/figura';
+import { solve } from '../src/dibujo/pose';
+import { POSES, POSE_IDS } from '../src/dibujo/poses';
+import { ATUENDOS, ARMAS } from '../src/nucleo/tipos';
+(window as never as Record<string, unknown>).cuerpos = (modo: 'color' | 'lapiz', que: 'ropa' | 'poses', yaw = 30) => {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1500; document.body.replaceChildren(c);
+  const g = c.getContext('2d')!; g.fillStyle = '#e9ecf2'; g.fillRect(0, 0, 1600, 1500);
+  const N = que === 'ropa' ? 10 : POSE_IDS.length, cols = que === 'ropa' ? 5 : 9, cw = 1600 / cols, ch = que === 'ropa' ? 500 : 280;
+  for (let i = 0; i < N; i++) {
+    const id = que === 'ropa' ? (i % 2 ? 'guardia_arma' : 'firme_viento') : POSE_IDS[i]!;
+    const asp: Aspecto = { ...base, atuendo: que === 'ropa' ? ATUENDOS[i]! : (['abrigo', 'artes', 'kimono', 'armadura'] as const)[i % 4]!, complexion: que === 'ropa' ? (['atletico', 'femenino', 'coloso', 'delgado', 'musculoso'] as const)[i % 5]! : 'atletico', peinado: PEINADOS[(i * 5) % PEINADOS.length]!, arma: que === 'ropa' ? ARMAS[i % ARMAS.length]! : /arma|tajo|estoc|hombro/.test(id) ? 'katana' : 'ninguna', extras: que === 'ropa' ? ([['bufanda'], [], ['capa'], [], ['vendas'], ['barba'], [], ['capa'], [], []] as Aspecto['extras'][])[i]! : [], pelo: ['#2f8f88', '#c8452f', '#2b2d42', '#e7c25a', '#8c5ac8'][i % 5]!, c1: ['#f4f1ea', '#c8402f', '#2f5fae', '#d9a441', '#4d7a4a'][i % 5]!, c2: ['#39407f', '#26252e', '#e9e4d8', '#5a3550', '#6b5a48'][i % 5]! };
+    const { ctx } = cuerpoDe(asp), s = solve(ctx, POSES[id as keyof typeof POSES], { p: [0, 0, 0], q: qeuler(yaw, 0, 0) });
+    g.save(); g.translate((i % cols) * cw, Math.floor(i / cols) * ch); g.beginPath(); g.rect(0, 0, cw, ch); g.clip();
+    const V = new Vista(cw, ch, { ojo: [0, 1.15, 5.4], mira: [0, 0.98, 0], fov: que === 'ropa' ? 12 : 15, giro: 0 });
+    const T = new Trazo(g, modo, 1);
+    dibujarFigura(T, V, { asp, semilla: 3 + i, s, sL: POSES[id as keyof typeof POSES].sL, sR: POSES[id as keyof typeof POSES].sR, expr: EXPR.furia, viento: [-0.12, 0, 0.02], fase: i * 3, herido: 0 });
+    g.fillStyle = '#333'; g.font = '13px sans-serif'; g.fillText(que === 'ropa' ? asp.atuendo : id, 8, 16); g.restore();
+  }
+};
+
+import { dibujarFondo } from '../src/dibujo/fondo';
+import { TIPOS_FONDO, HORAS } from '../src/nucleo/tipos';
+(window as never as Record<string, unknown>).fondos = (modo: 'color' | 'lapiz', off = 0, ojo = [0, 1.5, 8] as [number, number, number], mira = [0, 1.7, 0] as [number, number, number]) => {
+  const c = document.createElement('canvas'); c.width = 1600; c.height = 1200; document.body.replaceChildren(c); const g = c.getContext('2d')!;
+  TIPOS_FONDO.forEach((t, i) => { g.save(); g.translate((i % 3) * 534, Math.floor(i / 3) * 300); g.beginPath(); g.rect(0, 0, 530, 297); g.clip(); const V = new Vista(530, 297, { ojo, mira, fov: 40, giro: 0 }); dibujarFondo(new Trazo(g, modo, 0.5), V, { tipo: t, hora: HORAS[(i + off) % 5]!, semilla: 7 }, 30); g.restore(); g.fillStyle = '#fff'; g.fillText(t, (i % 3) * 534 + 6, Math.floor(i / 3) * 300 + 12); });
+};
+
+import { dibujarPlano, golpeDe, type PlanoDibujo, type Reparto } from '../src/dibujo/escena';
+import type { Accion, Encuadre, Camara, Hora, TipoFondo } from '../src/nucleo/tipos';
+export const SUZU: Aspecto = { complexion: 'femenino', piel: '#f3cbab', pelo: '#2f9a92', ojos: '#8256d8', peinado: 'asimetrico', mirada: 'sereno', atuendo: 'abrigo', c1: '#f5f2ec', c2: '#3a4389', c3: '#4b55a8', arma: 'lanza', elemento: 'rayo', aura: '#7fdcff', extras: ['vendas'] };
+export const DOGEN: Aspecto = { complexion: 'coloso', piel: '#b06f4c', pelo: '#b9502c', ojos: '#ffb03a', peinado: 'calvo', mirada: 'feroz', atuendo: 'vendas', c1: '#e8dcc6', c2: '#4f7350', c3: '#b98a3c', arma: 'ninguna', elemento: 'fuego', aura: '#ff7a3a', extras: ['barba', 'cicatriz'] };
+const rep: Reparto = { A: SUZU, B: DOGEN, sA: 11, sB: 23 };
+(window as never as Record<string, unknown>).planos = (lista: [Accion, Encuadre, ('A' | 'B')?, TipoFondo?, Hora?, Camara?, string?][], modo: 'color' | 'lapiz' = 'color', cols = 6, dur = 48) => {
+  const cw = Math.floor(1920 / cols), ch = Math.round((cw * 9) / 16), c = document.createElement('canvas'); c.width = 1920; c.height = ch * lista.length; document.body.replaceChildren(c); const g = c.getContext('2d')!;
+  lista.forEach(([accion, encuadre, quien = 'A', tipo = 'cantera', hora = 'atardecer', camara = 'fija', id = 'p' + accion], j) => {
+    const p: PlanoDibujo = { id, quien, accion, encuadre, camara, dur, golpe: -1, efectos: ['velocidad', 'aura'], sonidos: [], dialogo: accion === 'dialogo' ? { quien, texto: 'x' } : undefined } as PlanoDibujo; const h = golpeDe(p);
+    const fs = h < 0 ? Array.from({ length: cols }, (_, i) => Math.round((i / cols) * dur)) : [0, h - 6, h - 1, h, h + 7, h + 17, h + 24].slice(0, cols);
+    fs.forEach((f, i) => { g.save(); g.translate(i * cw, j * ch); g.beginPath(); g.rect(0, 0, cw - 3, ch - 3); g.clip(); dibujarPlano(g, cw - 3, ch - 3, p, rep, { tipo, hora, semilla: 7 }, Math.max(0, Math.min(dur - 1, f)), { modo }); g.restore(); g.fillStyle = '#fff'; g.font = '12px sans-serif'; g.fillText(`${accion} ${f}`, i * cw + 5, j * ch + 13); });
+  });
+};
