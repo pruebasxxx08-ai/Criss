@@ -22,12 +22,14 @@ const HORA: Record<Hora, string> = { amanecer: 'early dawn light', dia: 'clear d
 const SON: Record<Sonido, string> = { golpe: 'punches', golpe_fuerte: 'a heavy bass hit', explosion: 'an explosion', espada: 'a blade cutting the air', choque_metal: 'metal clashing', zumbido: 'an energy hum', carga: 'energy building up', rayo: 'crackling thunder', viento: 'rushing wind', pasos: 'fast footsteps', derrumbe: 'crumbling rock', latido: 'a heartbeat', disparo: 'an energy blast', agua: 'splashing water', silencio: 'near silence' };
 /** Qué personajes salen de verdad en cada acción. */
 const SOLO: Partial<Record<Accion, 'quien' | 'rival'>> = { presentacion: 'quien', mirada: 'quien', detalle: 'quien', carga: 'quien', carrera: 'quien', vuelo: 'rival', caida: 'rival' };
+/** Aquí el texto habla a menudo del otro («hacia el rival») sin que salga: solo cuenta si lo nombra por su letra. */
+const UNO: ReadonlySet<Accion> = new Set<Accion>([...(Object.keys(SOLO) as Accion[]), 'dialogo', 'tecnica', 'energia']);
 /** Otras formas de decir que el segundo luchador también está en el cuadro. */
 const OTRO = /\b(?:rival|opponent|enemy|foe|other fighter|both fighters|two fighters)\b/i;
 export function enPantalla(x: Plano): ('A' | 'B')[] {
   if (x.accion === 'cartel') return [];
   // Manda lo que dice el dibujo: si nombra a uno, sale ese. Un paisaje sin nadie se queda vacío.
-  const dichos = (['A', 'B'] as const).filter((l) => new RegExp(`\\bfighter ${l}\\b`, 'i').test(x.imagenEn)); if (dichos.length) return dichos.length === 1 && !SOLO[x.accion] && x.accion !== 'dialogo' && OTRO.test(x.imagenEn) ? ['A', 'B'] : [...dichos];
+  const dichos = (['A', 'B'] as const).filter((l) => new RegExp(`\\bfighter ${l}\\b`, 'i').test(x.imagenEn)); if (dichos.length) return dichos.length === 1 && !UNO.has(x.accion) && OTRO.test(x.imagenEn) ? ['A', 'B'] : [...dichos];
   if (x.accion === 'paisaje') return !x.imagenEn || /\b(two|both|figures|fighters|silhouettes|rivals)\b/i.test(x.imagenEn) ? ['A', 'B'] : [];
   if (x.accion === 'dialogo') return [x.dialogo && x.dialogo.quien !== 'narrador' ? x.dialogo.quien : x.quien];
   const s = SOLO[x.accion]; if (!s) return ['A', 'B'];
