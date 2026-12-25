@@ -15,10 +15,12 @@ Los luchadores que dibuja son siempre originales. Los nombres que escribes sirve
 ## Qué usa
 
 - **Claude** hace de juez, guionista y Dibujante: escribe cada dibujo, repite a los personajes y revisa lo que vuelve.
-- **Kling AI** dibuja y anima con la cuenta de quien abre la página. Nada gasta créditos sin un clic.
-- **Cardboard y Picsart** hacen de puente para traer los resultados y enviar los bocetos.
+- **El Taller gratis** dibuja y anima: es un cuaderno (`taller/`) que corre en una tarjeta gráfica gratuita de Google Colab o Kaggle con modelos abiertos. La app prepara un pedido, se pega en el cuaderno y el ZIP que devuelve vuelve a la app, con cada pieza en su plano.
+- **Kling AI** es opcional: dibuja y anima con la cuenta de quien abre la página. Nada gasta créditos sin un clic. **Cardboard y Picsart** hacen de puente para traer sus resultados y enviar los bocetos.
 
-Sin Kling también sirve: cada plano tiene un boceto animado, se pueden copiar las órdenes y se pueden subir imágenes y videos hechos en otro sitio.
+Mientras un plano no tiene dibujo se ve su boceto animado. También se pueden copiar las órdenes y subir imágenes y videos hechos en otro sitio.
+
+El enlace del cuaderno sale de este repositorio: si pasa a ser privado, Colab deja de abrirlo.
 
 La página no tiene servidor propio. Está pensada para publicarse como página privada en claude.ai. Fuera de ahí arranca igual, pero sin Claude ni Kling y guardando en el navegador.
 

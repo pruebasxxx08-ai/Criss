@@ -4,7 +4,7 @@ Todo lo que hace falta para seguir este proyecto en otra sesión. Se actualiza a
 
 ## Ahora mismo
 
-**Actualizado: 24 de diciembre de 2026.** Esta sección manda sobre el resto del documento. La lee también la tarea programada que retoma el trabajo.
+**Actualizado: 25 de diciembre de 2026.** Esta sección manda sobre el resto del documento. La app está entregada y no queda nada por hacer sin el dueño, así que la tarea programada que retomaba el trabajo se quitó. Lo siguiente es su primera prueba real del taller: lo que diga manda sobre las cuentas de aquí.
 
 ### Lo que pide el dueño ahora
 
@@ -14,7 +14,7 @@ Vio la app terminada y dijo que está bien, pero que no es lo que quería. Quier
 - **Gratis para él.** Kling queda como opción, no como requisito.
 - **Reutilizar todo el código posible.**
 - **Lo usará en el celular.** Todo tiene que poder hacerse con el dedo y en pantalla estrecha.
-- Que el trabajo siga solo cuando se le renueven los tokens, con este resumen siempre al día.
+- Que el trabajo siguiera solo al renovarse los tokens, con este resumen siempre al día. Ya está hecho.
 
 ### La solución elegida: el Taller gratis
 
@@ -134,16 +134,19 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
 1. [x] `taller/`: código del cuaderno y su generador, probado aquí con modelos enanos (`taller/pruebas/`).
 2. [x] App: enviar el pedido y recibir el ZIP en las estaciones 4, 5 y 6, con Kling como opción.
 3. [x] Guion, montaje y sonido con el ritmo de arriba. Además, el golpe de cada plano se mueve al golpe real de su clip.
-4. [x] Versión nueva en el mismo artefacto (24 de diciembre, 23:28 UTC). Trae la prueba rápida de 3 clips y la pelea de ejemplo con sus 44 planos dibujados, cinco de ellos con video de verdad (1, 7, 9, 36 y 38), la portada con los dos luchadores recortados y el cuaderno al que apunta `src/motores/cuaderno.ts`: un reproductor que mantiene despierta la pestaña del celular, repuesto si el compresor de video se desborda y el trazo limpio. Hay 69 pruebas de navegador, 108 internas y 28 del cuaderno, y todas pasan con esta versión.
+4. [x] Versión nueva en el mismo artefacto (25 de diciembre, 00:15 UTC). Trae la prueba rápida de 3 clips y la pelea de ejemplo con sus 44 planos dibujados, siete de ellos con video de verdad (1, 2, 7, 9, 24, 36 y 38), la portada con los dos luchadores recortados y el cuaderno al que apunta `src/motores/cuaderno.ts`: un reproductor que mantiene despierta la pestaña del celular, repuesto si el compresor de video se desborda y el trazo limpio. Hay 69 pruebas de navegador, 108 internas y 28 del cuaderno, y todas pasan con esta versión.
    - El visor (`src/montaje/medios.ts`, clase `Proyector`) abre por adelantado lo que viene y, si algo tarda, deja en pantalla el dibujo anterior: el boceto no asoma nunca entre dos dibujos.
+   - Donde ya hay dibujo se ve el dibujo: la línea de tiempo, la lista del guion y la ficha en Personajes enseñaban el boceto aunque existiera. El muñeco que gira pasa a «Aspecto» en cuanto hay ficha.
    - Los clips se bajan enteros (`urlClip`). Con la dirección directa, si el servidor no sabe saltar dentro del archivo, el video se queda en su primer fotograma y un iPhone no lo abre.
 5. [x] Red abierta a huggingface.co: archivos y licencias confirmados.
    - [x] Dibujos reales en este equipo (sin tarjeta gráfica, de 3 a 7 minutos cada uno): fichas y planos con aspecto de anime moderno.
    - [x] Un clip real que se mueve (prueba pequeña de 416×240). Se le mandó al dueño.
    - [x] La precisión de la tarjeta gratis (la T4 calcula en `float16`; aquí todo iba en `bfloat16`). Se probó con los modelos de verdad: dibujante a 640×368 y animador a 256×144, sin un solo número desbordado. El compresor de video también se comprobó: se separa 0,02 de 255 de la precisión completa. Por si acaso, si un dibujo o un plano sale con números rotos, el cuaderno carga el modelo con la precisión completa y lo repite solo.
-   - [ ] Animar a 640×368 los planos que más lucen del ejemplo (media hora cada uno aquí). Hechos y dentro de la app: 1, 7, 9, 36 y 38. El 2 se repite con la orden corregida (el primero traía una cortina de agua). Entran con `taller/a_muestra.py`. Se hacen en el equipo temporal: si se pierde, la app ya sirve con lo que lleva.
-6. [ ] Si algo cambia en `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
-7. [ ] Aviso final al dueño con los pasos para el celular, y borrar la tarea programada.
+   - [x] Siete planos del ejemplo animados a 640×368 con los modelos de verdad (media hora cada uno aquí) y dentro de la app. El 2 se repitió con la orden corregida: el primero traía una cortina de agua. Para meter más: `taller/a_muestra.py`.
+6. Cada vez que cambie `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
+7. [x] Aviso final al dueño con los pasos para el celular, y tarea programada borrada.
+8. [ ] Con lo que cuente el dueño de su primera prueba en Colab: corregir los minutos que anuncia la app (`PASOS` en `src/motores/gratis.ts` son cuentas, no medidas) y lo que falle. Pedirle lo último que escribió el cuaderno.
+9. [ ] Si conecta Kling: mirar que los nombres de argumentos y casillas coinciden con `src/motores/kling.ts`.
 
 **Sin probar todavía:** el cuaderno entero con los modelos grandes en una tarjeta gráfica, Colab y Kaggle de verdad (el enlace responde, pero hace falta una cuenta de Google), Claude dentro de la app y su Kling. No decirle que eso funciona hasta verlo.
 
@@ -161,16 +164,16 @@ Una app para una sola persona que fabrica peleas de anime de principio a fin. Se
 2. **Escala de poder**: compara a los dos y decide quién gana y por qué.
 3. **Guion**: actos y planos, con cámara, golpes, diálogo y sonido.
 4. **Personajes**: el aspecto fijo de cada uno y su ficha.
-5. **Imágenes**: un dibujo por plano.
-6. **Videos**: cada dibujo convertido en un clip.
+5. **Imágenes**: un dibujo por plano, en el Taller gratis.
+6. **Videos**: cada dibujo convertido en un clip, también en el taller.
 7. **Montaje**: película con música, golpes, rótulos y retoque fotograma por fotograma. Saca MP4, GIF y ZIP.
 
-Lo que pidió el dueño: que sea una fábrica paso por paso, con su propia IA para dibujar anime, solo peleas de anime, sin fallos, mejor que Higgsfield, privada, y que use su cuenta de Kling AI para imágenes y videos.
+Lo que pidió el dueño: que sea una fábrica paso por paso, con su propia IA para dibujar anime, solo peleas de anime, sin fallos, mejor que Higgsfield y privada. Al principio, con su cuenta de Kling AI; después pidió que fuera gratis para él.
 
 ## Decisiones que ya están tomadas
 
 - **Los luchadores que dibuja la app son originales.** Los nombres escritos solo los lee el juez, para saber nivel y forma de pelear. A las órdenes de reparto, guion, imagen y video pasan el arquetipo, el nivel y los ejes, nunca el nombre. Si el usuario describe un personaje suyo, ese sí pasa. Si el juez deja escapar un nombre, `src/ia/nombres.ts` lo quita antes de cada orden. Está comprobado con pruebas (`tests/e2e/casos/1-guion.mjs` y `tests/unidad/textos.test.ts`). Lo mismo vale para ejemplos, pruebas y capturas: nada de personajes conocidos ni copias con pequeños cambios.
-- **La IA de la app se llama el Dibujante.** No es un modelo entrenado desde cero, que no era viable: es Claude con instrucciones de anime que escribe cada dibujo, repite a los personajes igual y revisa resultados. Kling es quien dibuja y anima.
+- **La IA de la app se llama el Dibujante.** No es un modelo entrenado desde cero, que no era viable: es Claude con instrucciones de anime que escribe cada dibujo, repite a los personajes igual y revisa resultados. Dibujan y animan los modelos abiertos del Taller gratis, o Kling si el dueño lo elige.
 - **Nada gasta créditos sin un clic.** Un clic es un envío. Si no se sabe si Kling lo aceptó, la tarea queda «sin confirmar» y no se repite sola.
 - **La app sirve sin Kling**: planos en boceto, copiar órdenes, subir archivos hechos fuera.
 - **Página sin servidor**, publicada como artefacto privado de claude.ai desde `dist/`.
