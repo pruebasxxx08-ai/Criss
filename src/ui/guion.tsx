@@ -10,7 +10,7 @@ import { hayClaude } from '../ia/claude';
 import { cambiarPlano } from '../ia/guionista';
 import { hacerPlano } from '../ia/plantillas';
 import { guionTexto } from '../montaje/exportar';
-import { Boceto } from './lienzos';
+import { Boceto, Foto } from './lienzos';
 import { Boton, Campo, Confirmar, Copiar, Deslizador, Dialogo, Lista, Menu, Varias } from './piezas';
 import { Reproductor } from './reproductor';
 import { abierto, fabricar, irA } from './ruta';
@@ -33,7 +33,7 @@ function insertar(acto: number, tras: string | null): void {
 
 function Fila({ p, x, i, vivo }: { p: Proyecto; x: Plano; i: number; vivo?: boolean }) {
   const no = !!obra.value, abre = () => { abierto.value = { id: x.id, como: 'guion' }; };
-  return <li class={`plano lado-${x.quien.toLowerCase()}${vivo ? ' nuevo' : ''}`}><button type="button" class="cuadro" disabled={!!vivo} aria-label={`Editar el plano ${i + 1}: ${x.titulo}`} onClick={abre}><Boceto p={p} x={x} /><span class="num">{i + 1}</span></button>
+  return <li class={`plano lado-${x.quien.toLowerCase()}${vivo ? ' nuevo' : ''}`}><button type="button" class="cuadro" disabled={!!vivo} aria-label={`Editar el plano ${i + 1}: ${x.titulo}`} onClick={abre}>{x.imagen?.blob ? <Foto r={x.imagen} alt="" /> : <Boceto p={p} x={x} />}<span class="num">{i + 1}</span></button>
     <div class="texto"><h3>{x.titulo}</h3><p>{x.descripcion}</p>{x.dialogo ? <p class="dice"><b class={x.dialogo.quien === 'narrador' ? '' : `lado-${x.dialogo.quien.toLowerCase()}`}>{quienHabla(p, x.dialogo.quien)}:</b> {x.dialogo.texto}</p> : null}<small>{[ACCION[x.accion], ENCUADRE[x.encuadre], segundos(x.dur / FPS)].join(', ')}</small></div>
     {vivo ? null : <div class="hace"><Boton solo={`Editar el plano ${i + 1}`} tono="suave" icono="lapiz" disabled={no} onClick={abre} /><Menu titulo={`Más opciones del plano ${i + 1}`} op={[{ t: 'Subir', icono: 'arriba', no: no || i === 0, hacer: () => mover(x.id, -1) }, { t: 'Bajar', icono: 'abajo', no: no || i === p.planos.length - 1, hacer: () => mover(x.id, 1) }, { t: 'Duplicar', icono: 'copiar', no, hacer: () => duplicar(x.id) }, { t: 'Añadir uno detrás', icono: 'mas', no, hacer: () => insertar(x.acto, x.id) }, { t: 'Quitar', icono: 'borrar', no: no || p.planos.length < 2, peligro: true, hacer: () => quitar(x.id) }]} /></div>}</li>;
 }
