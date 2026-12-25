@@ -4,7 +4,7 @@ Todo lo que hace falta para seguir este proyecto en otra sesión. Se actualiza a
 
 ## Ahora mismo
 
-**Actualizado: 25 de diciembre de 2026.** Esta sección manda sobre el resto del documento. La app está entregada y no queda nada por hacer sin el dueño, así que la tarea programada que retomaba el trabajo se quitó. Lo siguiente es su primera prueba real del taller: lo que diga manda sobre las cuentas de aquí.
+**Actualizado: 25 de diciembre de 2026.** Esta sección manda sobre el resto del documento. La app está entregada y no queda nada por hacer sin el dueño, así que la tarea programada que retomaba el trabajo está apagada (no borrada). Lo siguiente es su primera prueba real del taller: lo que diga manda sobre las cuentas de aquí.
 
 ### Lo que pide el dueño ahora
 
@@ -144,7 +144,7 @@ Solo sirve para medir ritmo y lenguaje. No se usan sus imágenes ni sus personaj
    - [x] La precisión de la tarjeta gratis (la T4 calcula en `float16`; aquí todo iba en `bfloat16`). Se probó con los modelos de verdad: dibujante a 640×368 y animador a 256×144, sin un solo número desbordado. El compresor de video también se comprobó: se separa 0,02 de 255 de la precisión completa. Por si acaso, si un dibujo o un plano sale con números rotos, el cuaderno carga el modelo con la precisión completa y lo repite solo.
    - [x] Siete planos del ejemplo animados a 640×368 con los modelos de verdad (media hora cada uno aquí) y dentro de la app. El 2 se repitió con la orden corregida: el primero traía una cortina de agua. Para meter más: `taller/a_muestra.py`.
 6. Cada vez que cambie `taller/taller.py`: `python3 taller/hacer_cuaderno.py`, commit, poner ese commit en `src/motores/cuaderno.ts`, otro commit, compilar y actualizar el artefacto.
-7. [x] Aviso final al dueño con los pasos para el celular, y tarea programada borrada.
+7. [x] Aviso final al dueño con los pasos para el celular, y tarea programada apagada.
 8. [ ] Con lo que cuente el dueño de su primera prueba en Colab: corregir los minutos que anuncia la app (`PASOS` en `src/motores/gratis.ts` son cuentas, no medidas) y lo que falle. Pedirle lo último que escribió el cuaderno.
 9. [ ] Si conecta Kling: mirar que los nombres de argumentos y casillas coinciden con `src/motores/kling.ts`.
 
